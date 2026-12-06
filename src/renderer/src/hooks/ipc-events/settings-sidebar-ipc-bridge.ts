@@ -144,7 +144,7 @@ export function registerSettingsAndSidebarIpcBridge(unsubs: (() => void)[]): voi
 
   unsubs.push(
     window.api.ui.onToggleLeftSidebar(() => {
-      useAppStore.getState().toggleSidebar()
+      useAppStore.getState().cycleSidebar()
     })
   )
 
@@ -154,7 +154,7 @@ export function registerSettingsAndSidebarIpcBridge(unsubs: (() => void)[]): voi
       if (!canShowRightSidebarForView(store.activeView)) {
         return
       }
-      store.toggleRightSidebar()
+      store.cycleRightSidebar()
     })
   )
 

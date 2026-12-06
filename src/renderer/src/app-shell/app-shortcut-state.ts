@@ -44,7 +44,9 @@ export function useAppShortcutActions() {
   return useAppStore(
     useShallow((s) => ({
       toggleSidebar: s.toggleSidebar,
+      cycleSidebar: s.cycleSidebar,
       toggleRightSidebar: s.toggleRightSidebar,
+      cycleRightSidebar: s.cycleRightSidebar,
       setRightSidebarOpen: s.setRightSidebarOpen,
       setRightSidebarTab: s.setRightSidebarTab,
       showRightSidebarFiles: s.showRightSidebarFiles,

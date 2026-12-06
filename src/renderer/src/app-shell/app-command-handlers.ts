@@ -105,7 +105,7 @@ export function createAppCommandHandlers(
         return claim('worktree.history.forward', () => useAppStore.getState().goForwardWorktree())
       }
     ],
-    ['sidebar.left.toggle', () => claim('sidebar.left.toggle', () => actions.toggleSidebar())],
+    ['sidebar.left.toggle', () => claim('sidebar.left.toggle', () => actions.cycleSidebar())],
     [
       'sidebar.sleepingWorkspaces.toggle',
       () =>
@@ -234,7 +234,7 @@ export function createAppCommandHandlers(
       'sidebar.right.toggle',
       () =>
         canRevealRightSidebar
-          ? claim('sidebar.right.toggle', () => actions.toggleRightSidebar())
+          ? claim('sidebar.right.toggle', () => actions.cycleRightSidebar())
           : false
     ],
     [

@@ -27,6 +27,11 @@ import { LocalGitToolchainScanBanner } from './LocalGitToolchainScanBanner'
 import { SeveredTerminalDaemonBanner } from './SeveredTerminalDaemonBanner'
 import { StalledTerminalDaemonBanner } from './StalledTerminalDaemonBanner'
 import { StartupWorktreeRefreshStatus } from './StartupWorktreeRefreshStatus'
+import {
+  sidebarDrawerAttributes,
+  sidebarDrawerClassName,
+  type SidebarDrawerPhase
+} from '@/app-shell/sidebar-drawer'
 
 // Keep the Agents activity pipeline out of the workspace view’s initial bundle.
 const SidebarAgentsList = lazyWithRetry(() => import('./SidebarAgentsList'))
@@ -51,6 +56,9 @@ export const WORKTREE_SIDEBAR_RESIZE_HANDLE_LINE_CLASS_NAME =
 type SidebarProps = {
   worktreeScrollOffsetRef: React.MutableRefObject<number>
   worktreeScrollAnchorRef: React.MutableRefObject<VirtualizedScrollAnchor>
+  drawerPhase?: SidebarDrawerPhase
+  /** True when no wrapping element provides the drawer overlay, so the list must position itself. */
+  drawerSelfPositioned?: boolean
 }
 
 type HostPageScrollRefs = {
@@ -60,9 +68,15 @@ type HostPageScrollRefs = {
 
 function Sidebar({
   worktreeScrollOffsetRef,
-  worktreeScrollAnchorRef
+  worktreeScrollAnchorRef,
+  drawerPhase = 'none',
+  drawerSelfPositioned = false
 }: SidebarProps): React.JSX.Element {
   const sidebarOpen = useAppStore((s) => s.sidebarOpen)
+  const drawerOpen = drawerPhase === 'open'
+  const setSidebarOpen = useAppStore((s) => s.setSidebarOpen)
+  // Docked, peeking, or sliding away as a drawer: the list content renders in each.
+  const sidebarVisible = sidebarOpen || drawerPhase !== 'none'
   const sidebarWidth = useAppStore((s) => s.sidebarWidth)
   const setSidebarWidth = useAppStore((s) => s.setSidebarWidth)
   const repos = useAppStore((s) => s.repos)
@@ -151,7 +165,7 @@ function Sidebar({
   }, [agentDashboardDrawerOpen, setAgentDashboardDrawerOpen, showAgentDashboard])
 
   const { containerRef, onResizeStart, isResizing } = useSidebarResize<HTMLDivElement>({
-    isOpen: sidebarOpen,
+    isOpen: sidebarVisible,
     width: sidebarWidth,
     minWidth: MIN_WIDTH,
     maxWidth: MAX_WIDTH,
@@ -225,15 +239,29 @@ function Sidebar({
     ]
   )
 
+  // The board drawer anchors beside a docked sidebar, so opening it from the drawer docks first.
+  const handleWorkspaceBoardToggle = useCallback(() => {
+    if (drawerOpen) {
+      setSidebarOpen(true)
+    }
+    toggleWorkspaceBoard()
+  }, [drawerOpen, setSidebarOpen, toggleWorkspaceBoard])
+
+  const selfDrawerPhase = drawerSelfPositioned ? drawerPhase : 'none'
+
   return (
     <TooltipProvider delayDuration={400}>
       <div
         ref={sidebarRef}
-        className="relative min-h-0 flex-shrink-0 bg-worktree-sidebar flex flex-col overflow-hidden scrollbar-sleek-parent"
+        className={cn(
+          'relative min-h-0 flex-shrink-0 bg-worktree-sidebar flex flex-col overflow-hidden scrollbar-sleek-parent',
+          sidebarDrawerClassName('left', selfDrawerPhase)
+        )}
         style={leftSidebarStyle}
         {...dropHandlers}
+        {...sidebarDrawerAttributes('left', selfDrawerPhase)}
       >
-        {sidebarOpen && (
+        {sidebarVisible && (
           <>
             <SidebarNav />
             <SidebarHeader
@@ -279,7 +307,7 @@ function Sidebar({
               <SidebarToolbar
                 workspaceBoardOpen={workspaceBoardOpen}
                 workspaceBoardDragPreviewOpen={workspaceBoardDragPreviewOpen}
-                onWorkspaceBoardToggle={toggleWorkspaceBoard}
+                onWorkspaceBoardToggle={handleWorkspaceBoardToggle}
               />
             </div>
           </>
@@ -304,7 +332,7 @@ function Sidebar({
           </div>
         ) : null}
 
-        {sidebarOpen && (
+        {sidebarVisible && (
           <div
             data-sidebar-resize-handle=""
             className={cn(WORKTREE_SIDEBAR_RESIZE_HANDLE_CLASS_NAME, isResizing && 'bg-ring/10')}

@@ -27,20 +27,35 @@ import { RightSidebarTopActivityBar } from './right-sidebar-top-activity-bar'
 import { useRightSidebarActivityItems } from './use-right-sidebar-activity-items'
 import { useRightSidebarTabRouting } from './use-right-sidebar-tab-routing'
 import { useWindowWidth } from './use-window-width'
+import { isRightSidebarShown } from '@/lib/right-sidebar-visibility'
+import {
+  sidebarDrawerAttributes,
+  sidebarDrawerClassName,
+  sidebarDrawerToggleAttributes,
+  type SidebarDrawerPhase
+} from '@/app-shell/sidebar-drawer'
 
 const ACTIVITY_BAR_SIDE_WIDTH = 40
 
-function RightSidebarInner(): React.JSX.Element {
+function RightSidebarInner({
+  drawerPhase = 'none'
+}: {
+  drawerPhase?: SidebarDrawerPhase
+}): React.JSX.Element {
   const hasDesktopWindowChrome = shouldRenderDesktopWindowChrome({
     platform: getRendererAppPlatform(),
     isWebClient: isPairedWebClientWindow()
   })
   const rightSidebarShortcut = useShortcutLabel('sidebar.right.toggle')
-  const rightSidebarOpen = useAppStore((s) => s.rightSidebarOpen)
+  const docked = useAppStore((s) => s.rightSidebarOpen)
+  // Docked, peeking, or sliding away as a drawer: the panels render in each.
+  const rightSidebarOpen = docked || drawerPhase !== 'none'
   const rightSidebarWidth = useAppStore((s) => s.rightSidebarWidth)
   const setRightSidebarWidth = useAppStore((s) => s.setRightSidebarWidth)
-  const toggleRightSidebar = useAppStore((s) => s.toggleRightSidebar)
-  const checksStatus = useAppStore((s) => (s.rightSidebarOpen ? getActiveChecksStatus(s) : null))
+  const cycleRightSidebar = useAppStore((s) => s.cycleRightSidebar)
+  const checksStatus = useAppStore((s) =>
+    isRightSidebarShown(s) ? getActiveChecksStatus(s) : null
+  )
   const activityBarPosition = useAppStore((s) => s.activityBarPosition)
   const setActivityBarPosition = useAppStore((s) => s.setActivityBarPosition)
   const [topActivityStripWidth, setTopActivityStripWidth] = useState<number | null>(null)
@@ -106,8 +121,10 @@ function RightSidebarInner(): React.JSX.Element {
       <TooltipTrigger asChild>
         <button
           type="button"
+          {...sidebarDrawerToggleAttributes('right')}
           className="sidebar-toggle mr-1"
-          onClick={toggleRightSidebar}
+          // Docked: collapse. Drawer: dock it.
+          onClick={cycleRightSidebar}
           aria-label={translate(
             'auto.components.right.sidebar.index.e8e2e4ce74',
             'Toggle right sidebar'
@@ -129,16 +146,19 @@ function RightSidebarInner(): React.JSX.Element {
   return (
     <div
       ref={containerRef}
+      {...sidebarDrawerAttributes('right', drawerPhase)}
       className={cn(
         'relative flex-shrink-0 flex flex-row',
         // Allow the open resize handle to overflow; at width zero, clip mounted content and icons.
-        rightSidebarOpen ? 'overflow-visible' : 'overflow-hidden'
+        rightSidebarOpen ? 'overflow-visible' : 'overflow-hidden',
+        sidebarDrawerClassName('right', drawerPhase)
       )}
     >
       <div
         className="flex flex-col flex-1 min-w-0 bg-sidebar overflow-hidden"
         style={{
-          borderLeft: rightSidebarOpen ? '1px solid var(--sidebar-border)' : 'none'
+          // The drawer draws its own edge border.
+          borderLeft: docked ? '1px solid var(--sidebar-border)' : 'none'
         }}
       >
         {activityBarPosition === 'top' ? (

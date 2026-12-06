@@ -23,7 +23,10 @@ export function createUiAgentActions(
   UISlice,
   | 'sidebarOpen'
   | 'sidebarWidth'
+  | 'sidebarDrawer'
   | 'toggleSidebar'
+  | 'cycleSidebar'
+  | 'setSidebarDrawer'
   | 'setSidebarOpen'
   | 'setSidebarWidth'
   | 'agentSendPopoverTargetMode'
@@ -45,8 +48,26 @@ export function createUiAgentActions(
     ...createUiActivityActions(set, get),
     sidebarOpen: true,
     sidebarWidth: 280,
-    toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
-    setSidebarOpen: (open) => set({ sidebarOpen: open }),
+    sidebarDrawer: 'closed',
+    toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen, sidebarDrawer: 'closed' })),
+    cycleSidebar: () =>
+      set((s) => {
+        if (s.sidebarOpen) {
+          return { sidebarOpen: false, sidebarDrawer: 'closed' }
+        }
+        if (s.sidebarDrawer !== 'closed') {
+          return { sidebarOpen: true, sidebarDrawer: 'closed' }
+        }
+        return { sidebarDrawer: 'held' }
+      }),
+    setSidebarDrawer: (drawer) =>
+      set((s) =>
+        // A docked sidebar has no drawer; ignore stray hover timers that fire after docking.
+        s.sidebarDrawer === drawer || (drawer !== 'closed' && s.sidebarOpen)
+          ? {}
+          : { sidebarDrawer: drawer }
+      ),
+    setSidebarOpen: (open) => set({ sidebarOpen: open, sidebarDrawer: 'closed' }),
     setSidebarWidth: (width) => set({ sidebarWidth: width }),
     agentSendPopoverTargetMode: null,
     openAgentSendPopoverTargetMode: (args) => {

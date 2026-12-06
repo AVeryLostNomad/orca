@@ -17,10 +17,17 @@ import { useShortcutLabel } from '../hooks/useShortcutLabel'
 import { useAppStore } from '../store'
 import { hasCustomTitleBar, hasMacTrafficLights } from './app-window-chrome'
 import type { AppChromeLayout } from './use-app-chrome-layout'
+import {
+  cancelSidebarDrawerHoverOpen,
+  scheduleSidebarDrawerHoverOpen,
+  sidebarDrawerToggleAttributes
+} from './sidebar-drawer'
 
 /** Reuse left chrome across full-width and sidebar-width headers so controls/popovers stay consistent. */
 export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): React.JSX.Element {
-  const toggleSidebar = useAppStore((s) => s.toggleSidebar)
+  const cycleSidebar = useAppStore((s) => s.cycleSidebar)
+  // Why: the tooltip would sit on top of a hover-peeked drawer's header.
+  const hoverDrawerOpen = useAppStore((s) => !s.sidebarOpen && s.sidebarDrawer === 'hover')
   const updateSettings = useAppStore((s) => s.updateSettings)
   const canGoBackWorktree = useAppStore(canGoBackWorktreeHistory)
   const canGoForwardWorktree = useAppStore(canGoForwardWorktreeHistory)
@@ -85,11 +92,15 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
           </ContextMenu>
         )}
         {layout.showSidebar && (
-          <Tooltip>
+          <Tooltip open={hoverDrawerOpen ? false : undefined}>
             <TooltipTrigger asChild>
               <button
+                {...sidebarDrawerToggleAttributes('left')}
                 className="sidebar-toggle"
-                onClick={toggleSidebar}
+                // Closed → drawer → docked → closed; hovering while collapsed peeks the drawer.
+                onClick={cycleSidebar}
+                onMouseEnter={() => scheduleSidebarDrawerHoverOpen('left')}
+                onMouseLeave={() => cancelSidebarDrawerHoverOpen('left')}
                 aria-label={translate('auto.App.e4b9e7dff7', 'Toggle sidebar')}
               >
                 <PanelLeft size={16} />

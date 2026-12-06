@@ -6,6 +6,7 @@ import { resolveLeftSidebarStyleVariables } from '@/lib/left-sidebar-appearance'
 import { resolveLeftTitlebarChromeLayout } from '@/lib/titlebar-left-chrome'
 import { shouldShowWorktreeCreationSurface } from '@/lib/worktree-creation-surface'
 import { useAppStore } from '../store'
+import { useSidebarDrawerPhase } from './sidebar-drawer'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../shared/constants'
 import { selectActiveTerminalChromeState } from '../store/active-terminal-chrome-selector'
 import { useSystemPrefersDark } from '../components/terminal-pane/use-system-prefers-dark'
@@ -20,7 +21,9 @@ export type AppChromeLayout = ReturnType<typeof useAppChromeLayout>
 export function useAppChromeLayout() {
   const activeView = useAppStore((s) => s.activeView)
   const sidebarOpen = useAppStore((s) => s.sidebarOpen)
+  const sidebarDrawer = useAppStore((s) => s.sidebarDrawer)
   const rightSidebarOpen = useAppStore((s) => s.rightSidebarOpen)
+  const rightSidebarDrawer = useAppStore((s) => s.rightSidebarDrawer)
   const rightSidebarTab = useAppStore((s) => s.rightSidebarTab)
   const rightSidebarExplorerView = useAppStore((s) => s.rightSidebarExplorerView)
   const isFullScreen = useAppStore((s) => s.isFullScreen)
@@ -76,6 +79,13 @@ export function useAppChromeLayout() {
   const hasTabBar = tabCount >= 2
   // Activity/Space own full pages and hide the workspace sidebar; Settings is a modal.
   const showSidebar = activeView !== 'activity' && activeView !== 'space'
+  // A collapsed sidebar can peek as an overlay drawer without changing the content layout.
+  const sidebarDrawerOpen = showSidebar && !sidebarOpen && sidebarDrawer !== 'closed'
+  const leftDrawerPhase = useSidebarDrawerPhase(sidebarDrawerOpen, sidebarOpen)
+  const showRightSidebarControls = !creationLayoutActive && canShowRightSidebarForView(activeView)
+  const rightSidebarDrawerOpen =
+    showRightSidebarControls && !rightSidebarOpen && rightSidebarDrawer !== 'closed'
+  const rightDrawerPhase = useSidebarDrawerPhase(rightSidebarDrawerOpen, rightSidebarOpen)
   // Tasks/Landing keep sidebar-width chrome when open; creation suppresses stacked chrome.
   const stackedSidebarOpen =
     !workspaceChromeActive && !creationLayoutActive && showSidebar && sidebarOpen
@@ -134,9 +144,13 @@ export function useAppChromeLayout() {
     rightSidebarTab,
     shouldMountTerminalWorkbench,
     showSidebar,
-    showRightSidebarControls: !creationLayoutActive && canShowRightSidebarForView(activeView),
+    showRightSidebarControls,
     showTitlebarAppName: settings?.showTitlebarAppName !== false,
     showTitlebarExpandButton: workspaceChromeActive && !hasTabBar && effectiveActiveTabExpanded,
+    sidebarDrawerOpen,
+    leftDrawerPhase,
+    rightSidebarDrawerOpen,
+    rightDrawerPhase,
     sidebarOpen,
     stackedSidebarOpen,
     // Retained workbench panes need a separate visibility condition.

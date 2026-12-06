@@ -7,16 +7,29 @@ import { useShortcutLabel } from '../hooks/useShortcutLabel'
 import { useAppStore } from '../store'
 import { hasCustomTitleBar } from './app-window-chrome'
 import type { AppChromeLayout } from './use-app-chrome-layout'
+import {
+  cancelSidebarDrawerHoverOpen,
+  scheduleSidebarDrawerHoverOpen,
+  sidebarDrawerToggleAttributes
+} from './sidebar-drawer'
 
 export function RightSidebarToggle(): React.JSX.Element {
-  const toggleRightSidebar = useAppStore((s) => s.toggleRightSidebar)
+  const cycleRightSidebar = useAppStore((s) => s.cycleRightSidebar)
+  // Why: the tooltip would sit on top of a hover-peeked drawer.
+  const hoverDrawerOpen = useAppStore(
+    (s) => !s.rightSidebarOpen && s.rightSidebarDrawer === 'hover'
+  )
   const rightSidebarShortcutLabel = useShortcutLabel('sidebar.right.toggle')
   return (
-    <Tooltip>
+    <Tooltip open={hoverDrawerOpen ? false : undefined}>
       <TooltipTrigger asChild>
         <button
+          {...sidebarDrawerToggleAttributes('right')}
           className="sidebar-toggle mr-2"
-          onClick={toggleRightSidebar}
+          // Closed → drawer → docked → closed; hovering while collapsed peeks the drawer.
+          onClick={cycleRightSidebar}
+          onMouseEnter={() => scheduleSidebarDrawerHoverOpen('right')}
+          onMouseLeave={() => cancelSidebarDrawerHoverOpen('right')}
           aria-label={translate('auto.App.9e0b441a91', 'Toggle right sidebar')}
         >
           <PanelRight size={16} />

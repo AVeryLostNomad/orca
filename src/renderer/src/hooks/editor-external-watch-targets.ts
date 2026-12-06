@@ -18,6 +18,7 @@ import {
 } from './editor-external-watch-target-rows'
 import { selectWatchEligibleWorkspaceIds } from './editor-external-watch-scope'
 import { selectFolderWorkspaces, selectWorktreesByRepo } from '@/store/workspace-record-selectors'
+import { isRightSidebarShown } from '@/lib/right-sidebar-visibility'
 
 export type EditorExternalWatchTarget = {
   worktreeId: string
@@ -46,6 +47,7 @@ export type EditorExternalWatchTargetState = Pick<
     Pick<
       AppState,
       | 'activeWorkspaceExecutionHostId'
+      | 'rightSidebarDrawer'
       | 'rightSidebarEffectiveTab'
       | 'lastVisitedAtByWorktreeId'
       | 'workingDocuments'
@@ -78,6 +80,7 @@ let cachedActiveWorktreeId: string | null = null
 let cachedActiveWorkspaceExecutionHostId: AppState['activeWorkspaceExecutionHostId'] = null
 let cachedRuntimeEnvironmentId: string | undefined
 let cachedRightSidebarOpen: boolean | null = null
+let cachedRightSidebarDrawer: AppState['rightSidebarDrawer'] | undefined | null = null
 let cachedRightSidebarTab: AppState['rightSidebarTab'] | null = null
 let cachedRightSidebarEffectiveTab: AppState['rightSidebarEffectiveTab'] | undefined
 let cachedRightSidebarExplorerView: AppState['rightSidebarExplorerView'] | null = null
@@ -173,6 +176,7 @@ export function selectEditorExternalWatchTargets(
     cachedActiveWorkspaceExecutionHostId === activeWorkspaceExecutionHostId &&
     cachedRuntimeEnvironmentId === runtimeEnvironmentId &&
     cachedRightSidebarOpen === state.rightSidebarOpen &&
+    cachedRightSidebarDrawer === state.rightSidebarDrawer &&
     cachedRightSidebarTab === state.rightSidebarTab &&
     cachedRightSidebarEffectiveTab === state.rightSidebarEffectiveTab &&
     cachedRightSidebarExplorerView === state.rightSidebarExplorerView &&
@@ -229,7 +233,7 @@ export function selectEditorExternalWatchTargets(
   const shownRightSidebarTab = state.rightSidebarEffectiveTab ?? state.rightSidebarTab
   const activeWorktreeNeedsSidebarWatch =
     activeWorktreeId !== null &&
-    state.rightSidebarOpen &&
+    isRightSidebarShown(state) &&
     ((shownRightSidebarTab === 'explorer' && state.rightSidebarExplorerView === 'files') ||
       (shownRightSidebarTab === 'source-control' && sourceControlCanConsumeWatch))
   if (activeWorktreeNeedsSidebarWatch) {
@@ -262,6 +266,7 @@ export function selectEditorExternalWatchTargets(
   cachedActiveWorkspaceExecutionHostId = activeWorkspaceExecutionHostId
   cachedRuntimeEnvironmentId = runtimeEnvironmentId
   cachedRightSidebarOpen = state.rightSidebarOpen
+  cachedRightSidebarDrawer = state.rightSidebarDrawer
   cachedRightSidebarTab = state.rightSidebarTab
   cachedRightSidebarEffectiveTab = state.rightSidebarEffectiveTab
   cachedRightSidebarExplorerView = state.rightSidebarExplorerView

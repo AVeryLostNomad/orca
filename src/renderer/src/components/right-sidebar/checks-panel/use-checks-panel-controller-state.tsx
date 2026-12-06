@@ -28,10 +28,11 @@ import {
   type ChecksPanelGitStatusSnapshot
 } from '../checks-panel-git-status-snapshot'
 import type { ChecksAgentComposerState, HostedReviewCreationSnapshot } from './panel-state-types'
+import { isRightSidebarShown } from '@/lib/right-sidebar-visibility'
 
 export function useChecksPanelControllerState() {
   // The sidebar remains mounted while closed; stop hidden checks/comments/cwd polling.
-  const rightSidebarOpen = useAppStore((s) => s.rightSidebarOpen)
+  const rightSidebarOpen = useAppStore(isRightSidebarShown)
   const rightSidebarTab = useAppStore((s) => s.rightSidebarTab)
   const isPanelVisible = rightSidebarOpen && rightSidebarTab === 'checks'
 

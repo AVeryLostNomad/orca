@@ -122,10 +122,18 @@ export type UiViewHistory =
   | 'artifacts'
   | 'mobile'
 
+/** hover: dismissed when the pointer leaves; held: dismissed by outside click, Escape or docking. */
+export type SidebarDrawerState = 'closed' | 'hover' | 'held'
+
 export type UISliceCore = {
   sidebarOpen: boolean
   sidebarWidth: number
+  /** Transient overlay state for a collapsed left sidebar; never persisted. */
+  sidebarDrawer: SidebarDrawerState
   toggleSidebar: () => void
+  /** Collapsed → drawer → docked → collapsed; a hover drawer docks directly. */
+  cycleSidebar: () => void
+  setSidebarDrawer: (drawer: SidebarDrawerState) => void
   setSidebarOpen: (open: boolean) => void
   setSidebarWidth: (width: number) => void
   agentSendPopoverTargetMode: AgentSendPopoverTargetMode | null

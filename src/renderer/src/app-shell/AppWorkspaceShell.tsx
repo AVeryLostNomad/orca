@@ -11,6 +11,11 @@ import { TitlebarLeftControls } from './TitlebarLeftControls'
 import { RightSidebarToggle, TitlebarMainStrip } from './TitlebarMainStrip'
 import type { AppChromeLayout } from './use-app-chrome-layout'
 import type { FloatingWorkspacePanelState } from './use-floating-workspace-panel'
+import {
+  sidebarDrawerAttributes,
+  sidebarDrawerClassName,
+  useSidebarDrawerDismissal
+} from './sidebar-drawer'
 
 const Landing = lazy(() => import('../components/Landing'))
 const WorktreeCreationPanel = lazy(
@@ -58,6 +63,9 @@ function WorktreeSidebar({
       <Sidebar
         worktreeScrollOffsetRef={scrollRefs.scrollOffsetRef}
         worktreeScrollAnchorRef={scrollRefs.scrollAnchorRef}
+        drawerPhase={layout.leftDrawerPhase}
+        // Why: with a mounted left header the shell wraps the list in the drawer; otherwise the list positions itself.
+        drawerSelfPositioned={!layout.leftTitlebarChromeLayout.shouldMount}
       />
     </RecoverableRenderErrorBoundary>
   )
@@ -96,6 +104,9 @@ export function AppWorkspaceShell(props: {
   const scrollOffsetRef = useRef(0)
   const scrollAnchorRef = useRef<VirtualizedScrollAnchor>(null)
   const sidebarScrollRefs = { scrollOffsetRef, scrollAnchorRef }
+  useSidebarDrawerDismissal('left', layout.sidebarDrawerOpen, layout.showSidebar)
+  useSidebarDrawerDismissal('right', layout.rightSidebarDrawerOpen, layout.showRightSidebarControls)
+  const leftDrawerShown = layout.leftDrawerPhase !== 'none'
 
   return (
     // Avoid active-worktree reset keys that remount whole surfaces during wake.
@@ -109,7 +120,7 @@ export function AppWorkspaceShell(props: {
         'The app is still running. Retry the shell or use the menu to report the crash details.'
       )}
     >
-      <div className="flex flex-row flex-1 min-h-0 overflow-hidden">
+      <div className="relative flex flex-row flex-1 min-h-0 overflow-hidden">
         {/* Keep the non-workspace titlebar from spanning the right sidebar. */}
         <div className="flex flex-col flex-1 min-w-0 min-h-0">
           {/* Workspace tab groups reach the top; other pages retain the titlebar. */}
@@ -119,7 +130,7 @@ export function AppWorkspaceShell(props: {
               {titlebarMainStrip}
             </div>
           ) : null}
-          <div className="flex flex-row flex-1 min-h-0 overflow-hidden">
+          <div className="relative flex flex-row flex-1 min-h-0 overflow-hidden">
             {layout.showSidebar ? (
               layout.leftTitlebarChromeLayout.shouldMount ? (
                 /* Remove the collapsed header from flex layout so panes reclaim the left edge. */
@@ -128,9 +139,12 @@ export function AppWorkspaceShell(props: {
                 >
                   <div
                     // The floating header covers the center border; restore the seam and size to its own controls.
+                    // Why: it stays put above a peeking drawer so the toggle never slides out from under the pointer.
                     className={`titlebar-left${
                       layout.leftTitlebarChromeLayout.isFloating
-                        ? ' titlebar-left-floating absolute top-0 left-0 z-10 w-max border-r border-border'
+                        ? ` titlebar-left-floating absolute top-0 left-0 w-max${
+                            leftDrawerShown ? ' z-50' : ' z-10 border-r border-border'
+                          }`
                         : ''
                     }`}
                     style={{
@@ -142,9 +156,18 @@ export function AppWorkspaceShell(props: {
                   >
                     {titlebarLeftControls}
                   </div>
-                  {/* Keep a shrinkable flex viewport below the fixed header so the sidebar can scroll. */}
-                  <div className="flex min-h-0 flex-1">
-                    <WorktreeSidebar layout={layout} scrollRefs={sidebarScrollRefs} />
+                  <div
+                    {...sidebarDrawerAttributes('left', layout.leftDrawerPhase)}
+                    className={`flex min-h-0 flex-1 flex-col ${sidebarDrawerClassName('left', layout.leftDrawerPhase)}`}
+                  >
+                    {/* The drawer's own header row sits under the fixed floating header and matches its fill. */}
+                    {leftDrawerShown ? (
+                      <div aria-hidden className="titlebar-left titlebar-left-floating shrink-0" />
+                    ) : null}
+                    {/* Keep a shrinkable flex viewport below the fixed header so the sidebar can scroll. */}
+                    <div className="flex min-h-0 flex-1">
+                      <WorktreeSidebar layout={layout} scrollRefs={sidebarScrollRefs} />
+                    </div>
                   </div>
                 </div>
               ) : (
@@ -238,7 +261,7 @@ export function AppWorkspaceShell(props: {
               'Retry the sidebar or switch tabs to reload this surface.'
             )}
           >
-            <RightSidebar />
+            <RightSidebar drawerPhase={layout.rightDrawerPhase} />
           </RecoverableRenderErrorBoundary>
         ) : null}
       </div>

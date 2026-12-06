@@ -5,9 +5,12 @@ import type {
   RightSidebarExplorerView
 } from '../../../../../../shared/ui-chrome-types'
 import { defaultFileSearchState } from '../search/file-search-state'
+import type { SidebarDrawerState } from '../../ui/ui-slice-contract-core'
 
 export type RightSidebarState = {
   rightSidebarOpen: boolean
+  /** Transient overlay state for a collapsed right sidebar; never persisted. */
+  rightSidebarDrawer: SidebarDrawerState
   rightSidebarWidth: number
   rightSidebarTab: ActiveRightSidebarTab
   rightSidebarExplorerView: RightSidebarExplorerView
@@ -20,6 +23,9 @@ export type RightSidebarState = {
   rightSidebarEffectiveTab: ActiveRightSidebarTab | null
   activityBarPosition: ActivityBarPosition
   toggleRightSidebar: () => void
+  /** Collapsed → drawer → docked → collapsed; a hover drawer docks directly. */
+  cycleRightSidebar: () => void
+  setRightSidebarDrawer: (drawer: SidebarDrawerState) => void
   setRightSidebarOpen: (open: boolean) => void
   setRightSidebarWidth: (width: number) => void
   setRightSidebarTab: (tab: ActiveRightSidebarTab) => void
@@ -38,6 +44,7 @@ export type RightSidebarState = {
 export function createRightSidebarState(set: EditorSet, _get: EditorGet): RightSidebarState {
   return {
     rightSidebarOpen: false,
+    rightSidebarDrawer: 'closed',
     rightSidebarWidth: 280,
     rightSidebarTab: 'explorer',
     rightSidebarExplorerView: 'files',
@@ -47,8 +54,26 @@ export function createRightSidebarState(set: EditorSet, _get: EditorGet): RightS
     rightSidebarExplorerViewByWorktree: {},
     rightSidebarEffectiveTab: null,
     activityBarPosition: 'top',
-    toggleRightSidebar: () => set((s) => ({ rightSidebarOpen: !s.rightSidebarOpen })),
-    setRightSidebarOpen: (open) => set({ rightSidebarOpen: open }),
+    toggleRightSidebar: () =>
+      set((s) => ({ rightSidebarOpen: !s.rightSidebarOpen, rightSidebarDrawer: 'closed' })),
+    cycleRightSidebar: () =>
+      set((s) => {
+        if (s.rightSidebarOpen) {
+          return { rightSidebarOpen: false, rightSidebarDrawer: 'closed' }
+        }
+        if (s.rightSidebarDrawer !== 'closed') {
+          return { rightSidebarOpen: true, rightSidebarDrawer: 'closed' }
+        }
+        return { rightSidebarDrawer: 'held' }
+      }),
+    setRightSidebarDrawer: (drawer) =>
+      set((s) =>
+        // A docked sidebar has no drawer; ignore stray hover timers that fire after docking.
+        s.rightSidebarDrawer === drawer || (drawer !== 'closed' && s.rightSidebarOpen)
+          ? {}
+          : { rightSidebarDrawer: drawer }
+      ),
+    setRightSidebarOpen: (open) => set({ rightSidebarOpen: open, rightSidebarDrawer: 'closed' }),
     setRightSidebarWidth: (width) => set({ rightSidebarWidth: width }),
     setRightSidebarTab: (tab) =>
       set((s) => ({

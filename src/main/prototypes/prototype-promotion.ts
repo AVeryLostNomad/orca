@@ -24,8 +24,10 @@ import {
   isInsidePrototypesRoot,
   isRegisteredRepoPath
 } from './prototype-location'
+import { stopProcessesUsingPath } from './prototype-process-release'
 
-const MOVE_RETRY_DELAYS_MS = [150, 400, 1000]
+// Why: after stopping a leftover dev server, its npm/cmd/bash wrappers need a moment to exit too.
+const MOVE_RETRY_DELAYS_MS = [150, 400, 1000, 2000]
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
@@ -88,11 +90,13 @@ export async function preflightPrototypePromotion(
   return 'error' in target ? target : { sourcePath: repo.path, targetPath: target.targetPath }
 }
 
-async function moveDirectory(sourcePath: string, targetPath: string): Promise<void> {
+/** Returns the names of leftover processes that had to be stopped to release the folder. */
+async function moveDirectory(sourcePath: string, targetPath: string): Promise<string[]> {
+  let stoppedProcesses: string[] | null = null
   for (let attempt = 0; ; attempt++) {
     try {
       await rename(sourcePath, targetPath)
-      return
+      return stoppedProcesses ?? []
     } catch (error) {
       const code = errorCode(error)
       if (code === 'EXDEV') {
@@ -103,14 +107,21 @@ async function moveDirectory(sourcePath: string, targetPath: string): Promise<vo
           verbatimSymlinks: true
         })
         await rm(sourcePath, { recursive: true, force: true, maxRetries: 3 })
-        return
+        return stoppedProcesses ?? []
       }
       // Why: Windows holds directory handles briefly after the prototype's terminals exit.
       const retryable = code === 'EBUSY' || code === 'EPERM' || code === 'EACCES'
       const delay = MOVE_RETRY_DELAYS_MS[attempt]
       if (!retryable || delay === undefined) {
+        if (retryable && stoppedProcesses?.length === 0) {
+          throw new Error(
+            `${errorMessage(error)}. Another program (an editor, Explorer window, or process started from this prototype) still has files open in it; close it and try again.`
+          )
+        }
         throw error
       }
+      // Why: a dev server started from a prototype terminal can outlive the shell that was closed.
+      stoppedProcesses ??= await stopProcessesUsingPath(sourcePath)
       await new Promise((resolve) => setTimeout(resolve, delay))
     }
   }
@@ -199,7 +210,12 @@ export async function promotePrototype(
     await mkdir(args.parentPath.trim(), { recursive: true })
     // Why: rename cannot replace a directory on Windows, and validation already proved it empty.
     await rmdir(targetPath).catch(() => {})
-    await moveDirectory(sourcePath, targetPath)
+    const stopped = await moveDirectory(sourcePath, targetPath)
+    if (stopped.length > 0) {
+      warnings.push(
+        `Stopped processes still running from the prototype folder: ${[...new Set(stopped)].join(', ')}`
+      )
+    }
   } catch (error) {
     return {
       error: `Failed to move prototype: ${errorMessage(error)}`,

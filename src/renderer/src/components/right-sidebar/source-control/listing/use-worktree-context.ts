@@ -12,6 +12,7 @@ import type { GitStatusEntry } from '../../../../../../shared/git-status-types'
 import { isFolderRepo } from '../../../../../../shared/repo-kind'
 import { getRepoExecutionHostId } from '../../../../../../shared/execution-host'
 import { selectReviewCacheData, selectReviewCacheEntry } from '../../review-cache-entry-selection'
+import { isRightSidebarShown } from '@/lib/right-sidebar-visibility'
 
 const EMPTY_GIT_STATUS_ENTRIES: GitStatusEntry[] = []
 const EMPTY_BRANCH_CHANGE_ENTRIES: GitBranchChangeEntry[] = []
@@ -115,7 +116,7 @@ export function useSourceControlWorktreeContext() {
   )
   const activeRepoRuntimeEnvironmentId =
     activeRepoTarget?.kind === 'environment' ? activeRepoTarget.environmentId : null
-  const rightSidebarOpen = useAppStore((s) => s.rightSidebarOpen)
+  const rightSidebarOpen = useAppStore(isRightSidebarShown)
 
   const isFolder = activeRepo ? isFolderRepo(activeRepo) : false
   const worktreePath = activeWorktree?.path ?? null

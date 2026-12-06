@@ -51,7 +51,9 @@ function shortcutState(): AppShortcutState {
     activeWorktreeId: 'parent',
     actions: {
       toggleSidebar: vi.fn(),
+      cycleSidebar: vi.fn(),
       toggleRightSidebar: vi.fn(),
+      cycleRightSidebar: vi.fn(),
       setRightSidebarOpen: vi.fn(),
       setRightSidebarTab: vi.fn(),
       showRightSidebarFiles: vi.fn(),
