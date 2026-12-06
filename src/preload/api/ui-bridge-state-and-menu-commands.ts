@@ -101,6 +101,11 @@ export const uiStateAndMenuCommandsApi = {
     ipcRenderer.on('ui:toggleFloatingTerminal', listener)
     return () => ipcRenderer.removeListener('ui:toggleFloatingTerminal', listener)
   },
+  onToggleBottomBrowser: (callback: () => void): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent) => callback()
+    ipcRenderer.on('ui:toggleBottomBrowser', listener)
+    return () => ipcRenderer.removeListener('ui:toggleBottomBrowser', listener)
+  },
   onTerminalShortcutCaptured: (
     callback: (data: { actionId: KeybindingActionId }) => void
   ): (() => void) => {

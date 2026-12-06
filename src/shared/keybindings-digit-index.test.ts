@@ -39,11 +39,12 @@ describe('digit-index shortcuts', () => {
     expect(
       matchKeybindingDigitIndex('tab.selectByIndex', digitInput('3', { meta: true }), 'darwin')
     ).toBeNull()
+    // The tab range is unbound by default so Alt+1/Alt+2 can toggle the sidebars.
     expect(
       matchKeybindingDigitIndex('tab.selectByIndex', digitInput('3', { control: true }), 'darwin')
-    ).toBe(2)
+    ).toBeNull()
 
-    // Windows/Linux: workspace = Ctrl+1-9, tab = Alt+1-9.
+    // Windows/Linux: workspace = Ctrl+1-9.
     expect(
       matchKeybindingDigitIndex(
         'workspace.selectByIndex',
@@ -53,7 +54,7 @@ describe('digit-index shortcuts', () => {
     ).toBe(3)
     expect(
       matchKeybindingDigitIndex('tab.selectByIndex', digitInput('4', { alt: true }), 'linux')
-    ).toBe(3)
+    ).toBeNull()
   })
 
   it.each([
@@ -201,7 +202,7 @@ describe('digit-index shortcuts', () => {
         'tab.selectByIndex',
         digitInput('2', { control: true }),
         'darwin',
-        undefined,
+        { 'tab.selectByIndex': ['Ctrl+1'] },
         {
           context: 'terminal',
           terminalShortcutPolicy: 'terminal-first'
@@ -213,7 +214,7 @@ describe('digit-index shortcuts', () => {
         'tab.selectByIndex',
         digitInput('2', { control: true }),
         'darwin',
-        undefined,
+        { 'tab.selectByIndex': ['Ctrl+1'] },
         {
           context: 'terminal',
           terminalShortcutPolicy: 'orca-first'
@@ -265,7 +266,8 @@ describe('digit-index shortcuts', () => {
       matchKeybindingDigitIndex(
         'tab.selectByIndex',
         { key: '', code: 'Digit5', meta: false, control: true, alt: false, shift: false },
-        'darwin'
+        'darwin',
+        { 'tab.selectByIndex': ['Ctrl+1'] }
       )
     ).toBe(4)
   })

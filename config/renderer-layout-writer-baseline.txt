@@ -75,7 +75,7 @@
 2 src/renderer/src/store/slices/editor/actions/rekey-open-files-action.ts
 5 src/renderer/src/store/slices/editor/actions/restored-editor-owner-in-place.ts
 10 src/renderer/src/store/slices/editor/actions/restored-editor-owner-transition.ts
-1 src/renderer/src/store/slices/editor/actions/working-document-actions.ts # fork WorkingDocument model: markFileDirty preview-tab promotion moved from open-file-mutations.ts (3 -> 2)
+7 src/renderer/src/store/slices/editor/actions/working-document-actions.ts # fork WorkingDocument model: preview-tab promotion plus 6 openFilesWithDirtyBadges dirty-flag updates (same entries, unchanged ref when clean)
 3 src/renderer/src/store/slices/editor/file-ids/hydrated-editor-file-ids.ts
 2 src/renderer/src/store/slices/editor/file-ids/hydrated-editor-file-selection.ts
 1 src/renderer/src/store/slices/editor/file-ids/open-file-path-rekey.ts

@@ -18,7 +18,11 @@ function imeChord(code: string, modifiers: Partial<WindowShortcutInput>): Window
 
 describe('window shortcuts pressed during IME composition (#28159)', () => {
   it('switches tabs with Ctrl+digit on macOS while a Hangul syllable is composing', () => {
-    expect(resolveWindowShortcutAction(imeChord('Digit2', { control: true }), 'darwin')).toEqual({
+    expect(
+      resolveWindowShortcutAction(imeChord('Digit2', { control: true }), 'darwin', {
+        'tab.selectByIndex': ['Ctrl+1']
+      })
+    ).toEqual({
       type: 'jumpToTabIndex',
       index: 1
     })
@@ -32,7 +36,11 @@ describe('window shortcuts pressed during IME composition (#28159)', () => {
   })
 
   it('uses the platform chords on Windows and Linux while composing', () => {
-    expect(resolveWindowShortcutAction(imeChord('Digit4', { alt: true }), 'win32')).toEqual({
+    expect(
+      resolveWindowShortcutAction(imeChord('Digit4', { alt: true }), 'win32', {
+        'tab.selectByIndex': ['Alt+1']
+      })
+    ).toEqual({
       type: 'jumpToTabIndex',
       index: 3
     })

@@ -479,6 +479,24 @@
         "keywordIsolate": "isolate",
         "repoProfileLabel": "Repo: {{name}}",
         "worktreeProfileLabel": "Workspace: {{name}}"
+      },
+      "bottomBrowserTabs": {
+        "title": "Bottom Browser Tabs",
+        "description": "Pages pinned to the status bar that slide up as a drawer. Projects can add more with bottomBrowserTabs in orca.yaml.",
+        "keyword": {
+          "browser": "browser",
+          "bottom": "bottom",
+          "drawer": "drawer",
+          "statusbar": "status bar",
+          "board": "board",
+          "azure": "azure",
+          "pinned": "pinned",
+          "tabs": "tabs"
+        },
+        "remove": "Remove",
+        "namePlaceholder": "Name",
+        "urlPlaceholder": "https://dev.azure.com/…",
+        "add": "Add"
       }
     },
     "agents": {
@@ -22600,5 +22618,9 @@
     "ok": "OK",
     "unavailableMessage": "Orca can't stop every terminal session right now.",
     "unavailableDetail": "Nothing was stopped. Try again once your terminals have opened. If a terminal says it was opened in a newer version of Orca, reopen it first. If your terminals are already open, quit and reopen Orca, then try again."
+  },
+  "bottomBrowser": {
+    "backToStart": "Back to start page",
+    "close": "Close"
   }
 }

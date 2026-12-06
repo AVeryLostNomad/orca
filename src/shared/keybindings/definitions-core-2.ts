@@ -274,12 +274,8 @@ export const KEYBINDING_DEFINITION_CORE_2: readonly KeybindingDefinition[] = [
     scope: 'tabs',
     // Separate workspace/tab digit conflict groups allow modifier swaps; resolveWindowShortcutAction checks workspace ranges first.
     searchKeywords: ['shortcut', 'tab', 'select', 'switch', 'number', 'digit', '1-9', 'index'],
-    // Why: representative chord for the 1-9 range (see workspace.selectByIndex); each platform avoids the workspace-jump chord (Mod+1-9).
-    defaultBindings: {
-      darwin: ['Ctrl+1'],
-      linux: ['Alt+1'],
-      win32: ['Alt+1']
-    }
+    // Why: unbound by default so Alt+1/Alt+2 can toggle the sidebars; users can opt back in.
+    defaultBindings: platformBindings([])
   },
   {
     id: 'tab.openQuickCommandsMenu',

@@ -248,6 +248,7 @@ describe('WorkerThreadChildProcessHost over a message channel', () => {
     ).toBeNull()
   })
 
+  // Spawns a real Node child through a worker thread; cold starts on Windows CI can take seconds.
   it('runs a barrier process on the worker and returns exact bytes plus termination evidence', async () => {
     const onChildTerminated = vi.fn()
     const pending = makeConnectedHost().run(
@@ -273,6 +274,7 @@ describe('WorkerThreadChildProcessHost over a message channel', () => {
     await vi.waitFor(() => expect(onChildTerminated).toHaveBeenCalledOnce())
   }, 20_000)
 
+  // Real worker plus child teardown; the 15s termination wait needs headroom above it.
   it('terminates the worker-owned process when the caller aborts', async () => {
     const controller = new AbortController()
     const onChildTerminated = vi.fn()

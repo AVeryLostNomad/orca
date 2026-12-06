@@ -4,6 +4,7 @@ import { TOGGLE_FLOATING_TERMINAL_EVENT } from '@/lib/floating-terminal'
 import { subscribeToUnpairedDeviceAuthNotification } from '../unpaired-device-auth-notification'
 import { translate } from '@/i18n/i18n'
 import { toast } from 'sonner'
+import { toggleBottomBrowserDrawer } from '@/components/bottom-browser/bottom-browser-store'
 import { useAppStore } from '../../store'
 
 function getShortcutPlatform(): NodeJS.Platform {
@@ -172,6 +173,12 @@ export function registerSettingsAndSidebarIpcBridge(unsubs: (() => void)[]): voi
   unsubs.push(
     window.api.ui.onToggleFloatingTerminal(() => {
       window.dispatchEvent(new CustomEvent(TOGGLE_FLOATING_TERMINAL_EVENT))
+    })
+  )
+
+  unsubs.push(
+    window.api.ui.onToggleBottomBrowser(() => {
+      toggleBottomBrowserDrawer()
     })
   )
 

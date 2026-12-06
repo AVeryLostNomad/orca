@@ -16,6 +16,7 @@ import {
   sidebarDrawerClassName,
   useSidebarDrawerDismissal
 } from './sidebar-drawer'
+import { BottomBrowserDrawer } from '../components/bottom-browser/BottomBrowserDrawer'
 
 const Landing = lazy(() => import('../components/Landing'))
 const WorktreeCreationPanel = lazy(
@@ -264,6 +265,7 @@ export function AppWorkspaceShell(props: {
             <RightSidebar drawerPhase={layout.rightDrawerPhase} />
           </RecoverableRenderErrorBoundary>
         ) : null}
+        <BottomBrowserDrawer />
       </div>
     </RecoverableRenderErrorBoundary>
   )

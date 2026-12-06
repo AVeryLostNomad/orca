@@ -135,6 +135,7 @@ export function buildDefaultSettings(args: {
     electronHttp1CompatibilityMode: false,
     openLinksInApp: false,
     localhostWorktreeLabelsEnabled: false,
+    bottomBrowserTabs: [],
     openLinksInAppPreferencePrompted: false,
     openLinksInAppModifierInverts: false,
     openLinksInAppInBackground: false,

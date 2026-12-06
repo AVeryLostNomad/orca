@@ -3,8 +3,12 @@ import { useAppStore } from '@/store'
 import type { AppState } from '@/store/types'
 import type { SidebarDrawerState } from '@/store/slices/ui/ui-slice-contract-core'
 import { hasVisibleOverlay } from '@/lib/visible-overlay'
+import {
+  setBottomBrowserDrawer,
+  useBottomBrowserStore
+} from '@/components/bottom-browser/bottom-browser-store'
 
-export type SidebarDrawerSide = 'left' | 'right'
+export type SidebarDrawerSide = 'left' | 'right' | 'bottom'
 /** open: shown and interactive. closing: playing the exit animation. none: not rendered as a drawer. */
 export type SidebarDrawerPhase = 'open' | 'closing' | 'none'
 
@@ -40,12 +44,18 @@ const SIDES: Record<SidebarDrawerSide, SideBinding> = {
     isDocked: (s) => s.rightSidebarOpen,
     getDrawer: (s) => s.rightSidebarDrawer,
     setDrawer: (drawer) => useAppStore.getState().setRightSidebarDrawer(drawer)
+  },
+  // The bottom browser is only ever a drawer; it never docks.
+  bottom: {
+    isDocked: () => false,
+    getDrawer: () => useBottomBrowserStore.getState().drawer,
+    setDrawer: setBottomBrowserDrawer
   }
 }
 
 type TimerMap = Record<SidebarDrawerSide, ReturnType<typeof setTimeout> | null>
-const openTimers: TimerMap = { left: null, right: null }
-const closeTimers: TimerMap = { left: null, right: null }
+const openTimers: TimerMap = { left: null, right: null, bottom: null }
+const closeTimers: TimerMap = { left: null, right: null, bottom: null }
 let lastPointer: { x: number; y: number } | null = null
 
 function clearTimer(timers: TimerMap, side: SidebarDrawerSide): void {
@@ -61,12 +71,17 @@ export function sidebarDrawerClassName(side: SidebarDrawerSide, phase: SidebarDr
   if (phase === 'none') {
     return ''
   }
-  const edge = side === 'left' ? 'left-0 border-r border-border' : 'right-0 border-l border-border'
+  const placement =
+    side === 'left'
+      ? 'inset-y-0 left-0 border-r border-border'
+      : side === 'right'
+        ? 'inset-y-0 right-0 border-l border-border'
+        : 'inset-x-0 bottom-0 border-t border-border'
   const motion =
     phase === 'open'
       ? `sidebar-drawer-enter-${side}`
       : `sidebar-drawer-exit-${side} pointer-events-none`
-  return `absolute inset-y-0 z-40 shadow-2xl ${edge} ${motion}`
+  return `absolute z-40 shadow-2xl ${placement} ${motion}`
 }
 
 /** Marks the drawer box for region hit-testing; only an interactive drawer counts. */

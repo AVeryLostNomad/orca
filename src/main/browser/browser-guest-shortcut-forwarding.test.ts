@@ -413,7 +413,11 @@ describe('setupGuestShortcutForwarding', () => {
     const tabIndexInput =
       process.platform === 'darwin'
         ? { code: 'Digit1', key: '1', control: true, meta: false }
-        : { code: 'Digit1', key: '1', alt: true, control: false }
+        : { code: 'Digit1', key: '1', alt: true, shift: true, control: false }
+    // The tab range ships unbound, and Alt+1 now toggles the left sidebar off macOS.
+    const tabIndexKeybindings = {
+      'tab.selectByIndex': [process.platform === 'darwin' ? 'Ctrl+1' : 'Alt+Shift+1']
+    }
 
     it('routes tab.close to ui:closeFloatingItem with the source id for a floating guest', () => {
       setupGuestShortcutForwarding({
@@ -439,7 +443,8 @@ describe('setupGuestShortcutForwarding', () => {
         browserTabId,
         guest: makeGuest(),
         resolveRenderer: () => makeRenderer(),
-        resolveWorktreeId: () => 'global-floating-terminal'
+        resolveWorktreeId: () => 'global-floating-terminal',
+        getKeybindings: () => tabIndexKeybindings
       })
 
       triggerBeforeInput(workspaceIndexInput)

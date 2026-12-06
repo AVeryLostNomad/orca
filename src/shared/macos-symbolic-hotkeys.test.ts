@@ -109,20 +109,28 @@ describe('resolveCapturedDigitChordsForLayout', () => {
 })
 
 describe('findMacSystemHotkeyConflicts', () => {
-  it('flags the default darwin tab range against captured Ctrl+digits, not the Cmd workspace range', () => {
-    const conflicts = findMacSystemHotkeyConflicts(KEYBINDING_DEFINITIONS, 'darwin', undefined, [
-      chord(1),
-      chord(2)
-    ])
+  // The tab range ships unbound; these cases cover a user who binds it to Ctrl+digits.
+  const CTRL_TAB_RANGE = { 'tab.selectByIndex': ['Ctrl+1'] }
+
+  it('flags a Ctrl+digit tab range against captured Ctrl+digits, not the Cmd workspace range', () => {
+    const conflicts = findMacSystemHotkeyConflicts(
+      KEYBINDING_DEFINITIONS,
+      'darwin',
+      CTRL_TAB_RANGE,
+      [chord(1), chord(2)]
+    )
     expect(conflicts).toEqual([
       { actionId: 'tab.selectByIndex', binding: 'Ctrl+1', capturedBindings: ['Ctrl+1', 'Ctrl+2'] }
     ])
   })
 
   it('covers every digit of the 1-9 range from the stored representative', () => {
-    const conflicts = findMacSystemHotkeyConflicts(KEYBINDING_DEFINITIONS, 'darwin', undefined, [
-      chord(7)
-    ])
+    const conflicts = findMacSystemHotkeyConflicts(
+      KEYBINDING_DEFINITIONS,
+      'darwin',
+      CTRL_TAB_RANGE,
+      [chord(7)]
+    )
     expect(conflicts).toEqual([
       { actionId: 'tab.selectByIndex', binding: 'Ctrl+1', capturedBindings: ['Ctrl+7'] }
     ])

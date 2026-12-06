@@ -174,6 +174,7 @@ const MAIN_PROCESS_INTERCEPTED_ACTIONS: Partial<
   'worktree.history.back': 'beforeBrowserChords',
   'worktree.history.forward': 'beforeBrowserChords',
   'floatingTerminal.toggle': 'beforeBrowserChords',
+  'bottomBrowser.toggle': 'beforeBrowserChords',
   'zoom.in': 'beforeBrowserChords',
   'zoom.out': 'beforeBrowserChords',
   'zoom.reset': 'beforeBrowserChords',

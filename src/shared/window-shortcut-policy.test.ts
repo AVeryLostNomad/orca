@@ -84,7 +84,8 @@ describe('resolveWindowShortcutAction', () => {
     expect(
       resolveWindowShortcutAction(
         { code: 'Digit3', key: '3', meta: false, control: true, alt: false, shift: false },
-        'darwin'
+        'darwin',
+        { 'tab.selectByIndex': ['Ctrl+1'] }
       )
     ).toEqual({ type: 'jumpToTabIndex', index: 2 })
   })
@@ -100,7 +101,8 @@ describe('resolveWindowShortcutAction', () => {
     expect(
       resolveWindowShortcutAction(
         { code: 'Digit4', key: '4', meta: false, control: false, alt: true, shift: false },
-        'linux'
+        'linux',
+        { 'tab.selectByIndex': ['Alt+1'] }
       )
     ).toEqual({ type: 'jumpToTabIndex', index: 3 })
 
@@ -155,7 +157,7 @@ describe('resolveWindowShortcutAction', () => {
       resolveWindowShortcutAction(
         { code: 'Digit4', key: '4', meta: false, control: false, alt: true, shift: false },
         'linux',
-        { 'tab.openQuickCommandsMenu': ['Alt+4'] }
+        { 'tab.selectByIndex': ['Alt+1'], 'tab.openQuickCommandsMenu': ['Alt+4'] }
       )
     ).toEqual({ type: 'jumpToTabIndex', index: 3 })
   })
@@ -259,7 +261,7 @@ describe('resolveWindowShortcutAction', () => {
       resolveWindowShortcutAction(
         { code: 'Digit3', key: '3', meta: false, control: true, alt: false, shift: false },
         'darwin',
-        undefined,
+        { 'tab.selectByIndex': ['Ctrl+1'] },
         { context: 'terminal', terminalShortcutPolicy: 'terminal-first' }
       )
     ).toBeNull()
@@ -267,7 +269,7 @@ describe('resolveWindowShortcutAction', () => {
       resolveWindowShortcutAction(
         { code: 'Digit3', key: '3', meta: false, control: true, alt: false, shift: false },
         'darwin',
-        undefined,
+        { 'tab.selectByIndex': ['Ctrl+1'] },
         { context: 'terminal', terminalShortcutPolicy: 'orca-first' }
       )
     ).toEqual({ type: 'jumpToTabIndex', index: 2 })
@@ -800,6 +802,11 @@ describe('resolveWindowShortcutAction', () => {
     // Prefer layout-aware letter keys over physical QWERTY codes; only empty/nonletter IME/dead-key values need code fallback.
 
     // Dvorak letters sit on different physical codes; resolve the typed letters.
+    // Sidebars default to Alt+digit; bind the former letter chords to exercise layout-aware letters.
+    const LETTER_SIDEBARS: KeybindingOverrides = {
+      'sidebar.left.toggle': ['Mod+B'],
+      'sidebar.right.toggle': ['Mod+L']
+    }
     const dvorak: [WindowShortcutInput, WindowShortcutAction][] = [
       [
         { code: 'KeyN', key: 'b', meta: true, alt: false, shift: false },
@@ -820,14 +827,15 @@ describe('resolveWindowShortcutAction', () => {
       ]
     ]
     for (const [input, expected] of dvorak) {
-      expect(resolveWindowShortcutAction(input, 'darwin')).toEqual(expected)
+      expect(resolveWindowShortcutAction(input, 'darwin', LETTER_SIDEBARS)).toEqual(expected)
     }
 
     // Physical QWERTY-B types x on Dvorak, so its Cut chord must not open the sidebar.
     expect(
       resolveWindowShortcutAction(
         { code: 'KeyB', key: 'x', meta: true, alt: false, shift: false },
-        'darwin'
+        'darwin',
+        LETTER_SIDEBARS
       )
     ).toBeNull()
 
@@ -844,7 +852,7 @@ describe('resolveWindowShortcutAction', () => {
       [{ code: 'KeyP', meta: true, alt: false, shift: false }, { type: 'openQuickOpen' }]
     ]
     for (const [input, expected] of fallbacks) {
-      expect(resolveWindowShortcutAction(input, 'darwin')).toEqual(expected)
+      expect(resolveWindowShortcutAction(input, 'darwin', LETTER_SIDEBARS)).toEqual(expected)
     }
   })
 

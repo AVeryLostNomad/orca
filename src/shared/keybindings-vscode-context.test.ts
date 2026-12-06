@@ -29,7 +29,7 @@ describe('keybindings vscode context', () => {
     expect(
       keybindingMatchesAction(
         'sidebar.left.toggle',
-        chord('b', 'KeyB', { meta: true }),
+        chord('1', 'Digit1', { alt: true }),
         'darwin',
         undefined,
         vscodeContext

@@ -198,7 +198,7 @@ export const KEYBINDING_DEFINITION_CORE_1: readonly KeybindingDefinition[] = [
     group: 'Global',
     scope: 'global',
     searchKeywords: ['shortcut', 'sidebar', 'left'],
-    defaultBindings: platformBindings(['Mod+B'])
+    defaultBindings: platformBindings(['Alt+1'])
   },
   {
     id: 'sidebar.right.toggle',
@@ -207,7 +207,7 @@ export const KEYBINDING_DEFINITION_CORE_1: readonly KeybindingDefinition[] = [
     group: 'Global',
     scope: 'global',
     searchKeywords: ['shortcut', 'sidebar', 'right'],
-    defaultBindings: platformBindings(['Mod+L'])
+    defaultBindings: platformBindings(['Alt+2'])
   },
   {
     id: 'sidebar.explorer.toggle',
@@ -289,6 +289,16 @@ export const KEYBINDING_DEFINITION_CORE_1: readonly KeybindingDefinition[] = [
     scope: 'global',
     searchKeywords: ['shortcut', 'floating terminal', 'terminal'],
     defaultBindings: platformBindings(['Mod+Alt+A']),
+    allowInTerminal: true
+  },
+  {
+    id: 'bottomBrowser.toggle',
+    allowInVsCode: true,
+    title: 'Open Bottom Browser',
+    group: 'Global',
+    scope: 'global',
+    searchKeywords: ['shortcut', 'bottom browser', 'browser', 'drawer', 'board', 'azure'],
+    defaultBindings: platformBindings(['Alt+Backquote']),
     allowInTerminal: true
   }
 ]

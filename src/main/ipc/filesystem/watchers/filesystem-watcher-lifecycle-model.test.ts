@@ -372,6 +372,7 @@ describe('local watcher lifecycle (randomized model)', () => {
     expect(liveSubscriptions).toBe(0)
   })
 
+  // Runs ORCA_WATCH_MODEL_RUNS (default 1000) seeded histories of up to 60 steps in one test.
   it('never leaks listeners, roots or native subscriptions across random watch histories', async () => {
     for (let run = 0; run < RUNS; run += 1) {
       const seed = 7_000_000 + run

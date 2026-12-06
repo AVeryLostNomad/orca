@@ -102,6 +102,7 @@ export type UiCommandEventApi = {
   onToggleRightSidebar: (callback: () => void) => () => void
   onToggleWorktreePalette: (callback: () => void) => () => void
   onToggleFloatingTerminal: (callback: () => void) => () => void
+  onToggleBottomBrowser: (callback: () => void) => () => void
   onTerminalShortcutCaptured: (
     callback: (data: { actionId: KeybindingActionId }) => void
   ) => () => void

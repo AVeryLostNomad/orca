@@ -67,11 +67,16 @@ describe.skipIf(process.platform !== 'win32')('rename-first worktree removal on 
   })
 
   it('refuses at once, deleting nothing, while a process has its cwd inside the checkout', async () => {
-    holder = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {
+    const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {
       cwd: worktreePath,
       stdio: 'ignore'
     })
-    await new Promise((r) => setTimeout(r, 300))
+    holder = child
+    // The cwd handle is held once the OS has created the process.
+    await new Promise((resolve, reject) => {
+      child.once('spawn', resolve)
+      child.once('error', reject)
+    })
 
     await expect(
       removeWorktree(repoPath, worktreePath, false, { deleteBranch: false })

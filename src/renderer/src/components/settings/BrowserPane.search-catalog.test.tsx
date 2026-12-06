@@ -93,6 +93,9 @@ vi.mock('./BrowserSshWorkspaceRoutingSetting', () => ({
 vi.mock('./BrowserProfileScopeSetting', () => ({
   BrowserProfileScopeSetting: () => <span>Profile scope row</span>
 }))
+vi.mock('./BottomBrowserTabsSetting', () => ({
+  BottomBrowserTabsSetting: () => <span>Bottom browser row</span>
+}))
 vi.mock('./BrowserUserAgentSetting', () => ({
   BrowserUserAgentSetting: () => <span>Identity row</span>
 }))

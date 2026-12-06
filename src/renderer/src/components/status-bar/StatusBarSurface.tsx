@@ -38,6 +38,7 @@ import { useStatusBarController } from './use-status-bar-controller'
 import { isOwnerNotSetUpPlaceholder } from './owner-usage-rate-limits'
 import { StatusBarVisibilityMenu } from './StatusBarVisibilityMenu'
 import { isPairedWebClientWindow } from '@/lib/desktop-window-chrome'
+import { BottomBrowserStatusButtons } from '@/components/bottom-browser/BottomBrowserStatusButtons'
 
 const PetStatusSegment = lazyWithRetry(() =>
   import('./PetStatusSegment').then((module) => ({ default: module.PetStatusSegment }))
@@ -361,6 +362,8 @@ export function StatusBarSurface({
         </div>
       </div>
 
+      {/* Pinned to the bar's center over the side clusters; webview guests need the desktop shell. */}
+      {!isPairedWebClientWindow() ? <BottomBrowserStatusButtons /> : null}
       <StatusBarVisibilityMenu controller={controller} />
     </div>
   )

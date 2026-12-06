@@ -130,7 +130,9 @@ describe('createMainWindow', () => {
       return browserWindowInstance
     })
 
-    createMainWindow(null)
+    createMainWindow(null, {
+      getKeybindings: () => ({ 'sidebar.left.toggle': ['Mod+B'] })
+    })
     windowHandlers['did-finish-load']?.()
     expect(attachClientPageRendererMock).toHaveBeenCalledWith(webContents)
 

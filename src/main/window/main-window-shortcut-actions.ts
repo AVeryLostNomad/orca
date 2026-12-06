@@ -33,6 +33,9 @@ export function sendResolvedWindowShortcutAction(
     case 'toggleFloatingTerminal':
       mainWindow.webContents.send('ui:toggleFloatingTerminal')
       return
+    case 'toggleBottomBrowser':
+      mainWindow.webContents.send('ui:toggleBottomBrowser')
+      return
     case 'togglePopupTerminal':
       mainWindow.webContents.send('ui:togglePopupTerminal')
       return

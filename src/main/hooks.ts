@@ -129,7 +129,8 @@ const RECOGNIZED_ORCA_YAML_KEYS = new Set([
   'issueCommand',
   'defaultTabs',
   'environmentRecipes',
-  'worktree'
+  'worktree',
+  'bottomBrowserTabs'
 ])
 
 export function hasUnrecognizedOrcaYamlKeys(repoPath: string): boolean {

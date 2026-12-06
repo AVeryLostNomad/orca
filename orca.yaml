@@ -2,3 +2,6 @@ scripts:
   setup: |
     node config/scripts/run-internal-dev-setup.mjs
     pnpm install
+bottomBrowserTabs:
+  - title: Azure Dev Board
+    url: https://dev.azure.com/FlywheelEnergy/Digital%20Operations/_boards/board/t/Software%20Development/Stories

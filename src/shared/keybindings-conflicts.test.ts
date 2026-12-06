@@ -151,6 +151,7 @@ describe('keybindings', () => {
 
     expect(
       findKeybindingConflicts('linux', {
+        'tab.selectByIndex': ['Alt+1'],
         'tab.openQuickCommandsMenu': ['Alt+4']
       })
     ).toContainEqual({
@@ -235,7 +236,7 @@ describe('keybindings', () => {
     expect(findInterceptionConflicts('linux', { 'terminal.splitRight': ['Alt+2'] })).toContainEqual(
       {
         binding: 'Alt+2',
-        actionIds: expect.arrayContaining(['tab.selectByIndex', 'terminal.splitRight'])
+        actionIds: expect.arrayContaining(['sidebar.right.toggle', 'terminal.splitRight'])
       }
     )
   })
@@ -255,8 +256,8 @@ describe('keybindings', () => {
   it('still lets the two digit ranges share a modifier', () => {
     expect(
       findInterceptionConflicts('linux', {
-        'workspace.selectByIndex': ['Alt+1'],
-        'tab.selectByIndex': ['Alt+1']
+        'workspace.selectByIndex': ['Alt+Shift+1'],
+        'tab.selectByIndex': ['Alt+Shift+1']
       })
     ).toEqual([])
   })

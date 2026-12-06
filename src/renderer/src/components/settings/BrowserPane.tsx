@@ -7,6 +7,8 @@ import { getBrowserLinkRoutingDescription } from './browser-link-routing-copy'
 import { getBrowserUsePaneSearchEntries } from './browser-use-search'
 import { getBrowserPaneCombinedSearchEntries } from './browser-pane-search'
 import { BrowserHomePageSetting } from './BrowserHomePageSetting'
+import { BottomBrowserTabsSetting } from './BottomBrowserTabsSetting'
+import { getBottomBrowserTabsSearchEntry } from './bottom-browser-tabs-copy'
 import { BrowserDefaultZoomSetting } from './BrowserDefaultZoomSetting'
 import { BrowserUseSetup } from './BrowserUsePane'
 import { BrowserSearchEngineSetting } from './BrowserSearchEngineSetting'
@@ -123,6 +125,9 @@ export function BrowserPane({
   const showProfileScope = matchesSettingsSearch(searchQuery, [browserSearchEntries[12]])
   const showLinkRoutingBackground = matchesSettingsSearch(searchQuery, [browserSearchEntries[13]])
   const showLinkRoutingBesideSource = matchesSettingsSearch(searchQuery, [browserSearchEntries[14]])
+  const showBottomBrowserTabs = matchesSettingsSearch(searchQuery, [
+    getBottomBrowserTabsSearchEntry()
+  ])
   const showBrowserUse = matchesSettingsSearch(searchQuery, getBrowserUsePaneSearchEntries())
   const isMac = isMacUserAgent()
   const linkRoutingDescription = getBrowserLinkRoutingDescription(
@@ -236,6 +241,10 @@ export function BrowserPane({
             setHomePageDraftState(createBrowserHomePageDraftState(url ?? ''))
           }}
         />
+      ) : null}
+
+      {showBottomBrowserTabs ? (
+        <BottomBrowserTabsSetting settings={settings} updateSettings={updateSettings} />
       ) : null}
 
       {showSearchEngine ? (

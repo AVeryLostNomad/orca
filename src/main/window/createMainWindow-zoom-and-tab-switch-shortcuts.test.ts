@@ -285,7 +285,12 @@ describe('createMainWindow', () => {
       return browserWindowInstance
     })
 
-    createMainWindow(null)
+    createMainWindow(null, {
+      // The tab range ships unbound; bind the former platform chord.
+      getKeybindings: () => ({
+        'tab.selectByIndex': [process.platform === 'darwin' ? 'Ctrl+1' : 'Alt+1']
+      })
+    })
 
     const input =
       process.platform === 'darwin'
@@ -331,7 +336,12 @@ describe('createMainWindow', () => {
       return browserWindowInstance
     })
 
-    createMainWindow(null)
+    createMainWindow(null, {
+      // The tab range ships unbound; bind the former platform chord.
+      getKeybindings: () => ({
+        'tab.selectByIndex': [process.platform === 'darwin' ? 'Ctrl+1' : 'Alt+1']
+      })
+    })
 
     const setFloatingFocus = vi
       .mocked(ipcMain.on)

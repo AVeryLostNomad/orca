@@ -51,6 +51,7 @@ export type KeybindingActionId =
   | 'sidebar.childWorkspaces.toggle'
   | 'sidebar.focusWorktreeList'
   | 'floatingTerminal.toggle'
+  | 'bottomBrowser.toggle'
   | 'floatingWorkspace.maximize'
   | 'floatingWorkspace.minimize'
   | 'zoom.in'

@@ -88,6 +88,13 @@ export function forwardGuestShortcutInput(
     return true
   }
 
+  if (action?.type === 'toggleBottomBrowser') {
+    event.preventDefault()
+    const renderer = resolveRenderer(browserTabId)
+    renderer?.send('ui:toggleBottomBrowser')
+    return true
+  }
+
   if (
     keybindingMatchesAction(
       'tab.previousRecent',

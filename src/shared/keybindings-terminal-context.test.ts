@@ -108,7 +108,7 @@ describe('keybindings', () => {
         'tab.selectByIndex',
         { key: '4', code: 'Digit4', meta: false, control: false, alt: true, shift: false },
         'linux',
-        undefined,
+        { 'tab.selectByIndex': ['Alt+1'] },
         panelFocus
       )
     ).toBe(3)

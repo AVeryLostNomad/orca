@@ -634,8 +634,8 @@ describe('registerAppMenu', () => {
     const appearanceSubmenu = (viewSubmenu.find((item) => item.label === 'Appearance')?.submenu ??
       []) as Electron.MenuItemConstructorOptions[]
 
-    const leftLabel = `Toggle Left Sidebar\t${isMac ? '⌘B' : 'Ctrl+B'}`
-    const rightLabel = `Toggle Right Sidebar\t${isMac ? '⌘L' : 'Ctrl+L'}`
+    const leftLabel = `Toggle Left Sidebar\t${isMac ? '⌥1' : 'Alt+1'}`
+    const rightLabel = `Toggle Right Sidebar\t${isMac ? '⌥2' : 'Alt+2'}`
 
     appearanceSubmenu
       .find((item) => item.label === leftLabel)

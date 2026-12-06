@@ -21,6 +21,9 @@ import {
   resetMainWindowMocks
 } from './createMainWindow-test-harness'
 
+// The sidebar now defaults to Alt+1; bind Mod+B so the TipTap bold carve-out stays exercised.
+const MOD_B_SIDEBAR = { getKeybindings: () => ({ 'sidebar.left.toggle': ['Mod+B'] }) }
+
 function openMainWindowForContextMenu() {
   const windowHandlers: Record<string, (...args: any[]) => void> = {}
   const webContents = {
@@ -55,7 +58,7 @@ function openMainWindowForContextMenu() {
     return browserWindowInstance
   })
 
-  createMainWindow(null)
+  createMainWindow(null, MOD_B_SIDEBAR)
   return { webContents, windowHandlers, browserWindowInstance }
 }
 
@@ -96,7 +99,7 @@ describe('createMainWindow', () => {
       return browserWindowInstance
     })
 
-    createMainWindow(null)
+    createMainWindow(null, MOD_B_SIDEBAR)
 
     const syncListener = vi
       .mocked(ipcMain.on)
@@ -146,7 +149,7 @@ describe('createMainWindow', () => {
       return browserWindowInstance
     })
 
-    createMainWindow(null)
+    createMainWindow(null, MOD_B_SIDEBAR)
 
     const preventDefault = vi.fn()
     const isDarwin = process.platform === 'darwin'
@@ -199,7 +202,7 @@ describe('createMainWindow', () => {
       return browserWindowInstance
     })
 
-    createMainWindow(null)
+    createMainWindow(null, MOD_B_SIDEBAR)
 
     const setFocusedListener = vi
       .mocked(ipcMain.on)
@@ -258,7 +261,7 @@ describe('createMainWindow', () => {
       return browserWindowInstance
     })
 
-    createMainWindow(null)
+    createMainWindow(null, MOD_B_SIDEBAR)
 
     const setFocusedListener = vi
       .mocked(ipcMain.on)
@@ -317,7 +320,7 @@ describe('createMainWindow', () => {
       return browserWindowInstance
     })
 
-    createMainWindow(null)
+    createMainWindow(null, MOD_B_SIDEBAR)
 
     const setFocusedListener = vi
       .mocked(ipcMain.on)
@@ -397,7 +400,7 @@ describe('createMainWindow', () => {
       return browserWindowInstance
     })
 
-    createMainWindow(null)
+    createMainWindow(null, MOD_B_SIDEBAR)
 
     const setFocusedListener = vi
       .mocked(ipcMain.on)
@@ -471,7 +474,7 @@ describe('createMainWindow', () => {
       return browserWindowInstance
     })
 
-    createMainWindow(null)
+    createMainWindow(null, MOD_B_SIDEBAR)
 
     const setFocusedListener = vi
       .mocked(ipcMain.on)

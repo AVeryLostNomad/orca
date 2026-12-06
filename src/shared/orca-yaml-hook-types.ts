@@ -2,6 +2,8 @@ export type SetupRunPolicy = 'ask' | 'run-by-default' | 'skip-by-default'
 export type SetupAgentStartupPolicy = 'start-immediately' | 'wait-for-setup'
 export type HookCommandSourcePolicy = 'shared-only' | 'local-only' | 'run-both'
 
+import type { BottomBrowserTab } from './bottom-browser-tabs'
+
 export type OrcaHooks = {
   scripts: {
     setup?: string // Runs after worktree is created
@@ -13,6 +15,7 @@ export type OrcaHooks = {
   environmentRecipes?: OrcaVmRecipe[] // Project-scoped per-workspace environment recipes
   environmentRecipeDiagnostics?: OrcaVmRecipeDiagnostic[] // Non-fatal validation issues from environmentRecipes
   worktree?: OrcaWorktreeDefaults // Project-scoped defaults applied when a worktree is created
+  bottomBrowserTabs?: BottomBrowserTab[] // Pages pinned to the status bar as bottom browser drawers
 }
 
 export type OrcaWorktreeDefaults = {
