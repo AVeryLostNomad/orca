@@ -1,3 +1,4 @@
+import { getBranchPrefixIssue, normalizeBranchPrefix } from './branch-prefix'
 import type { GitPushTarget } from './worktree/types'
 
 export type ComposerBranchSelection = {
@@ -125,6 +126,15 @@ export function resolveComposerBranchPick(args: {
     }),
     ...reuse
   }
+}
+
+/** A typed `feature/x`-style name is a ref path, not a label: prefixing, slugifying or placeholder-seeding it discards the user's branch choice. */
+export function isTypedBranchPath(name: string): boolean {
+  return (
+    name.includes('/') &&
+    normalizeBranchPrefix(name) === name &&
+    getBranchPrefixIssue(name) === null
+  )
 }
 
 /** Branch mode preserves typed slash names for downstream Git validation while sanitizing folder names separately (#6721). Keep supplied overrides verbatim only for user-preserved names or matching auto-names. */

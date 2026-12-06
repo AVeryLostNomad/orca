@@ -10,7 +10,10 @@ import {
 import { getDefaultSetupDecision, getSetupConfig } from '../../../../shared/orca-hook-setup-config'
 import type { SetupDecision } from '../../../../shared/worktree/create-types'
 import type { WorktreeCreationRequest } from '@/lib/pending-worktree-creation'
-import { resolveComposerBranchNameOverrideForCreate } from '../composer-branch-selection'
+import {
+  isTypedBranchPath,
+  resolveComposerBranchNameOverrideForCreate
+} from '../composer-branch-selection'
 import { resolveWorktreeCreateBaseBranch } from '@/runtime/worktree-create-base'
 import type { TuiAgent } from '../../../../shared/tui-agent'
 import type { PendingSmartGitHubSubmitResolution } from './source-selection-decisions'
@@ -150,7 +153,11 @@ export function useQuickSubmitPreparation(input: QuickSubmitPreparationInput) {
         preserveWorkspaceNameEdits:
           smartGitHubResolution.kind === 'pr-start-point' || branchNameOverridePreservesNameEdits,
         createBranchFromWorkspaceName:
-          smartGitHubResolution.kind === 'none' && smartNameMode === 'branches'
+          smartGitHubResolution.kind === 'none' &&
+          (smartNameMode === 'branches' ||
+            ((smartNameMode === 'smart' || smartNameMode === 'text') &&
+              !nameIsAutoManaged &&
+              isTypedBranchPath(workspaceName)))
       })
 
       const baseBranchSettlement = await settleComposerSubmit(

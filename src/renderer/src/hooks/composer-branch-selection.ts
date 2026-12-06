@@ -1,6 +1,7 @@
 export {
   isBranchCheckedOutInWorktrees,
   getComposerRepoWorktreeBranches,
+  isTypedBranchPath,
   resolveComposerBranchPick,
   resolveComposerBranchNameOverrideForCreate,
   resolveComposerBranchReuse,

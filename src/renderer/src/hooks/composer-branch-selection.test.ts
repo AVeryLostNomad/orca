@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   getComposerRepoWorktreeBranches,
   isBranchCheckedOutInWorktrees,
+  isTypedBranchPath,
   resolveComposerBranchNameOverrideForCreate,
   resolveComposerBranchReuse,
   resolveComposerBranchSelection,
@@ -118,8 +119,8 @@ describe('resolveComposerBranchSelection', () => {
     ).toBeUndefined()
   })
 
-  it('does not preserve a slash typed name outside branch mode (gate off)', () => {
-    // Only branch mode preserves slashes; other modes sanitize the workspace name.
+  it('does not preserve a slash typed name when the caller gate is off', () => {
+    // Callers gate on branch mode or an explicitly typed Git-valid path; everything else sanitizes.
     expect(
       resolveComposerBranchNameOverrideForCreate({
         branchNameOverride: undefined,
@@ -142,6 +143,23 @@ describe('resolveComposerBranchSelection', () => {
         createBranchFromWorkspaceName: true
       })
     ).toBe('feature/picked')
+  })
+
+  it('treats only Git-valid slash paths as typed branch names', () => {
+    for (const name of ['feature/28882-payment-request-midcon', 'team/joey/fix.v2']) {
+      expect(isTypedBranchPath(name)).toBe(true)
+    }
+    for (const name of [
+      'payment-request-midcon',
+      'Fix login/logout',
+      'https://example.com/a',
+      'feature//x',
+      '/feature/x',
+      'feature/x.lock',
+      'feature/../x'
+    ]) {
+      expect(isTypedBranchPath(name)).toBe(false)
+    }
   })
 })
 
