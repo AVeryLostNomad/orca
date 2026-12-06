@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { ipcMain } from 'electron'
+import type { BrowserTabSplitDirection } from '../../../shared/rpc-contract/browser-tab-create-params'
 import type { RuntimeBrowserCommandHost } from './browser-command-contracts'
 
 export async function createBrowserTabInRenderer(
@@ -9,7 +10,8 @@ export async function createBrowserTabInRenderer(
   profileId: string | undefined,
   sessionPartition: string | undefined,
   activate?: boolean,
-  requestedPageId?: string
+  requestedPageId?: string,
+  split?: BrowserTabSplitDirection
 ): Promise<{ browserPageId: string }> {
   const rendererWebContents = host.getAuthoritativeWindow().webContents
   const requestId = randomUUID()
@@ -44,7 +46,8 @@ export async function createBrowserTabInRenderer(
       // undefined preserves renderer default-profile inheritance; null would override it.
       sessionProfileId: profileId,
       sessionPartition,
-      activate
+      activate,
+      ...(split ? { split } : {})
     })
   })
 

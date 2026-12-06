@@ -4,6 +4,10 @@ import type {
   BrowserTabShowResult,
   BrowserTabSwitchResult
 } from '../../shared/runtime-types'
+import {
+  BROWSER_TAB_SPLIT_DIRECTIONS,
+  isBrowserTabSplitDirection
+} from '../../shared/rpc-contract/browser-tab-create-params'
 import type { CommandHandler } from '../dispatch'
 import { formatTabList, formatTabListWithProfiles, formatTabShow, printResult } from '../format'
 import {
@@ -63,10 +67,17 @@ export const BROWSER_TAB_HANDLERS: Record<string, CommandHandler> = {
   'tab create': async ({ flags, client, cwd, json }) => {
     const url = getOptionalStringFlag(flags, 'url')
     const profileId = getOptionalStringFlag(flags, 'profile')
+    const split = getOptionalStringFlag(flags, 'split')
+    if (split !== undefined && !isBrowserTabSplitDirection(split)) {
+      throw new RuntimeClientError(
+        'invalid_argument',
+        `--split must be one of ${BROWSER_TAB_SPLIT_DIRECTIONS.join(', ')}`
+      )
+    }
     const worktree = await getBrowserWorktreeSelector(flags, cwd, client)
     const result = await client.call<{ browserPageId: string }>(
       'browser.tabCreate',
-      { url, worktree, profileId },
+      { url, worktree, profileId, ...(split ? { split } : {}) },
       { timeoutMs: 60_000 }
     )
     printResult(result, json, (v) => `Created tab ${v.browserPageId}`)

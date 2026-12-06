@@ -36,6 +36,7 @@ ORCA wait --load networkidle --json
 ORCA eval --expression <js> --json
 ORCA tab list --json
 ORCA tab create --url <url> --json
+ORCA tab create --url <url> --split right --json
 ORCA tab switch --index <n> --json
 ORCA tab close --index <n> --json
 ORCA cookie get --json
@@ -51,6 +52,7 @@ Browser rules:
 - Refs like `@e1` are assigned by `snapshot`, scoped to one tab, and invalidated by navigation or tab switch.
 - Browser commands default to the current worktree and its active tab. Use `--worktree all` only intentionally.
 - For concurrent browser work, run `ORCA tab list --json`, read `tabs[].browserPageId`, and pass `--page <browserPageId>` on later commands.
+- `tab create --split left|right|up|down` opens the tab in a new pane beside the worktree's active pane (an empty active pane is filled instead). Only the desktop app places panes; headless hosts ignore it.
 - Use typed tab commands (`ORCA tab list/create/close/switch`), not `ORCA exec --command "tab ..."`, so Orca keeps UI state synchronized.
 - Prefer `wait --text`, `--url`, `--selector`, or `--load` after async page changes instead of bare timeouts.
 - Anything not listed above goes through `ORCA exec --command "<agent-browser command>"`.

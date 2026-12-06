@@ -1,6 +1,7 @@
 import { createBrowserTabInRenderer } from './browser-tab-renderer-create'
 import type { RuntimeNavigationTarget } from '../../../shared/runtime-navigation'
 import type { BrowserPageCreationPlacement } from '../../../shared/browser-client-host-placement'
+import type { BrowserTabSplitDirection } from '../../../shared/rpc-contract/browser-tab-create-params'
 import {
   publishCreatedBrowserSessionTab,
   resolveBrowserTabCreateFocus
@@ -45,6 +46,7 @@ export class RuntimeBrowserTabCreation {
       navigation?: RuntimeNavigationTarget
       targetGroupId?: string
       placement?: BrowserPageCreationPlacement
+      split?: BrowserTabSplitDirection
     },
     caller?: { pairedDeviceId?: string; clientKind?: 'mobile' | 'runtime' }
   ): Promise<{ browserPageId: string }> {
@@ -116,7 +118,8 @@ export class RuntimeBrowserTabCreation {
       params.profileId,
       params.profileId ? sessionPartition : undefined,
       focus.focusesHost,
-      params.page
+      params.page,
+      params.split
     )
 
     // Wait for operability, but retain the created id if mounting times out.

@@ -174,6 +174,7 @@ export const uiStateAndMenuCommandsApi = {
       sessionProfileId?: string | null
       sessionPartition?: string
       activate?: boolean
+      split?: 'left' | 'right' | 'up' | 'down'
     }) => void
   ): (() => void) => {
     const listener = (
@@ -186,6 +187,7 @@ export const uiStateAndMenuCommandsApi = {
         sessionProfileId?: string | null
         sessionPartition?: string
         activate?: boolean
+        split?: 'left' | 'right' | 'up' | 'down'
       }
     ) => callback(data)
     ipcRenderer.on('browser:requestTabCreate', listener)
