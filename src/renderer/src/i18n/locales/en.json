@@ -22717,5 +22717,23 @@
   "bottomBrowser": {
     "backToStart": "Back to start page",
     "close": "Close"
+  },
+  "browserGuestContextMenu": {
+    "addToDictionary": "Add to dictionary",
+    "undo": "Undo",
+    "redo": "Redo",
+    "cut": "Cut",
+    "copy": "Copy",
+    "paste": "Paste",
+    "pasteAsPlainText": "Paste as plain text",
+    "selectAll": "Select all",
+    "openLink": "Open link in browser",
+    "copyLinkAddress": "Copy link address",
+    "copyImage": "Copy image",
+    "copyImageAddress": "Copy image address",
+    "openImage": "Open image in browser",
+    "back": "Back",
+    "forward": "Forward",
+    "reload": "Reload"
   }
 }

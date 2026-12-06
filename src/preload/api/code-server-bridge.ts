@@ -27,8 +27,11 @@ export const codeServerApi = {
   dismissImportPrompt: (): Promise<void> => ipcRenderer.invoke('codeServer:dismissImportPrompt'),
   applyImport: (request: CodeServerImportRequest): Promise<CodeServerImportResult> =>
     ipcRenderer.invoke('codeServer:applyImport', request),
-  registerGuest: (args: { codeServerTabId: string; webContentsId: number }): Promise<boolean> =>
-    ipcRenderer.invoke('codeServer:registerGuest', args),
+  registerGuest: (args: {
+    codeServerTabId: string
+    webContentsId: number
+    nativeContextMenu?: boolean
+  }): Promise<boolean> => ipcRenderer.invoke('codeServer:registerGuest', args),
   unregisterGuest: (args: { codeServerTabId: string }): Promise<void> =>
     ipcRenderer.invoke('codeServer:unregisterGuest', args)
 } satisfies PreloadApi['codeServer']

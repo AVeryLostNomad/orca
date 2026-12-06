@@ -4,6 +4,7 @@ import { useActiveRepo } from '@/store/selectors'
 import { checkRuntimeHooks } from '@/runtime/runtime-hooks-client'
 import {
   mergeBottomBrowserTabs,
+  normalizeBottomBrowserTabUrl,
   type BottomBrowserTab
 } from '../../../../shared/bottom-browser-tabs'
 import { getRepoExecutionHostId } from '../../../../shared/execution-host'
@@ -27,10 +28,10 @@ export function useBottomBrowserTabsSync(): void {
   const repo = useActiveRepo()
   const repoId = repo && !isFolderRepo(repo) ? repo.id : null
   const hostId = repo ? getRepoExecutionHostId(repo) : null
-  const [yamlTabs, setYamlTabs] = useState<{
-    repoId: string
-    tabs: BottomBrowserTab[]
-  } | null>(null)
+  // Why per repo: switching projects keeps the other project's pages alive and its buttons instant on return.
+  const [yamlTabsByRepoId, setYamlTabsByRepoId] = useState<
+    Readonly<Record<string, BottomBrowserTab[]>>
+  >({})
 
   useEffect(() => {
     if (!repoId || !hostId) {
@@ -48,9 +49,10 @@ export function useBottomBrowserTabsSync(): void {
           }
           loaded = true
           const tabs = result.hooks?.bottomBrowserTabs ?? NO_TABS
-          setYamlTabs((prev) =>
-            prev && prev.repoId === repoId && sameTabs(prev.tabs, tabs) ? prev : { repoId, tabs }
-          )
+          setYamlTabsByRepoId((prev) => {
+            const known = prev[repoId]
+            return known && sameTabs(known, tabs) ? prev : { ...prev, [repoId]: tabs }
+          })
         })
         .catch(() => undefined)
     }
@@ -70,8 +72,15 @@ export function useBottomBrowserTabsSync(): void {
     }
   }, [hostId, repoId])
 
-  const projectTabs = yamlTabs && yamlTabs.repoId === repoId ? yamlTabs.tabs : NO_TABS
+  const projectTabs = (repoId ? yamlTabsByRepoId[repoId] : undefined) ?? NO_TABS
   useEffect(() => {
-    setBottomBrowserTabs(mergeBottomBrowserTabs(settingsTabs, projectTabs))
-  }, [projectTabs, settingsTabs])
+    const retainedUrls = new Set<string>()
+    for (const tab of [...settingsTabs, ...Object.values(yamlTabsByRepoId).flat()]) {
+      const url = normalizeBottomBrowserTabUrl(tab.url)
+      if (url) {
+        retainedUrls.add(url)
+      }
+    }
+    setBottomBrowserTabs(mergeBottomBrowserTabs(settingsTabs, projectTabs), retainedUrls)
+  }, [projectTabs, settingsTabs, yamlTabsByRepoId])
 }

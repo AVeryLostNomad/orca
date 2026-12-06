@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { ORCA_BROWSER_GUEST_WEB_PREFERENCES_ATTRIBUTE } from '../../../../shared/browser-guest-web-preferences'
 
+const RENDERER_RECOVERY_INTERVAL_MS = 60_000
+
 export type BottomBrowserWebviewHandle = {
   goHome: () => void
   focus: () => void
@@ -48,11 +50,27 @@ export function BottomBrowserWebview({
       registeredWebContentsId = webContentsId
       void window.api.codeServer?.registerGuest({
         codeServerTabId: guestId,
-        webContentsId
+        webContentsId,
+        nativeContextMenu: true
       })
+    }
+    let lastRecoveryAt = 0
+    // Why: a guest that died while hidden would greet the next open with a blank page; skip crash loops.
+    const recoverRenderer = (): void => {
+      const now = Date.now()
+      if (now - lastRecoveryAt < RENDERER_RECOVERY_INTERVAL_MS) {
+        return
+      }
+      lastRecoveryAt = now
+      try {
+        webview.reload()
+      } catch {
+        webview.setAttribute('src', url)
+      }
     }
     webview.addEventListener('did-attach', registerGuest)
     webview.addEventListener('dom-ready', registerGuest)
+    webview.addEventListener('render-process-gone', recoverRenderer)
     container.appendChild(webview)
     handleRef(url, {
       goHome: () => {
@@ -68,6 +86,7 @@ export function BottomBrowserWebview({
     return () => {
       webview.removeEventListener('did-attach', registerGuest)
       webview.removeEventListener('dom-ready', registerGuest)
+      webview.removeEventListener('render-process-gone', recoverRenderer)
       handleRef(url, null)
       webview.remove()
       void window.api.codeServer?.unregisterGuest({ codeServerTabId: guestId })

@@ -2,6 +2,7 @@ import { webContents } from 'electron'
 import type { KeybindingOverrides } from '../../shared/keybindings'
 import { nextBrowserPageZoomLevel } from '../../shared/browser-page-zoom'
 import { setupGuestShortcutForwarding } from '../browser/browser-guest-shortcut-forwarding'
+import { setupGuestNativeContextMenu } from '../browser/browser-guest-native-context-menu'
 import type { ShouldForwardDictationShortcut } from '../browser/browser-guest-shortcut-dispatch'
 
 type RegisteredCodeServerGuest = { webContentsId: number; cleanup: () => void }
@@ -16,6 +17,8 @@ export function registerCodeServerGuest(args: {
   codeServerTabId: string
   guest: Electron.WebContents
   rendererWebContentsId: number
+  /** Pages with no in-page menus of their own (bottom browser) get Chrome's usual context menu. */
+  nativeContextMenu?: boolean
   getKeybindings?: () => KeybindingOverrides | undefined
   shouldForwardDictationShortcut?: ShouldForwardDictationShortcut
 }): void {
@@ -43,12 +46,14 @@ export function registerCodeServerGuest(args: {
       guest.setZoomLevel(nextBrowserPageZoomLevel(guest.getZoomLevel(), direction))
     }
   })
+  const removeContextMenu = args.nativeContextMenu ? setupGuestNativeContextMenu(guest) : null
   const onDestroyed = (): void => unregisterCodeServerGuest(codeServerTabId)
   guest.once('destroyed', onDestroyed)
   registeredGuests.set(codeServerTabId, {
     webContentsId: guest.id,
     cleanup: () => {
       removeForwarding()
+      removeContextMenu?.()
       try {
         guest.off('destroyed', onDestroyed)
       } catch {

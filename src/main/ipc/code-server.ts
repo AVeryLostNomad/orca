@@ -24,6 +24,7 @@ import { browserManager } from '../browser/browser-manager'
 type CodeServerGuestRegistrationArgs = {
   codeServerTabId: string
   webContentsId: number
+  nativeContextMenu?: boolean
 }
 
 export function registerCodeServerHandlers(options?: {
@@ -119,6 +120,7 @@ export function registerCodeServerHandlers(options?: {
         codeServerTabId: args.codeServerTabId,
         guest,
         rendererWebContentsId: event.sender.id,
+        nativeContextMenu: args.nativeContextMenu === true,
         getKeybindings: options?.getKeybindings,
         shouldForwardDictationShortcut: () =>
           browserManager.shouldForwardDictationShortcutToGuests()
