@@ -42,7 +42,8 @@ export function useSettingsTerminalModel(
   // Capabilities describe the host selected in Settings.
   const windowsTerminalCapabilities = useWindowsTerminalCapabilities(
     shouldLoadWindowsTerminalCapabilities,
-    true,
+    // Why: the 30s cache covers reopening Settings; forcing a refresh spawned wsl.exe/pwsh.exe on every open.
+    false,
     windowsTerminalCapabilityOwnerKey,
     capabilityLoadTarget
   )

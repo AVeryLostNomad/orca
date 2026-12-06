@@ -83,6 +83,8 @@ function listInput(query: string, overrides: Partial<ListInput> = {}): ListInput
       projectTargetOverflowCount: 0,
       visibleMiddleItems: [navigationItem(query)],
       middleOverflowCount: 0,
+      visibleQuickCommandItems: [],
+      quickCommandOverflowCount: 0,
       visibleOpenTabItems: [],
       openTabOverflowCount: 0,
       multiPrimaryFirstScreen: false,

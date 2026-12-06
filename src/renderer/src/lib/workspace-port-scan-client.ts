@@ -6,15 +6,13 @@ import type { HostRoute } from '@/runtime/runtime-client-target'
 import { toRuntimeWorktreeSelector } from '@/runtime/runtime-worktree-selector'
 import {
   WORKSPACE_PORT_ATTRIBUTION_CONFIDENCES,
-  type WorkspacePortAttributionConfidence
-} from '../../../shared/workspace-ports'
-import type {
-  WorkspacePort,
-  WorkspacePortHostScanResult,
-  WorkspacePortKillResult,
-  WorkspacePortPageProbeRequest,
-  WorkspacePortPageProbeResult,
-  WorkspacePortScanResult
+  type WorkspacePortAttributionConfidence,
+  type WorkspacePort,
+  type WorkspacePortHostScanResult,
+  type WorkspacePortKillResult,
+  type WorkspacePortPageProbeRequest,
+  type WorkspacePortPageProbeResult,
+  type WorkspacePortScanResult
 } from '../../../shared/workspace-ports'
 import { normalizeExecutionHostId } from '../../../shared/execution-host'
 import { WORKSPACE_PORTS_HOST_SCOPED_RUNTIME_CAPABILITY } from '../../../shared/protocol-version'

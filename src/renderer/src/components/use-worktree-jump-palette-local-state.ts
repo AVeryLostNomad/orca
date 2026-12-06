@@ -1,3 +1,4 @@
+import { resolveCommandBarPreferences } from '../../../shared/command-bar-preferences'
 import { useDeferredValue, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import type { WorktreePaletteRequestGuard } from '@/lib/worktree-palette-create-action'
@@ -39,7 +40,12 @@ export function useWorktreeJumpPaletteLocalState({
     [deferredQuery]
   )
   const createWorktreeName = taskSourceUrl ? query.trim() : deferredCreateAction.createWorktreeName
-  const showCreateAction = deferredCreateAction.showCreateAction || taskSourceUrl !== null
+  const createSuggestionEnabled = useAppStore(
+    (state) => resolveCommandBarPreferences(state.settings).showCreateWorktree
+  )
+  // Pasted issue/PR URLs are explicit create intent, so the setting only hides the free-text suggestion.
+  const showCreateAction =
+    (createSuggestionEnabled && deferredCreateAction.showCreateAction) || taskSourceUrl !== null
   const [selectedItemId, setSelectedItemId] = useState('')
   const latestQueryRef = useRef('')
   const autoSelectedItemIdRef = useRef<string | null>(null)

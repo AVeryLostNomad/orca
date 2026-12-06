@@ -109,6 +109,13 @@ export function buildSettingsNavigationMetadata({
   ]
 }
 
+// Why: Settings remounts on every open; rebuilding translates every search entry (tens of ms) for identical inputs.
+let lastBuiltMetadata: { key: readonly unknown[]; sections: SettingsNavSection[] } | null = null
+
+function isSameMetadataKey(a: readonly unknown[], b: readonly unknown[]): boolean {
+  return a.length === b.length && a.every((value, index) => Object.is(value, b[index]))
+}
+
 export function useSettingsNavigationMetadata(): SettingsNavSection[] {
   // The locale subscription must also invalidate the memo or labels retain the previous language.
   const { i18n } = useTranslation()
@@ -165,8 +172,28 @@ export function useSettingsNavigationMetadata(): SettingsNavSection[] {
   })
 
   return useMemo(
-    () =>
-      buildSettingsNavigationMetadata({
+    () => {
+      const key = [
+        isMac,
+        isWindows,
+        isLocalWindowsHost,
+        isWindowsTerminalHost,
+        isWebClient,
+        nativeChatEnabled,
+        hostQueuesMessages,
+        typedChatPermissions,
+        managedBrowserCreationEnabled,
+        mobileEmulatorCreationEnabled,
+        isLinearConnected,
+        repos,
+        projectGrouping.projects,
+        projectGrouping.projectHostSetups,
+        activeLocale
+      ]
+      if (lastBuiltMetadata && isSameMetadataKey(lastBuiltMetadata.key, key)) {
+        return lastBuiltMetadata.sections
+      }
+      const sections = buildSettingsNavigationMetadata({
         isMac,
         isWindows,
         isLocalWindowsHost,
@@ -181,7 +208,10 @@ export function useSettingsNavigationMetadata(): SettingsNavSection[] {
         isLinearConnected,
         repos,
         projectGrouping
-      }),
+      })
+      lastBuiltMetadata = { key, sections }
+      return sections
+    },
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- activeLocale is read implicitly by the translate() calls inside buildSettingsNavigationMetadata; without it the memo keeps the previous language's sections.
     [
       isMac,

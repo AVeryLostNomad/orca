@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useState } from 'react'
+import { resolveCommandBarPreferences } from '../../../shared/command-bar-preferences'
 import { useAppStore } from '@/store'
 import { useShallow } from 'zustand/react/shallow'
 import { forEachWithConcurrency } from '../../../shared/map-with-concurrency'
@@ -59,7 +60,8 @@ export function useWorktreeJumpPaletteTaskSearch({
       )
     ]
   }
-  const searchEnabled = visible && isCmdJTaskSearchQuery(query)
+  const searchEnabled =
+    visible && resolveCommandBarPreferences(settings).searchTasks && isCmdJTaskSearchQuery(query)
   const requestKey = JSON.stringify([
     query.trim(),
     effectiveFilter,

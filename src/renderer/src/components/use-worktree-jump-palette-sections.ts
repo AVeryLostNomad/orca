@@ -17,6 +17,7 @@ import {
 import {
   DIGIT_INDEX_ACTION_ID,
   DIGIT_INDEX_ADDRESSABLE_ROWS,
+  EMPTY_QUERY_QUICK_COMMAND_CAP,
   EMPTY_QUERY_RECENT_TAB_CAP,
   EMPTY_QUERY_ROW_BUDGET,
   EMPTY_QUERY_WORKTREE_CAP,
@@ -30,11 +31,14 @@ import type { WorktreeJumpPaletteProjectTargets } from './use-worktree-jump-pale
 import type { WorktreeJumpPaletteQuickActions } from './use-worktree-jump-palette-quick-actions'
 import type { WorktreeJumpPaletteRecentTabs } from './use-worktree-jump-palette-recent-tabs'
 import type { WorktreeJumpPaletteWorktrees } from './use-worktree-jump-palette-worktrees'
+import type { WorktreeJumpPaletteStoreState } from './use-worktree-jump-palette-store-state'
+import { useCommandBarProjectPriority } from './use-command-bar-project-priority'
 
 type WorktreeJumpPaletteSectionsInput = WorktreeJumpPaletteOpenTabs &
   WorktreeJumpPaletteRecentTabs &
   WorktreeJumpPaletteProjectTargets &
-  Pick<WorktreeJumpPaletteQuickActions, 'middleItems'> &
+  Pick<WorktreeJumpPaletteQuickActions, 'middleItems' | 'quickCommandItems'> &
+  Pick<WorktreeJumpPaletteStoreState, 'settings' | 'workspaces'> &
   Pick<WorktreeJumpPaletteWorktrees, 'hasQuery'> &
   Pick<
     WorktreeJumpPaletteLocalState,
@@ -47,17 +51,40 @@ type WorktreeJumpPaletteSectionsInput = WorktreeJumpPaletteOpenTabs &
 
 export function useWorktreeJumpPaletteSections({
   hasQuery,
-  worktreeItems,
-  openTabItems,
-  recentTabItems,
-  projectTargetItems,
-  middleItems,
+  worktreeItems: rawWorktreeItems,
+  openTabItems: rawOpenTabItems,
+  recentTabItems: rawRecentTabItems,
+  projectTargetItems: rawProjectTargetItems,
+  middleItems: rawMiddleItems,
+  quickCommandItems: rawQuickCommandItems,
+  activeWorktreeRepoId,
+  settings,
+  workspaces,
   createWorktreeName,
   showCreateAction,
   expandedSectionCaps,
   setExpandedSectionCaps,
   selectedItemId
 }: WorktreeJumpPaletteSectionsInput) {
+  const {
+    worktreeItems,
+    openTabItems,
+    recentTabItems,
+    projectTargetItems,
+    middleItems,
+    quickCommandItems
+  } = useCommandBarProjectPriority({
+    hasQuery,
+    settings,
+    workspaces,
+    activeWorktreeRepoId,
+    worktreeItems: rawWorktreeItems,
+    openTabItems: rawOpenTabItems,
+    recentTabItems: rawRecentTabItems,
+    projectTargetItems: rawProjectTargetItems,
+    middleItems: rawMiddleItems,
+    quickCommandItems: rawQuickCommandItems
+  })
   const openTabsLeadSections = useMemo(() => {
     if (!hasQuery) {
       return true
@@ -155,6 +182,11 @@ export function useWorktreeJumpPaletteSections({
       hasQuery ? middleItems : [],
       PALETTE_SECTION_RENDER_CAP + (expandedSectionCaps.middle ?? 0)
     )
+    const quickCommands = capPaletteSection(
+      quickCommandItems,
+      (hasQuery ? PALETTE_SECTION_RENDER_CAP : EMPTY_QUERY_QUICK_COMMAND_CAP) +
+        (expandedSectionCaps['quick-commands'] ?? 0)
+    )
     const multiPrimaryFirstScreen =
       hasQuery && openTabs.visible.length > 0 && worktrees.visible.length > 0
     const multiPrimaryLayout = multiPrimaryFirstScreen
@@ -181,6 +213,8 @@ export function useWorktreeJumpPaletteSections({
       projectTargetOverflowCount: projectTargets.overflowCount,
       visibleMiddleItems: middle.visible as PaletteItem[],
       middleOverflowCount: middle.overflowCount,
+      visibleQuickCommandItems: quickCommands.visible as PaletteItem[],
+      quickCommandOverflowCount: quickCommands.overflowCount,
       visibleOpenTabItems: openTabs.visible as PaletteItem[],
       openTabOverflowCount: openTabs.overflowCount,
       multiPrimaryFirstScreen,
@@ -194,6 +228,7 @@ export function useWorktreeJumpPaletteSections({
     openTabsLeadSections,
     openTabsCap,
     projectTargetItems,
+    quickCommandItems,
     recentTabItems,
     retainedOpenTabId,
     retainedWorktreeId,

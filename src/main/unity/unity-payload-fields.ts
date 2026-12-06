@@ -1,7 +1,7 @@
 // Readers for untyped Unity CLI / Pipeline JSON payloads, whose shapes vary across package versions.
 
 export function payloadField(value: unknown, key: string): unknown {
-  return value && typeof value === 'object' ? Reflect.get(value, key) : undefined
+  return value && typeof value === 'object' ? (value as Record<string, unknown>)[key] : undefined
 }
 
 export function payloadString(value: unknown, key: string): string | undefined {

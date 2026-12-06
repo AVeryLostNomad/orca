@@ -6,6 +6,7 @@ import {
   getUnavailableQuickActionMessage
 } from '@/components/cmd-j/quick-action-context'
 import { rankCmdJMiddleResults } from '@/components/cmd-j/palette-results'
+import { QUICK_COMMAND_ACTION_ID_PREFIX } from '@/components/cmd-j/quick-command-items'
 import { buildCmdJBrowserNavigationAction } from '@/components/cmd-j/browser-navigation-action'
 import { openWorkspaceBrowserTab } from '@/lib/workspace-browser-tab-open'
 import { findGroupAndWorktree } from '@/store/slices/tab-group-state'
@@ -188,7 +189,24 @@ export function useWorktreeJumpPaletteQuickActions({
         : { id: `quick-action:${result.id}`, type: 'quick-action' as const, result }
     )
   }, [availableActions, deferredQuery, settingsResults])
-  return { prefetchCreateWorkspaceBaseForComposer, buildQuickActionContext, middleItems }
+  // Idle command bar lists the active project's quick commands before anything is typed.
+  const quickCommandItems = useMemo<QuickActionPaletteItem[]>(
+    () =>
+      availableActions.actionResults
+        .filter((result) => result.id.startsWith(QUICK_COMMAND_ACTION_ID_PREFIX))
+        .map((result) => ({
+          id: `quick-action:${result.id}`,
+          type: 'quick-action' as const,
+          result: { ...result, qualityClass: 'partial-evidence' as const }
+        })),
+    [availableActions]
+  )
+  return {
+    prefetchCreateWorkspaceBaseForComposer,
+    buildQuickActionContext,
+    middleItems,
+    quickCommandItems
+  }
 }
 
 export { getUnavailableQuickActionMessage }

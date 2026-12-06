@@ -1,3 +1,4 @@
+import { structuralValuesEqual } from '../../../../shared/structural-value-equality'
 import type { StateCreator } from 'zustand'
 import type { AppState } from '../types'
 import type { GlobalSettings } from '../../../../shared/global-settings-types'
@@ -126,20 +127,32 @@ export function startOwnerWorktreeVisibilityDefaultsHydration(args: {
       if (!args.shouldPublish()) {
         return
       }
-      args.set((state) => ({
-        settings:
+      args.set((state) => {
+        const nextSettings =
           state.settings === settingsAtHydrationStart
             ? hydrated.settings
-            : mergeOwnerDefaultsIntoCurrentSettings(state.settings, hydrated.settings),
-        worktreeVisibilityDefaultsByHost: {
+            : mergeOwnerDefaultsIntoCurrentSettings(state.settings, hydrated.settings)
+        const nextDefaultsByHost = {
           ...state.worktreeVisibilityDefaultsByHost,
           ...hydrated.defaultsByHost
-        },
-        worktreeVisibilityDefaultsSupportedRuntimeEnvironmentId:
-          hydrated.supportedRuntimeEnvironmentId,
-        worktreeVisibilitySourceDefaultsSupportedRuntimeEnvironmentId:
-          hydrated.sourceDefaultsSupportedRuntimeEnvironmentId
-      }))
+        }
+        // Why: Settings refetches on every open; keeping equal references avoids re-rendering every settings subscriber.
+        return {
+          settings: structuralValuesEqual(nextSettings, state.settings)
+            ? state.settings
+            : nextSettings,
+          worktreeVisibilityDefaultsByHost: structuralValuesEqual(
+            nextDefaultsByHost,
+            state.worktreeVisibilityDefaultsByHost
+          )
+            ? state.worktreeVisibilityDefaultsByHost
+            : nextDefaultsByHost,
+          worktreeVisibilityDefaultsSupportedRuntimeEnvironmentId:
+            hydrated.supportedRuntimeEnvironmentId,
+          worktreeVisibilitySourceDefaultsSupportedRuntimeEnvironmentId:
+            hydrated.sourceDefaultsSupportedRuntimeEnvironmentId
+        }
+      })
     })
     .catch((err) => console.error('Failed to fetch settings:', err))
   return hydration

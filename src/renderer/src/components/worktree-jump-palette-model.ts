@@ -122,6 +122,7 @@ export const DIGIT_INDEX_ACTION_ID = 'workspace.selectByIndex' as const
 // Why: the chord only binds keys 1–9, so expanded rows past the ninth are unaddressable.
 export const DIGIT_INDEX_ADDRESSABLE_ROWS = 9
 export const EMPTY_QUERY_RECENT_TAB_CAP = 6
+export const EMPTY_QUERY_QUICK_COMMAND_CAP = 5
 export const EMPTY_QUERY_ROW_BUDGET = 10
 export const EMPTY_QUERY_WORKTREE_CAP = 5
 export const EMPTY_RECENT_TAB_ORDER: readonly string[] = []

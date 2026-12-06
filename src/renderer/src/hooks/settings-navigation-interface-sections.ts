@@ -9,10 +9,12 @@ import { getEditorPaneSearchEntries } from '@/components/settings/editor-search'
 import { getInputPaneSearchEntries } from '@/components/settings/input-search'
 import { getNotificationsPaneSearchEntries } from '@/components/settings/notifications-search'
 import { getShortcutsPaneSearchEntries } from '@/components/settings/shortcuts-search'
+import { getCommandBarPaneSearchEntries } from '@/components/settings/command-bar-settings-copy'
 import { getStatsPaneSearchEntries } from '@/components/stats/stats-search'
 import { translate } from '@/i18n/i18n'
 import type { SettingsNavSection } from '@/lib/settings-navigation-types'
 import {
+  Command,
   BarChart3,
   Bell,
   FileCode2,
@@ -130,6 +132,17 @@ export function buildInterfaceSettingsSections({
         includeManagedBrowser: managedBrowserCreationEnabled,
         includeMobileEmulator: mobileEmulatorCreationEnabled
       }),
+      group: 'interface'
+    },
+    {
+      id: 'command-bar',
+      title: translate('settings.commandBar.title', 'Command Bar'),
+      description: translate(
+        'settings.commandBar.description',
+        'What the command bar lists, and how it ranks the current project.'
+      ),
+      icon: Command,
+      searchEntries: getCommandBarPaneSearchEntries(),
       group: 'interface'
     },
     {

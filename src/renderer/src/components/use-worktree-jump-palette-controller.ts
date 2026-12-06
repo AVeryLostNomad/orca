@@ -1,3 +1,4 @@
+import { resolveCommandBarPreferences } from '../../../shared/command-bar-preferences'
 import { useWorktreeJumpPaletteStoreState } from './use-worktree-jump-palette-store-state'
 import { useWorktreeJumpPaletteLocalState } from './use-worktree-jump-palette-local-state'
 import { useWorktreeJumpPaletteFilter } from './use-worktree-jump-palette-filter'
@@ -103,6 +104,7 @@ export function useWorktreeJumpPaletteController({
     useWorktreeJumpPaletteFileMode({
       visible,
       modalData: storeState.modalData,
+      searchFiles: resolveCommandBarPreferences(storeState.settings).searchFiles,
       workspaces: storeState.workspaces,
       activeWorktreeId: storeState.activeWorktreeId,
       closeModal: storeState.closeModal,
@@ -120,6 +122,8 @@ export function useWorktreeJumpPaletteController({
     })
   const sections = useWorktreeJumpPaletteSections({
     ...localState,
+    settings: storeState.settings,
+    workspaces: storeState.workspaces,
     ...filter,
     ...worktrees,
     ...openTabs,

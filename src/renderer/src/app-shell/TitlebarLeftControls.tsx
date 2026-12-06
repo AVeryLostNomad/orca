@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, MoreHorizontal, PanelLeft } from 'lucide-react'
+import { ArrowLeft, ArrowRight, MoreHorizontal, PanelLeft, Settings } from 'lucide-react'
 import logo from '../../../../resources/logo.svg'
 import { translate } from '@/i18n/i18n'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -32,6 +32,8 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
   const canGoBackWorktree = useAppStore(canGoBackWorktreeHistory)
   const canGoForwardWorktree = useAppStore(canGoForwardWorktreeHistory)
   const leftSidebarShortcutLabel = useShortcutLabel('sidebar.left.toggle')
+  const settingsShortcutLabel = useShortcutLabel('app.settings')
+  const openSettingsPage = useAppStore((s) => s.openSettingsPage)
   const historyBackShortcutLabel = useShortcutLabel('worktree.history.back')
   const historyForwardShortcutLabel = useShortcutLabel('worktree.history.forward')
 
@@ -91,6 +93,24 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
             </ContextMenuContent>
           </ContextMenu>
         )}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              className="titlebar-icon-button"
+              aria-label={translate('auto.App.settings', 'Settings')}
+              onClick={openSettingsPage}
+            >
+              <Settings size={14} />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" sideOffset={6}>
+            {settingsShortcutLabel
+              ? translate('auto.App.settingsWithShortcut', 'Settings ({{value0}})', {
+                  value0: settingsShortcutLabel
+                })
+              : translate('auto.App.settings', 'Settings')}
+          </TooltipContent>
+        </Tooltip>
         {layout.showSidebar && (
           <Tooltip open={hoverDrawerOpen ? false : undefined}>
             <TooltipTrigger asChild>

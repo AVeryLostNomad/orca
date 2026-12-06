@@ -1,3 +1,4 @@
+import { structuralValuesEqual } from '../../../../shared/structural-value-equality'
 import type { StateCreator } from 'zustand'
 import type { AppState } from '../types'
 import type {
@@ -31,7 +32,10 @@ function applySnapshot(
   }
 }
 
-export const createKeybindingsSlice: StateCreator<AppState, [], [], KeybindingsSlice> = (set) => ({
+export const createKeybindingsSlice: StateCreator<AppState, [], [], KeybindingsSlice> = (
+  set,
+  get
+) => ({
   keybindings: EMPTY_KEYBINDINGS,
   keybindingSnapshot: null,
 
@@ -57,6 +61,10 @@ export const createKeybindingsSlice: StateCreator<AppState, [], [], KeybindingsS
     }
     try {
       const snapshot = await window.api.keybindings.get()
+      // Settings refetches on every open; an unchanged snapshot must not re-render shortcut subscribers.
+      if (structuralValuesEqual(snapshot, get().keybindingSnapshot)) {
+        return
+      }
       set(applySnapshot(snapshot))
     } catch (error) {
       console.error('Failed to fetch keybindings:', error)

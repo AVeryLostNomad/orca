@@ -1,4 +1,6 @@
 import type { BottomBrowserTabsSettings } from './bottom-browser-tabs'
+import type { CommandBarSettings } from './command-bar-preferences'
+import type { SidebarShortcutSettings } from './sidebar-shortcut-settings'
 import type { GithubPatAccountMeta } from './github/github-account-ref'
 import type { GlobalSettingsBase } from './global-settings-base'
 
@@ -50,4 +52,6 @@ export type WorkbenchSettings = {
 /** Upstream's base settings plus the fork's workbench settings. */
 export type BaseAndWorkbenchSettings = GlobalSettingsBase &
   WorkbenchSettings &
-  BottomBrowserTabsSettings
+  BottomBrowserTabsSettings &
+  CommandBarSettings &
+  SidebarShortcutSettings

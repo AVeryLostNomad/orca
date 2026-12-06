@@ -14,7 +14,10 @@ import {
 import { getRepoIdFromWorktreeId } from '../../../../shared/worktree/id'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../shared/constants'
 import { runQuickCommandInNewTab } from '@/lib/run-quick-command-in-new-tab'
-import type { TerminalQuickCommand } from '../../../../shared/terminal-quick-command-types'
+import type {
+  TerminalQuickCommand,
+  TerminalQuickCommandMode
+} from '../../../../shared/terminal-quick-command-types'
 import { useConfirmationDialog } from '@/components/confirmation-dialog-context'
 import { translate } from '@/i18n/i18n'
 import { TabBarQuickCommandsMenu } from './TabBarQuickCommandsMenu'
@@ -27,7 +30,6 @@ import { getRepoExecutionHostId, type ExecutionHostId } from '../../../../shared
 import { useProjectHostSetupProjection } from '@/store/selectors'
 import { terminalQuickCommandMatchesWorkspaceProject } from '@/lib/terminal-quick-command-project-scope'
 import { usePackageJsonQuickCommands } from '@/hooks/use-package-json-quick-commands'
-import type { TerminalQuickCommandMode } from '../../../../shared/terminal-quick-command-types'
 
 type TabBarQuickCommandsButtonProps = {
   worktreeId: string

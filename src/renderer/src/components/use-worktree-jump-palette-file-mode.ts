@@ -15,6 +15,7 @@ import type { FilePaletteItem } from './worktree-jump-palette-model'
 export function useWorktreeJumpPaletteFileMode({
   visible,
   modalData,
+  searchFiles,
   workspaces,
   activeWorktreeId,
   closeModal,
@@ -27,6 +28,8 @@ export function useWorktreeJumpPaletteFileMode({
 }: {
   visible: boolean
   modalData: Record<string, unknown> | null
+  /** Settings > Command Bar; Cmd+P file mode ignores it. */
+  searchFiles: boolean
   workspaces: readonly { id: string; path: string }[]
   activeWorktreeId: string | null
   closeModal: () => void
@@ -42,6 +45,7 @@ export function useWorktreeJumpPaletteFileMode({
     setFileModeCleared(false)
   }, [modalData])
   const paletteMode = fileModeCleared ? 'all' : parseCommandBarMode(modalData)
+  const filesEnabled = paletteMode === 'files' || searchFiles
   const activeWorktreePath = workspaces.find((entry) => entry.id === activeWorktreeId)?.path ?? null
   const {
     items: fileMatches,
@@ -49,7 +53,7 @@ export function useWorktreeJumpPaletteFileMode({
     loadError: filesLoadError,
     target: fileQueryTarget
   } = useCommandBarFiles({
-    enabled: visible && activeWorktreeId !== null,
+    enabled: visible && activeWorktreeId !== null && filesEnabled,
     worktreeId: activeWorktreeId,
     worktreePath: activeWorktreePath,
     query: deferredQuery,
@@ -57,10 +61,10 @@ export function useWorktreeJumpPaletteFileMode({
   })
   const fileItems = useMemo<FilePaletteItem[]>(
     () =>
-      activeWorktreeId !== null && (paletteMode === 'files' || hasQuery)
+      activeWorktreeId !== null && filesEnabled && (paletteMode === 'files' || hasQuery)
         ? fileMatches.map((match) => ({ id: `file:${match.path}`, type: 'file', path: match.path }))
         : [],
-    [fileMatches, paletteMode, activeWorktreeId, hasQuery]
+    [fileMatches, paletteMode, activeWorktreeId, hasQuery, filesEnabled]
   )
   const { worktrees, openTabs, middle, projectTargets } = otherMatchCounts
   const showQuickAi = useMemo(

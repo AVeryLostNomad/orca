@@ -40,6 +40,7 @@ import {
   renderEditorSettingsSection,
   renderInputSettingsSection,
   renderNotificationsSettingsSection,
+  renderCommandBarSettingsSection,
   renderShortcutsSettingsSection,
   renderStatsSettingsSection
 } from './settings-interface-secondary-section-renderers'
@@ -158,6 +159,7 @@ export function renderSettingsPage(context: SettingsRenderContext): React.JSX.El
                   {renderInputSettingsSection(context)}
                   {renderNotificationsSettingsSection(context)}
                   {renderShortcutsSettingsSection(context)}
+                  {renderCommandBarSettingsSection(context)}
                   {renderStatsSettingsSection(context)}
                   {renderServersSettingsSection(context)}
                   {renderSshSettingsSection(context)}

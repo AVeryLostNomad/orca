@@ -1,3 +1,4 @@
+import { toggleSidebarFromShortcut } from '@/lib/sidebar-shortcut-toggle'
 import { canShowRightSidebarForView } from '@/lib/right-sidebar-visibility'
 import { isFloatingWorkspacePanelFocused } from '@/lib/floating-workspace-terminal-actions'
 import { hasVisibleOverlay } from '@/lib/visible-overlay'
@@ -105,7 +106,10 @@ export function createAppCommandHandlers(
         return claim('worktree.history.forward', () => useAppStore.getState().goForwardWorktree())
       }
     ],
-    ['sidebar.left.toggle', () => claim('sidebar.left.toggle', () => actions.cycleSidebar())],
+    [
+      'sidebar.left.toggle',
+      () => claim('sidebar.left.toggle', () => toggleSidebarFromShortcut('left'))
+    ],
     [
       'sidebar.sleepingWorkspaces.toggle',
       () =>
@@ -234,7 +238,7 @@ export function createAppCommandHandlers(
       'sidebar.right.toggle',
       () =>
         canRevealRightSidebar
-          ? claim('sidebar.right.toggle', () => actions.cycleRightSidebar())
+          ? claim('sidebar.right.toggle', () => toggleSidebarFromShortcut('right'))
           : false
     ],
     [

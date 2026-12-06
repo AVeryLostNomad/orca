@@ -35,6 +35,7 @@ const SETTINGS_NAV_TARGETS = [
   'dev',
   'voice',
   'shortcuts',
+  'command-bar',
   'stats',
   'ssh',
   'experimental',

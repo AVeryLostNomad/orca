@@ -5,6 +5,7 @@ import { InputPane } from './InputPane'
 import { EditorPane } from './EditorPane'
 import { NotificationsPane } from './NotificationsPane'
 import { ShortcutsPane } from './ShortcutsPane'
+import { CommandBarPane } from './CommandBarPane'
 import { SettingsSection } from './SettingsSection'
 import { translate } from '@/i18n/i18n'
 import type { SettingsRenderContext } from './settings-render-context'
@@ -155,6 +156,25 @@ export function renderShortcutsSettingsSection(context: SettingsRenderContext): 
       bodyClassName={view.isFocusedShortcutsPane ? 'min-h-0 flex-1 overflow-hidden' : undefined}
     >
       {view.isSectionMounted('shortcuts') ? <ShortcutsPane /> : null}
+    </SettingsSection>
+  )
+}
+
+export function renderCommandBarSettingsSection(context: SettingsRenderContext): React.JSX.Element {
+  const { model, navigation, view } = context
+  return (
+    <SettingsSection
+      id="command-bar"
+      title={translate('settings.commandBar.title', 'Command Bar')}
+      description={translate(
+        'settings.commandBar.description',
+        'What the command bar lists, and how it ranks the current project.'
+      )}
+      searchEntries={navigation.getSectionSearchEntries('command-bar')}
+    >
+      {view.isSectionMounted('command-bar') ? (
+        <CommandBarPane settings={model.settings} updateSettings={model.updateSettings} />
+      ) : null}
     </SettingsSection>
   )
 }

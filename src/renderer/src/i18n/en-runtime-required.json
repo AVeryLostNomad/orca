@@ -3628,6 +3628,33 @@
         "title": "Browse through SSH workspace hosts"
       }
     },
+    "commandBar": {
+      "keyword": {
+        "actions": "actions",
+        "chats": "chats",
+        "commandBar": "command bar",
+        "commandPalette": "command palette",
+        "create": "create",
+        "current": "current",
+        "files": "files",
+        "groups": "groups",
+        "issues": "issues",
+        "new": "new",
+        "priority": "priority",
+        "project": "project",
+        "projects": "projects",
+        "quickCommands": "quick commands",
+        "recent": "recent",
+        "run": "run",
+        "settings": "settings",
+        "tabs": "tabs",
+        "tasks": "tasks",
+        "terminals": "terminals",
+        "workspaces": "workspaces",
+        "worktree": "worktree",
+        "worktrees": "worktrees"
+      }
+    },
     "sourceControl": {
       "actionModel": {
         "permissionsDefaultHint": "Terminals use Agent Permissions unless this action sets its own CLI arguments."

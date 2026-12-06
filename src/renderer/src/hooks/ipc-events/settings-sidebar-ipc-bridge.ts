@@ -1,3 +1,4 @@
+import { toggleSidebarFromShortcut } from '@/lib/sidebar-shortcut-toggle'
 import { canShowRightSidebarForView } from '@/lib/right-sidebar-visibility'
 import { showTerminalShortcutCaptureNotification } from '@/lib/terminal-shortcut-capture-notification'
 import { TOGGLE_FLOATING_TERMINAL_EVENT } from '@/lib/floating-terminal'
@@ -145,7 +146,7 @@ export function registerSettingsAndSidebarIpcBridge(unsubs: (() => void)[]): voi
 
   unsubs.push(
     window.api.ui.onToggleLeftSidebar(() => {
-      useAppStore.getState().cycleSidebar()
+      toggleSidebarFromShortcut('left')
     })
   )
 
@@ -155,7 +156,7 @@ export function registerSettingsAndSidebarIpcBridge(unsubs: (() => void)[]): voi
       if (!canShowRightSidebarForView(store.activeView)) {
         return
       }
-      store.cycleRightSidebar()
+      toggleSidebarFromShortcut('right')
     })
   )
 

@@ -101,7 +101,7 @@ export class WorkerThreadChildProcess extends EventEmitter {
       case 'spawn':
         this.pid = event.pid
         this.emit('spawn')
-        return
+        break
       case 'stdout':
       case 'stderr':
         try {
@@ -112,20 +112,25 @@ export class WorkerThreadChildProcess extends EventEmitter {
         } finally {
           this.send({ type: 'output-consumed', id: this.id, bytes: event.chunk.byteLength })
         }
-        return
+        break
       case 'error':
         this.emitErrorIfObserved(event.error)
-        return
+        break
       case 'spawn-error':
         this.emitErrorIfObserved(event.error)
         this.receive({ type: 'exit', id: this.id, code: SPAWN_FAILED_EXIT_CODE, signal: null })
         this.receive({ type: 'close', id: this.id, code: SPAWN_FAILED_EXIT_CODE, signal: null })
-        return
+        break
       case 'exit':
         this.exitCode = event.code
         this.signalCode = event.signal
         this.emit('exit', event.code, event.signal)
-        return
+        break
+      case 'run-result':
+      case 'run-error':
+      case 'run-terminated':
+        // Why: run events belong to the host's pending runs, not to spawned children.
+        break
       case 'close':
         this.emit('close', event.code, event.signal)
     }

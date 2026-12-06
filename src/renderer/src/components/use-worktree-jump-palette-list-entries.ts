@@ -58,6 +58,8 @@ export function useWorktreeJumpPaletteListEntries({
       visibleProjectTargetItems,
       visibleMiddleItems: middleItems,
       visibleOpenTabItems,
+      visibleQuickCommandItems,
+      quickCommandOverflowCount,
       worktreeOverflowCount,
       projectTargetOverflowCount,
       middleOverflowCount,
@@ -94,6 +96,19 @@ export function useWorktreeJumpPaletteListEntries({
           }),
           onSeeMore
         })
+      }
+    }
+    const pushQuickCommandSection = (): void => {
+      if (visibleQuickCommandItems.length > 0) {
+        entries.push({
+          id: '__header_quick_commands__',
+          type: 'section-header',
+          label: translate('worktreeJumpPalette.quickCommandsHeader', 'Quick Commands')
+        })
+        appendPaletteListEntries(entries, visibleQuickCommandItems)
+        pushOverflowHint('__hint_quick_command_overflow__', quickCommandOverflowCount, () =>
+          handleExpandSection('quick-commands')
+        )
       }
     }
     const showWorktreeHeader = visibleWorktreeItems.length > 0
@@ -203,6 +218,7 @@ export function useWorktreeJumpPaletteListEntries({
       return entries
     }
     if (!hasQuery) {
+      pushQuickCommandSection()
       pushOpenTabSection()
       pushWorktreeSection()
       return entries
@@ -210,6 +226,7 @@ export function useWorktreeJumpPaletteListEntries({
     if (browserNavigationItem) {
       entries.push(browserNavigationItem)
     }
+    pushQuickCommandSection()
     if (multiPrimaryFirstScreen && multiPrimaryLayout) {
       appendMultiPrimaryPaletteEntries({
         entries,

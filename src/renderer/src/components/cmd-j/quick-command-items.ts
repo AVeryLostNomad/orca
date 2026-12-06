@@ -1,31 +1,71 @@
 import { Play } from 'lucide-react'
 import {
+  getTerminalQuickCommandScope,
   normalizeTerminalQuickCommands,
   terminalQuickCommandMatchesRepo
 } from '../../../../shared/terminal-quick-commands'
+import { partitionCurrentProjectFirst } from '../../../../shared/command-bar-preferences'
 import type { TerminalQuickCommand } from '../../../../shared/terminal-quick-command-types'
+import type { HostedTerminalQuickCommand } from '@/hooks/use-terminal-quick-command-hosts'
 import { runQuickCommandInNewTab } from '@/lib/run-quick-command-in-new-tab'
 import { translate } from '@/i18n/i18n'
 import type { CmdJQuickAction } from './quick-actions'
 import { getWorkspaceScopedActionAvailability } from './quick-action-context'
 
-/** One "Run: <label>" palette item per saved quick command visible to the active repo. */
+export const QUICK_COMMAND_ACTION_ID_PREFIX = 'quick-command:'
+
+/** One "Run: <label>" palette item per quick command for the active repo: saved project, saved global, then package.json scripts. */
 export function buildQuickCommandItems(args: {
   activeRepoId: string | null
   quickCommands: unknown
+  packageScripts?: readonly HostedTerminalQuickCommand[]
 }): CmdJQuickAction[] {
-  const commands = normalizeTerminalQuickCommands(args.quickCommands).filter((command) =>
+  const matching = normalizeTerminalQuickCommands(args.quickCommands).filter((command) =>
     terminalQuickCommandMatchesRepo(command, args.activeRepoId)
   )
+  // The active project's own commands lead its global ones.
+  const commands = partitionCurrentProjectFirst(
+    matching,
+    (command) => getTerminalQuickCommandScope(command).type === 'repo'
+  )
 
-  return commands.map((command: TerminalQuickCommand) => ({
-    id: `quick-command:${command.id}`,
+  return [
+    ...commands.map((command) => buildQuickCommandItem({ command })),
+    ...(args.packageScripts ?? []).map((entry) =>
+      buildQuickCommandItem({
+        command: entry.command,
+        idSuffix: `auto:${entry.key}`,
+        historyId: entry.key,
+        description: translate(
+          'auto.components.cmd.j.quickCommands.packageScriptDesc',
+          'Run this script from {{value0}} in a new terminal tab.',
+          { value0: entry.source?.packageJsonPath ?? 'package.json' }
+        )
+      })
+    )
+  ]
+}
+
+function buildQuickCommandItem({
+  command,
+  idSuffix = command.id,
+  historyId,
+  description
+}: {
+  command: TerminalQuickCommand
+  idSuffix?: string
+  historyId?: string
+  description?: string
+}): CmdJQuickAction {
+  return {
+    id: `${QUICK_COMMAND_ACTION_ID_PREFIX}${idSuffix}`,
     kind: 'action',
     title: translate('auto.components.cmd.j.quickCommands.run', 'Run: {{value0}}', {
       value0: command.label
     }),
     description:
-      command.action === 'agent-prompt'
+      description ??
+      (command.action === 'agent-prompt'
         ? translate(
             'auto.components.cmd.j.quickCommands.agentDesc',
             'Start {{value0}} with this saved prompt.',
@@ -34,7 +74,7 @@ export function buildQuickCommandItems(args: {
         : translate(
             'auto.components.cmd.j.quickCommands.terminalDesc',
             'Run this saved command in a new terminal tab.'
-          ),
+          )),
     icon: Play,
     verbKeywords: [
       command.label,
@@ -54,9 +94,10 @@ export function buildQuickCommandItems(args: {
       runQuickCommandInNewTab({
         command,
         worktreeId: ctx.activeWorktreeId,
-        groupId: ctx.activeGroupId ?? undefined
+        groupId: ctx.activeGroupId ?? undefined,
+        ...(historyId ? { historyId } : {})
       })
       return { status: 'ok' }
     }
-  }))
+  }
 }

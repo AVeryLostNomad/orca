@@ -369,5 +369,173 @@
     "text": "Solarized Light",
     "dynamic": false,
     "count": 1
+  },
+  {
+    "filePath": "src/renderer/src/lib/monaco-highlighting/semantic-token-theme-rules.ts",
+    "kind": "object-property:label",
+    "text": "entity.name.label",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "src/renderer/src/lib/monaco-languages/register-csharp-snippets.ts",
+    "kind": "object-property:description",
+    "text": "Class",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "src/renderer/src/lib/monaco-languages/register-csharp-snippets.ts",
+    "kind": "object-property:description",
+    "text": "Interface",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "src/renderer/src/lib/monaco-languages/register-csharp-snippets.ts",
+    "kind": "object-property:description",
+    "text": "Struct",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "src/renderer/src/lib/monaco-languages/register-csharp-snippets.ts",
+    "kind": "object-property:description",
+    "text": "Enum",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "src/renderer/src/lib/monaco-languages/register-csharp-snippets.ts",
+    "kind": "object-property:description",
+    "text": "Record",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "src/renderer/src/lib/monaco-languages/register-csharp-snippets.ts",
+    "kind": "object-property:description",
+    "text": "Constructor",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "src/renderer/src/lib/monaco-languages/register-csharp-snippets.ts",
+    "kind": "object-property:description",
+    "text": "Auto property",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "src/renderer/src/lib/monaco-languages/register-csharp-snippets.ts",
+    "kind": "object-property:description",
+    "text": "Auto property with private setter",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "src/renderer/src/lib/monaco-languages/register-csharp-snippets.ts",
+    "kind": "object-property:description",
+    "text": "Property with backing field",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "src/renderer/src/lib/monaco-languages/register-csharp-snippets.ts",
+    "kind": "object-property:description",
+    "text": "for loop",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "src/renderer/src/lib/monaco-languages/register-csharp-snippets.ts",
+    "kind": "object-property:description",
+    "text": "Reverse for loop",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "src/renderer/src/lib/monaco-languages/register-csharp-snippets.ts",
+    "kind": "object-property:description",
+    "text": "foreach loop",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "src/renderer/src/lib/monaco-languages/register-csharp-snippets.ts",
+    "kind": "object-property:description",
+    "text": "while loop",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "src/renderer/src/lib/monaco-languages/register-csharp-snippets.ts",
+    "kind": "object-property:description",
+    "text": "do...while loop",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "src/renderer/src/lib/monaco-languages/register-csharp-snippets.ts",
+    "kind": "object-property:description",
+    "text": "if statement",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "src/renderer/src/lib/monaco-languages/register-csharp-snippets.ts",
+    "kind": "object-property:description",
+    "text": "else statement",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "src/renderer/src/lib/monaco-languages/register-csharp-snippets.ts",
+    "kind": "object-property:description",
+    "text": "switch statement",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "src/renderer/src/lib/monaco-languages/register-csharp-snippets.ts",
+    "kind": "object-property:description",
+    "text": "try...catch",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "src/renderer/src/lib/monaco-languages/register-csharp-snippets.ts",
+    "kind": "object-property:description",
+    "text": "try...finally",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "src/renderer/src/lib/monaco-languages/register-csharp-snippets.ts",
+    "kind": "object-property:description",
+    "text": "using statement",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "src/renderer/src/lib/monaco-languages/register-csharp-snippets.ts",
+    "kind": "object-property:description",
+    "text": "lock statement",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "src/renderer/src/lib/monaco-languages/register-csharp-snippets.ts",
+    "kind": "object-property:description",
+    "text": "Console.WriteLine",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "src/renderer/src/lib/monaco-languages/register-csharp-snippets.ts",
+    "kind": "object-property:description",
+    "text": "Region",
+    "dynamic": false,
+    "count": 1
   }
 ]

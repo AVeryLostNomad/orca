@@ -72,6 +72,7 @@ const SETTINGS_ALIASES: Record<string, string[]> = {
   terminal: ['terminal settings'],
   ssh: ['ssh'],
   shortcuts: ['keyboard shortcuts'],
+  'command-bar': ['command palette', 'cmd j'],
   appearance: ['theme', 'themes'],
   agents: ['ai agents'],
   'quick-commands': ['quick commands', 'quick command'],

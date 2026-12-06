@@ -490,9 +490,17 @@
   z-index: var(--toaster-z-index, 47) !important;
 }
 
-/* Keep errors above modal backdrops. The overlay marks <body>: body:has() restyled the whole document on every DOM mutation. */
-body[data-modal-overlay-open] {
+/* Keep errors above modal backdrops. The overlay marks <body>: body:has() restyled the whole document on every DOM mutation.
+   Set on the toaster, not <body>: an inherited custom property there restyles every element on each dialog open/close. */
+body[data-modal-overlay-open] [data-sonner-toaster] {
   --toaster-z-index: 60;
+}
+
+/* Radix's scroll lock writes this on <body>; non-inheriting keeps that from restyling the whole document. */
+@property --removed-body-scroll-bar-size {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
 }
 
 [data-sonner-toaster] [data-sonner-toast][data-styled='true'] {
@@ -868,11 +876,28 @@ body[data-modal-overlay-open]
   overflow: hidden;
 }
 
-/* Blur source regions independently so status-bar animation cannot re-filter the workspace. */
-body:is([data-modal-overlay-open], [data-onboarding-overlay-open])
-  .app-layout
-  > :not(.window-controls) {
-  filter: blur(2px);
+/* Blur source regions independently so status-bar animation cannot re-filter the workspace.
+   The overlay flag only restyles .app-layout and its children: matching `> :not(...)` under the body
+   attribute directly made Blink restyle every element in the app on each dialog open/close. */
+@property --overlay-region-filter {
+  syntax: '*';
+  inherits: false;
+  initial-value: none;
+}
+
+body:is([data-modal-overlay-open], [data-onboarding-overlay-open]) .app-layout {
+  --overlay-region-filter: blur(2px);
+}
+
+/* Radix modals set pointer-events:none on <body>, which is inherited and restyles the whole app.
+   The backdrop already covers the app, so pin #root's value and stop the inheritance there. */
+body[data-modal-overlay-open] > #root {
+  pointer-events: auto;
+}
+
+.app-layout > :not(.window-controls) {
+  --overlay-region-filter: inherit;
+  filter: var(--overlay-region-filter);
 }
 
 body

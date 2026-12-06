@@ -83,7 +83,9 @@ export type SettingsNavigationActions = ReturnType<typeof useSettingsNavigationA
 
 export function buildSettingsViewModel(
   model: SettingsStoreModel,
-  navigation: SettingsNavigationModel
+  navigation: SettingsNavigationModel,
+  /** False for the first commit after open so the shell paints before pane bodies render. */
+  paneBodiesReady = true
 ) {
   const generalNavSections = navigation.visibleNavSections.filter(
     (section) => !section.id.startsWith('repo-')
@@ -112,7 +114,7 @@ export function buildSettingsViewModel(
       }
     })
   const isSectionMounted = (sectionId: string): boolean =>
-    navigation.neededSectionIds.has(sectionId)
+    paneBodiesReady && navigation.neededSectionIds.has(sectionId)
   const isFocusedShortcutsPane =
     model.activeSectionId === 'shortcuts' && model.settingsSearchQuery.trim() === ''
   const isFocusedSetupGuidePane =

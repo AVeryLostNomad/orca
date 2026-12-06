@@ -13,6 +13,7 @@ import { buildPluginQuickActions } from '@/components/cmd-j/plugin-quick-actions
 import { buildAutomationCommandItems } from '@/components/cmd-j/automation-command-items'
 import { buildKeybindingCommandItems } from '@/components/cmd-j/keybinding-command-items'
 import { buildQuickCommandItems } from '@/components/cmd-j/quick-command-items'
+import { usePackageJsonQuickCommands } from '@/hooks/use-package-json-quick-commands'
 import { buildSourceControlCommandItems } from '@/components/cmd-j/source-control-command-items'
 import type { ProjectTargetPaletteItem } from './worktree-jump-palette-model'
 import type { WorktreeJumpPaletteFilter } from './use-worktree-jump-palette-filter'
@@ -26,6 +27,7 @@ type WorktreeJumpPaletteProjectTargetsInput = WorktreeJumpPaletteStoreState &
   Pick<WorktreeJumpPaletteWorktrees, 'hasQuery'>
 
 export function useWorktreeJumpPaletteProjectTargets({
+  visible,
   settingsSections,
   pluginCommands,
   commandBarAutomations,
@@ -54,6 +56,11 @@ export function useWorktreeJumpPaletteProjectTargets({
     () => workspaces.find((worktree) => worktree.id === activeWorktreeId)?.repoId ?? null,
     [activeWorktreeId, workspaces]
   )
+  // Same package.json scan as the tab bar's quick commands menu; cached per workspace, so reopening is instant.
+  const { commands: packageScripts } = usePackageJsonQuickCommands(
+    activeWorktreeId ?? '',
+    visible && activeWorktreeRepoId !== null
+  )
   const actionResults = useMemo(
     () =>
       buildCmdJActionResults([
@@ -62,12 +69,19 @@ export function useWorktreeJumpPaletteProjectTargets({
         ...buildSourceControlCommandItems(),
         ...buildQuickCommandItems({
           activeRepoId: activeWorktreeRepoId,
-          quickCommands: settings?.terminalQuickCommands
+          quickCommands: settings?.terminalQuickCommands,
+          packageScripts
         }),
         ...buildAutomationCommandItems(commandBarAutomations),
         ...buildPluginQuickActions(pluginCommands)
       ]),
-    [activeWorktreeRepoId, commandBarAutomations, pluginCommands, settings?.terminalQuickCommands]
+    [
+      activeWorktreeRepoId,
+      commandBarAutomations,
+      packageScripts,
+      pluginCommands,
+      settings?.terminalQuickCommands
+    ]
   )
   const renderableProjectRepoIds = useMemo(() => {
     const ids = new Set<string>()
@@ -149,6 +163,7 @@ export function useWorktreeJumpPaletteProjectTargets({
     ]
   )
   return {
+    activeWorktreeRepoId,
     settingsResults,
     actionResults,
     hasAnyProjectSearchCandidates,

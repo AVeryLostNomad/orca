@@ -402,6 +402,16 @@
         "sharper": "Sharper",
         "terminalControlledHint": "Set by terminal interface.",
         "terminalControlledTooltip": "Matching your terminal interface. Turn off Match terminal interface to change this."
+      },
+      "sidebarShortcutTogglesBack": {
+        "title": "Sidebar Shortcuts Toggle Back",
+        "description": "Sidebar toggle shortcuts return the sidebar to how it was instead of stepping closed → drawer → docked like the button.",
+        "kw": {
+          "shortcut": "shortcut",
+          "keybind": "keybind",
+          "drawer": "drawer",
+          "toggle": "toggle"
+        }
       }
     },
     "browser": {
@@ -605,6 +615,87 @@
       "actionPermissions": {
         "sameAsAgent": "Same as {{agent}}"
       }
+    },
+    "commandBar": {
+      "title": "Command Bar",
+      "description": "What the command bar lists, and how it ranks the current project.",
+      "openGroup": {
+        "title": "When the Bar Opens",
+        "description": "What the command bar lists before you type."
+      },
+      "searchGroup": {
+        "title": "While Searching",
+        "description": "Which kinds of results appear as you type."
+      },
+      "prioritizeCurrentProject": {
+        "title": "Prioritize Current Project",
+        "description": "List the active project's quick commands, tabs, and workspaces before other projects."
+      },
+      "showQuickCommands": {
+        "title": "Quick Commands",
+        "description": "Show the active project's quick commands at the top, before you type and when they match."
+      },
+      "showRecentTabs": {
+        "title": "Recent Chats & Terminals",
+        "description": "Show recently used chats, terminals, and tabs when the bar opens."
+      },
+      "showRecentWorkspaces": {
+        "title": "Recent Workspaces",
+        "description": "Show recently used workspaces when the bar opens."
+      },
+      "searchWorkspaces": {
+        "title": "Workspaces",
+        "description": "Match workspaces and worktrees by name, branch, or prompt."
+      },
+      "searchOpenTabs": {
+        "title": "Open Tabs",
+        "description": "Match open chats, terminals, editors, and browser pages."
+      },
+      "searchProjects": {
+        "title": "Projects & Groups",
+        "description": "Match projects and project groups."
+      },
+      "searchActionsAndSettings": {
+        "title": "Actions & Settings",
+        "description": "Match commands and settings pages."
+      },
+      "searchTasks": {
+        "title": "Tasks",
+        "description": "Search issues and pull requests from connected task providers."
+      },
+      "searchFiles": {
+        "title": "Files",
+        "description": "Match files in the active workspace. Go to File always searches files."
+      },
+      "keyword": {
+        "project": "project",
+        "priority": "priority",
+        "current": "current",
+        "quickCommands": "quick commands",
+        "run": "run",
+        "recent": "recent",
+        "tabs": "tabs",
+        "chats": "chats",
+        "workspaces": "workspaces",
+        "worktrees": "worktrees",
+        "terminals": "terminals",
+        "projects": "projects",
+        "groups": "groups",
+        "actions": "actions",
+        "settings": "settings",
+        "tasks": "tasks",
+        "issues": "issues",
+        "files": "files",
+        "commandBar": "command bar",
+        "commandPalette": "command palette",
+        "create": "create",
+        "worktree": "worktree",
+        "new": "new"
+      },
+      "showCreateWorktree": {
+        "title": "Create Workspace Suggestion",
+        "description": "Offer to create a new workspace named after what you typed. Pasted issue and PR links still offer it."
+      }
     }
   },
   "menu": {
@@ -709,7 +800,8 @@
     "taskCreate": "Create workspace",
     "taskSearchLoading": "Searching tasks…",
     "taskSearchFailed": "Some task sources could not be searched",
-    "taskSearchRetry": "Retry"
+    "taskSearchRetry": "Retry",
+    "quickCommandsHeader": "Quick Commands"
   },
   "auto": {
     "App": {
@@ -760,7 +852,9 @@
       "064bd07810": "Go back",
       "ce37cf5279": "Toggle sidebar ({{value0}})",
       "e4b9e7dff7": "Toggle sidebar",
-      "pluginCommandFailed": "Could not run the plugin command."
+      "pluginCommandFailed": "Could not run the plugin command.",
+      "settings": "Settings",
+      "settingsWithShortcut": "Settings ({{value0}})"
     },
     "web": {
       "WebConnect": {
@@ -18180,7 +18274,8 @@
             },
             "terminalDesc": "Run this saved command in a new terminal tab.",
             "run": "Run: {{value0}}",
-            "agentDesc": "Start {{value0}} with this saved prompt."
+            "agentDesc": "Start {{value0}} with this saved prompt.",
+            "packageScriptDesc": "Run this script from {{value0}} in a new terminal tab."
           }
         }
       },

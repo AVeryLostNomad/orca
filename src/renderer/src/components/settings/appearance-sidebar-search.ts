@@ -189,5 +189,38 @@ export const getSidebarEntries = createLocalizedCatalog((): SettingsSearchEntry[
   },
   getWorkspaceCardLayoutEntry(),
   getLeftSidebarAppearanceEntry(),
-  getShowPinnedWorktreesInGroupsEntry()
+  getShowPinnedWorktreesInGroupsEntry(),
+  getSidebarShortcutTogglesBackEntry()
 ])
+
+export const getSidebarShortcutTogglesBackEntry = createLocalizedCatalog(
+  (): SettingsSearchEntry => ({
+    title: translate(
+      'settings.appearance.sidebarShortcutTogglesBack.title',
+      'Sidebar Shortcuts Toggle Back'
+    ),
+    description: translate(
+      'settings.appearance.sidebarShortcutTogglesBack.description',
+      'Sidebar toggle shortcuts return the sidebar to how it was instead of stepping closed → drawer → docked like the button.'
+    ),
+    keywords: [
+      ...translateSearchKeyword('auto.components.settings.appearance.search.5bff6a2ef0', 'sidebar'),
+      ...translateSearchKeyword(
+        'settings.appearance.sidebarShortcutTogglesBack.kw.shortcut',
+        'shortcut'
+      ),
+      ...translateSearchKeyword(
+        'settings.appearance.sidebarShortcutTogglesBack.kw.keybind',
+        'keybind'
+      ),
+      ...translateSearchKeyword(
+        'settings.appearance.sidebarShortcutTogglesBack.kw.drawer',
+        'drawer'
+      ),
+      ...translateSearchKeyword(
+        'settings.appearance.sidebarShortcutTogglesBack.kw.toggle',
+        'toggle'
+      )
+    ]
+  })
+)
