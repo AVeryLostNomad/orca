@@ -105,18 +105,38 @@ index 559b907416eb38318f439d060d7f89311ed34c7e..73cedbe99f831bffd202697cc8ba80a4
      const cw = this._renderer.dimensions?.css.cell.width || CELL_SIZE_DEFAULT.width;
      const ch = this._renderer.dimensions?.css.cell.height || CELL_SIZE_DEFAULT.height;
 diff --git a/src/ImageAddon.ts b/src/ImageAddon.ts
-index 8fd39543118cd420e36c1614c1af370b6c7bbfbb..fcabb492ab1e21853f7c473f8c4d085e1ab12414 100644
+index 8fd39543118cd420e36c1614c1af370b6c7bbfbb..abad093b924aad000e3b572320bbbe65effecb03 100644
 --- a/src/ImageAddon.ts
 +++ b/src/ImageAddon.ts
-@@ -6,6 +6,7 @@
+@@ -6,6 +6,8 @@
  import type { ITerminalAddon, IDisposable } from '@xterm/xterm';
  import type { ImageAddon as IImageApi } from '@xterm/addon-image';
  import { Emitter, type IEvent } from 'common/Event';
 +import { MicrotaskTimer } from 'common/Async';
++import { Params } from 'common/parser/Params';
  import { IIPHandler } from './IIPHandler';
  import { ImageRenderer } from './ImageRenderer';
  import { ImageStorage, CELL_SIZE_DEFAULT } from './ImageStorage';
-@@ -113,6 +114,7 @@ export class ImageAddon implements ITerminalAddon, IImageApi {
+@@ -14,7 +16,7 @@ import { KittyImageStorage } from './kitty/KittyImageStorage';
+ import { SixelHandler } from './SixelHandler';
+ import { SixelImageStorage } from './SixelImageStorage';
+ import { IIPImageStorage } from './IIPImageStorage';
+-import { ITerminalExt, IImageAddonOptions, IResetHandler } from './Types';
++import { ITerminalExt, IImageAddonOptions, IResetHandler, IImagePlacement } from './Types';
+ 
+ 
+ /**
+@@ -104,6 +106,9 @@ export class ImageAddon implements ITerminalAddon, IImageApi {
+   private _disposables: IDisposable[] = [];
+   private _terminal: ITerminalExt | undefined;
+   private _handlers: Map<String, IResetHandler> = new Map();
++  private _sixelHandler: SixelHandler | undefined;
++  private _iipHandler: IIPHandler | undefined;
++  private _kittyHandler: KittyGraphicsHandler | undefined;
+   private readonly _onImageAdded = new Emitter<void>();
+   public readonly onImageAdded: IEvent<void> = this._onImageAdded.event;
+ 
+@@ -113,6 +118,7 @@ export class ImageAddon implements ITerminalAddon, IImageApi {
    }
  
    public dispose(): void {
@@ -124,7 +144,23 @@ index 8fd39543118cd420e36c1614c1af370b6c7bbfbb..fcabb492ab1e21853f7c473f8c4d085e
      for (const obj of this._disposables) {
        obj.dispose();
      }
-@@ -196,14 +198,21 @@ export class ImageAddon implements ITerminalAddon, IImageApi {
+@@ -179,6 +185,7 @@ export class ImageAddon implements ITerminalAddon, IImageApi {
+       const sixelStorage = new SixelImageStorage(this._storage!, this._opts, this._renderer!, terminal);
+       const sixelHandler = new SixelHandler(this._opts, sixelStorage, terminal);
+       this._handlers.set('sixel', sixelHandler);
++      this._sixelHandler = sixelHandler;
+       this._disposeLater(
+         terminal._core._inputHandler._parser.registerDcsHandler({ final: 'q' }, sixelHandler)
+       );
+@@ -189,6 +196,7 @@ export class ImageAddon implements ITerminalAddon, IImageApi {
+       const iipStorage = new IIPImageStorage(this._storage!);
+       const iipHandler = new IIPHandler(this._opts, this._renderer!, iipStorage, terminal);
+       this._handlers.set('iip', iipHandler);
++      this._iipHandler = iipHandler;
+       this._disposeLater(
+         terminal._core._inputHandler._parser.registerOscHandler(1337, iipHandler)
+       );
+@@ -196,17 +204,88 @@ export class ImageAddon implements ITerminalAddon, IImageApi {
  
      // Kitty graphics handler
      if (this._opts.kittySupport) {
@@ -132,6 +168,7 @@ index 8fd39543118cd420e36c1614c1af370b6c7bbfbb..fcabb492ab1e21853f7c473f8c4d085e
 +      const kittyStorage = new KittyImageStorage(this._storage!, this._renderer!);
        const kittyHandler = new KittyGraphicsHandler(this._opts, this._renderer!, kittyStorage, terminal);
        this._handlers.set('kitty', kittyHandler);
++      this._kittyHandler = kittyHandler;
 +      const scrollMask = new MicrotaskTimer();
 +      const hide = (): void => kittyStorage.hidePlaceholderGlyphs(terminal);
        this._disposeLater(
@@ -147,6 +184,116 @@ index 8fd39543118cd420e36c1614c1af370b6c7bbfbb..fcabb492ab1e21853f7c473f8c4d085e
      }
    }
  
++  /**
++   * Re-run a retained SIXEL, iTerm2 or Kitty sequence outside the parser, e.g. after a snapshot
++   * replay. With a placement the image lands at that buffer position; the cursor never moves.
++   * Settles once the image is stored; callers inside a parser handler can return the promise.
++   */
++  public replayImageSequence(sequence: string, placement?: IImagePlacement): boolean | Promise<boolean> {
++    const terminal = this._terminal;
++    const storage = this._storage;
++    const steps = parseReplaySteps(sequence);
++    if (!terminal || !storage || !steps) {
++      return false;
++    }
++    const buffer = terminal._core.buffer;
++    const cursorX = buffer.x;
++    const cursorY = buffer.y;
++    const finish = (): void => {
++      storage.setPlacement(undefined);
++      buffer.x = cursorX;
++      buffer.y = cursorY;
++    };
++    const run = (index: number): boolean | Promise<boolean> => {
++      for (let i = index; i < steps.length; i++) {
++        const result = this._replayStep(steps[i]);
++        if (result instanceof Promise) {
++          return result.then(() => run(i + 1), () => run(i + 1));
++        }
++      }
++      return true;
++    };
++    storage.setPlacement(placement);
++    try {
++      const result = run(0);
++      if (result instanceof Promise) {
++        return result.then(
++          (value) => { finish(); return value; },
++          () => { finish(); return false; }
++        );
++      }
++      finish();
++      return result;
++    } catch (e) {
++      finish();
++      console.warn('image replay failed', e);
++      return false;
++    }
++  }
++
++  private _replayStep(step: IReplayStep): boolean | Promise<boolean> {
++    const data = toCodepoints(step.data);
++    if (step.kind === 'sixel') {
++      const handler = this._sixelHandler;
++      if (!handler) return false;
++      handler.hook(Params.fromArray(step.params));
++      handler.put(data, 0, data.length);
++      return handler.unhook(true);
++    }
++    const handler = step.kind === 'iip' ? this._iipHandler : this._kittyHandler;
++    if (!handler) return false;
++    handler.start();
++    handler.put(data, 0, data.length);
++    return handler.end(true);
++  }
++
+   // Note: storageLimit is skipped here to not intoduce a surprising side effect.
+   public reset(): boolean {
+     // reset options customizable by sequences to defaults
+@@ -376,3 +455,43 @@ export class ImageAddon implements ITerminalAddon, IImageApi {
+     return true;
+   }
+ }
++
++interface IReplayStep {
++  kind: 'sixel' | 'iip' | 'kitty';
++  params: number[];
++  data: string;
++}
++
++const SIXEL_REPLAY = /^\x1bP([0-9;]*)q([^\x1b]*)\x1b\\$/;
++const IIP_REPLAY = /^\x1b\]1337;([^\x07\x1b]*)(?:\x07|\x1b\\)$/;
++const KITTY_REPLAY = /\x1b_G([^\x1b]*)\x1b\\/gy;
++
++function parseReplaySteps(sequence: string): IReplayStep[] | undefined {
++  const sixel = SIXEL_REPLAY.exec(sequence);
++  if (sixel) {
++    const params = sixel[1] ? sixel[1].split(';').map(value => value ? Number(value) : 0) : [0];
++    return [{ kind: 'sixel', params, data: sixel[2] }];
++  }
++  const iip = IIP_REPLAY.exec(sequence);
++  if (iip) {
++    return [{ kind: 'iip', params: [], data: iip[1] }];
++  }
++  const steps: IReplayStep[] = [];
++  KITTY_REPLAY.lastIndex = 0;
++  let match: RegExpExecArray | null;
++  while ((match = KITTY_REPLAY.exec(sequence))) {
++    steps.push({ kind: 'kitty', params: [], data: match[1] });
++    if (KITTY_REPLAY.lastIndex === sequence.length) {
++      return steps;
++    }
++  }
++  return undefined;
++}
++
++function toCodepoints(data: string): Uint32Array {
++  const result = new Uint32Array(data.length);
++  for (let i = 0; i < data.length; i++) {
++    result[i] = data.charCodeAt(i);
++  }
++  return result;
++}
 diff --git a/src/ImageRenderer.ts b/src/ImageRenderer.ts
 index 5854efaec1fdf9dfcb886023542998a563b6d2f2..85448368ec3d65e4f718ac4991a34d6a3fa0ca7d 100644
 --- a/src/ImageRenderer.ts
@@ -324,10 +471,25 @@ index 5854efaec1fdf9dfcb886023542998a563b6d2f2..85448368ec3d65e4f718ac4991a34d6a
  
    public get document(): Document | undefined {
 diff --git a/src/ImageStorage.ts b/src/ImageStorage.ts
-index 5dfca3f69fb5fcb5104ded9853b29111f926fe76..189288f0cab7a50ffc2b255c0c8f4e18d3065147 100644
+index 5dfca3f69fb5fcb5104ded9853b29111f926fe76..78e29f108b0d2d435b0a68b6da980f8532cdd1a1 100644
 --- a/src/ImageStorage.ts
 +++ b/src/ImageStorage.ts
-@@ -49,6 +49,8 @@ export class ImageStorage implements IDisposable {
+@@ -6,7 +6,7 @@
+ import { IDisposable } from '@xterm/xterm';
+ import { ImageRenderer } from './ImageRenderer';
+ import type {
+-  ITerminalExt, IImageAddonOptions, IImageSpec, ICellSize, IAddImageOpts
++  ITerminalExt, IImageAddonOptions, IImageSpec, ICellSize, IAddImageOpts, IImagePlacement
+ } from './Types';
+ import type { IBufferLine } from 'common/buffer/Types';
+ import { CellData } from 'common/buffer/CellData';
+@@ -45,10 +45,14 @@ export class ImageStorage implements IDisposable {
+   // hard limit of stored pixels (fallback limit of 10 MB)
+   private _pixelLimit: number = 2500000;
+   private _workCell: CellData = new CellData();
++  // Set only while ImageAddon.replayImageSequence drives a protocol handler.
++  private _placement: IImagePlacement | undefined;
+ 
    private _viewportMetrics: { cols: number, rows: number };
    public onImageAdded: (() => void) | undefined;
    public onImageDeleted: ((storageId: number) => void) | undefined;
@@ -336,7 +498,7 @@ index 5dfca3f69fb5fcb5104ded9853b29111f926fe76..189288f0cab7a50ffc2b255c0c8f4e18
  
    constructor(
      private _terminal: ITerminalExt,
-@@ -74,12 +76,9 @@ export class ImageStorage implements IDisposable {
+@@ -74,12 +78,9 @@ export class ImageStorage implements IDisposable {
    }
  
    public reset(): void {
@@ -351,7 +513,7 @@ index 5dfca3f69fb5fcb5104ded9853b29111f926fe76..189288f0cab7a50ffc2b255c0c8f4e18
      this._renderer.clearAll();
    }
  
-@@ -121,6 +120,7 @@ export class ImageStorage implements IDisposable {
+@@ -121,6 +122,7 @@ export class ImageStorage implements IDisposable {
        spec.orig.close();
      }
      this.onImageDeleted?.(id);
@@ -359,7 +521,7 @@ index 5dfca3f69fb5fcb5104ded9853b29111f926fe76..189288f0cab7a50ffc2b255c0c8f4e18
    }
  
    /**
-@@ -155,6 +155,36 @@ export class ImageStorage implements IDisposable {
+@@ -155,6 +157,36 @@ export class ImageStorage implements IDisposable {
      }
    }
  
@@ -396,7 +558,26 @@ index 5dfca3f69fb5fcb5104ded9853b29111f926fe76..189288f0cab7a50ffc2b255c0c8f4e18
    /**
     * Method to add an image to the storage.
     * @param img - The image to add (canvas or bitmap).
-@@ -226,7 +256,7 @@ export class ImageStorage implements IDisposable {
+@@ -166,7 +198,18 @@ export class ImageStorage implements IDisposable {
+    *   - cursorPos:  'vt340' for bottom-left, 'iip' for bottom.right.
+    * @returns The internal image ID assigned to the stored image.
+    */
++  public setPlacement(placement: IImagePlacement | undefined): void {
++    this._placement = placement;
++  }
++
++  public get hasPlacement(): boolean {
++    return this._placement !== undefined;
++  }
++
+   public addImage(img: HTMLCanvasElement | ImageBitmap, opts: IAddImageOpts): number {
++    if (this._placement) {
++      return this._addImageAtPlacement(img, opts, this._placement);
++    }
+     // never allow storage to exceed memory limit
+     this._evictOldest(img.width * img.height);
+ 
+@@ -226,7 +269,7 @@ export class ImageStorage implements IDisposable {
      // deleted images with zero tile count
      const zero = [];
      for (const [id, spec] of this._images.entries()) {
@@ -405,7 +586,79 @@ index 5dfca3f69fb5fcb5104ded9853b29111f926fe76..189288f0cab7a50ffc2b255c0c8f4e18
          spec.marker?.dispose();
          zero.push(id);
        }
-@@ -349,6 +379,7 @@ export class ImageStorage implements IDisposable {
+@@ -271,6 +314,71 @@ export class ImageStorage implements IDisposable {
+   }
+ 
+ 
++  /**
++   * Place an image at an explicit buffer position (snapshot replay). Rows past the buffer end
++   * are clipped; the cursor and viewport stay where they are.
++   */
++  private _addImageAtPlacement(img: HTMLCanvasElement | ImageBitmap, opts: IAddImageOpts, placement: IImagePlacement): number {
++    const core = this._terminal._core;
++    const buffer = placement.bufferType === 'alternate' ? core.buffers.alt : core.buffers.normal;
++    if (buffer !== core.buffer || placement.line < 0 || placement.line >= buffer.lines.length) {
++      return -1;
++    }
++    this._evictOldest(img.width * img.height);
++
++    let cellSize = this._renderer.cellSize;
++    if (cellSize.width === -1 || cellSize.height === -1) {
++      cellSize = CELL_SIZE_DEFAULT;
++    }
++    const cols = Math.ceil(img.width / cellSize.width);
++    const rows = Math.ceil(img.height / cellSize.height);
++    const termCols = this._terminal.cols;
++    const imageId = ++this._lastId;
++    let tileCount = 0;
++    let lastLine = placement.line;
++    for (let row = 0; row < rows; ++row) {
++      const y = placement.line + row;
++      const line = y < buffer.lines.length ? buffer.lines.get(y) : undefined;
++      if (!line) break;
++      for (let col = 0; col < cols; ++col) {
++        if (placement.col + col >= termCols) break;
++        this._writeToCell(line, placement.col + col, imageId, row * cols + col);
++        tileCount++;
++      }
++      lastLine = y;
++    }
++    if (!tileCount) {
++      return -1;
++    }
++    core._inputHandler._dirtyRowTracker.markAllDirty();
++
++    // Evict with the last covered line, like cursor-placed images evict with their end row.
++    const endMarker = placement.bufferType === 'normal'
++      ? this._terminal.registerMarker(lastLine - (buffer.ybase + buffer.y))
++      : undefined;
++    endMarker?.onDispose(() => {
++      if (this._images.get(imageId)) {
++        this._delImg(imageId);
++      }
++    });
++    this._images.set(imageId, {
++      orig: img,
++      origCellSize: cellSize,
++      actual: img,
++      actualCellSize: { ...cellSize },
++      marker: endMarker || undefined,
++      tileCount,
++      bufferType: placement.bufferType,
++      layer: opts.layer,
++      zIndex: opts.zIndex
++    });
++    if (placement.bufferType === 'alternate') {
++      this._evictOnAlternate();
++    }
++    this.onImageAdded?.();
++    return imageId;
++  }
++
+   /**
+    * Render method. Collects buffer information and triggers
+    * canvas updates.
+@@ -349,6 +457,7 @@ export class ImageStorage implements IDisposable {
      for (let row = start; row <= end; ++row) {
        const line = buffer.lines.get(row + buffer.ydisp);
        if (!line) return;
@@ -413,7 +666,7 @@ index 5dfca3f69fb5fcb5104ded9853b29111f926fe76..189288f0cab7a50ffc2b255c0c8f4e18
        for (let col = 0; col < cols; ++col) {
          const e = line.getExtended(col)?.payload;
          if (e instanceof ImageTileInfo) {
-@@ -571,7 +602,7 @@ export class ImageStorage implements IDisposable {
+@@ -571,7 +680,7 @@ export class ImageStorage implements IDisposable {
      // deleted images with zero tile count
      const zero = [];
      for (const [id, spec] of this._images.entries()) {
@@ -570,8 +823,22 @@ index 1af2d85bcdd541ed60b1e707f6186a91f1bbf1b2..0711a122ea43d5212a2851add9e744b6
      this._storage.addImage(canvas);
      return true;
    }
+diff --git a/src/SixelImageStorage.ts b/src/SixelImageStorage.ts
+index c2376a68ac773c0e657a04e733f04e8db3b7a2b7..c3fc10b5d98261f9dd0d71f1e3f9e4288830dc2e 100644
+--- a/src/SixelImageStorage.ts
++++ b/src/SixelImageStorage.ts
+@@ -38,7 +38,8 @@ export class SixelImageStorage {
+    * Partially fixes https://github.com/jerch/xterm-addon-image/issues/37.
+    */
+   public advanceCursor(height: number): void {
+-    if (this._opts.sixelScrolling) {
++    // Replayed images never move the cursor.
++    if (this._opts.sixelScrolling && !this._storage.hasPlacement) {
+       let cellSize = this._renderer.cellSize;
+       if (cellSize.width === -1 || cellSize.height === -1) {
+         cellSize = CELL_SIZE_DEFAULT;
 diff --git a/src/Types.ts b/src/Types.ts
-index 04328420c2bae02010bb4c9adb3fd341aed56c0c..8dc120fac57656d2b378e1cc89f4edcf17dd51a2 100644
+index 04328420c2bae02010bb4c9adb3fd341aed56c0c..fdbadef3a180d58df38cc94e47c6c22073e6a277 100644
 --- a/src/Types.ts
 +++ b/src/Types.ts
 @@ -40,6 +40,7 @@ export interface IImageAddonOptions {
@@ -582,7 +849,24 @@ index 04328420c2bae02010bb4c9adb3fd341aed56c0c..8dc120fac57656d2b378e1cc89f4edcf
  }
  
  export interface IResetHandler {
-@@ -103,6 +104,7 @@ export interface IImageSpec {
+@@ -89,6 +90,16 @@ export interface ICellSize {
+ export type ImageLayer = 'top' | 'bottom';
+ export type CursorPos = 'vt340' | 'iip';
+ 
++/**
++ * Explicit placement for replayed images: tiles start at an absolute buffer line and column,
++ * and neither the cursor nor the viewport moves.
++ */
++export interface IImagePlacement {
++  bufferType: 'normal' | 'alternate';
++  line: number;
++  col: number;
++}
++
+ export interface IAddImageOpts {
+   scrolling: boolean;
+   layer: ImageLayer;
+@@ -103,6 +114,7 @@ export interface IImageSpec {
    actualCellSize: ICellSize;
    marker: IMarker | undefined;
    tileCount: number;

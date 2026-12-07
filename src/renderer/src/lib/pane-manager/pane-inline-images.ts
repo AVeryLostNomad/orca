@@ -12,16 +12,28 @@ import {
 } from './terminal-image-addon-loader'
 import { buildInlineImageAddonOptions } from './terminal-inline-image-options'
 import { repaintTerminalAfterImageAdded } from './terminal-image-added-repaint'
+import {
+  flushPendingInlineImageRestores,
+  isInlineImageReplayAddon,
+  type InlineImageReplayAddon
+} from './terminal-inline-image-restore'
 
 // Queue enabled panes opened before the lazy chunk resolves; onLoaded drains them.
 const panesAwaitingImageAddon = new Set<ManagedPaneInternal>()
 
 // Key by terminal: PTY public pane wrappers lack imageAddon and differ from internal panes.
-const terminalsRenderingInlineImages = new WeakSet<Terminal>()
+const imageAddonByTerminal = new WeakMap<Terminal, ImageAddon>()
 const imageRepaintByPane = new WeakMap<ManagedPaneInternal, { dispose(): void }>()
 
 export function terminalRendersInlineImages(terminal: Terminal): boolean {
-  return terminalsRenderingInlineImages.has(terminal)
+  return imageAddonByTerminal.has(terminal)
+}
+
+export function getTerminalInlineImageReplayAddon(
+  terminal: Terminal
+): InlineImageReplayAddon | null {
+  const addon = imageAddonByTerminal.get(terminal) ?? null
+  return isInlineImageReplayAddon(addon) ? addon : null
 }
 
 setTerminalImageAddonLoadHandlers({
@@ -64,7 +76,8 @@ export function attachInlineImages(pane: ManagedPaneInternal): void {
     if (repaint) {
       imageRepaintByPane.set(pane, repaint)
     }
-    terminalsRenderingInlineImages.add(pane.terminal)
+    imageAddonByTerminal.set(pane.terminal, imageAddon)
+    flushPendingInlineImageRestores(pane.terminal)
   } catch (err) {
     console.warn('[terminal] inline-image addon failed to attach for pane', pane.id, err)
     try {
@@ -72,7 +85,7 @@ export function attachInlineImages(pane: ManagedPaneInternal): void {
     } catch {
       /* Activation may have failed before addon disposal was fully initialized. */
     }
-    terminalsRenderingInlineImages.delete(pane.terminal)
+    imageAddonByTerminal.delete(pane.terminal)
     pane.imageAddon = null
   } finally {
     refreshTerminalDa1Owner(pane.terminal)
@@ -82,7 +95,7 @@ export function attachInlineImages(pane: ManagedPaneInternal): void {
 export function detachInlineImages(pane: ManagedPaneInternal): void {
   panesAwaitingImageAddon.delete(pane)
   pane.imageAttachmentDeferred = false
-  terminalsRenderingInlineImages.delete(pane.terminal)
+  imageAddonByTerminal.delete(pane.terminal)
   imageRepaintByPane.get(pane)?.dispose()
   imageRepaintByPane.delete(pane)
   if (pane.imageAddon) {

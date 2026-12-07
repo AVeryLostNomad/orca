@@ -14,7 +14,11 @@ import { requestTerminalPaneRecovery } from '../terminal-pane-recovery'
 import { getSystemPrefersDark } from '@/lib/terminal-theme'
 import { resolveTerminalColorSchemeMode } from '../../../../../shared/terminal-color-scheme-protocol'
 import { discardTerminalOutput } from '@/lib/pane-manager/pane-terminal-output-scheduler'
-import { terminalRendersInlineImages } from '@/lib/pane-manager/pane-inline-images'
+import {
+  getTerminalInlineImageReplayAddon,
+  terminalRendersInlineImages
+} from '@/lib/pane-manager/pane-inline-images'
+import { installInlineImageRestoreHandler } from '@/lib/pane-manager/terminal-inline-image-restore'
 import {
   CONPTY_DA1_RESPONSE,
   createTerminalPixelSizeQueryResponder,
@@ -123,6 +127,11 @@ export function installPtyInputRecovery(session: ConnectPanePtySession): void {
         PROGRAM_STATUS_RUNTIME_CAPABILITY
       ) === true,
     ...(session.isNativeWindowsConpty ? { da1Response: CONPTY_DA1_RESPONSE } : {})
+  })
+  session.inlineImageRestoreDisposable = installInlineImageRestoreHandler({
+    terminal: session.pane.terminal,
+    getImageAddon: () => getTerminalInlineImageReplayAddon(session.pane.terminal),
+    isReplaying: () => isPaneReplaying(session.deps.replayingPanesRef, session.pane.id)
   })
   session.respondToTerminalPixelSizeQueries = createTerminalPixelSizeQueryResponder(
     session.pane.terminal,

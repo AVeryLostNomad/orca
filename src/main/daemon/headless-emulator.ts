@@ -3,10 +3,7 @@ import { Terminal, type ITerminalOptions } from '@xterm/headless'
 import { SerializeAddon } from '@xterm/addon-serialize'
 import { Unicode11Addon } from '@xterm/addon-unicode11'
 import { activateOrcaTerminalUnicodeProvider } from '../../shared/terminal-unicode-provider'
-import {
-  readSavedCursorRegister,
-  serializeWithAbsoluteCursor
-} from '../../shared/terminal-serialize-absolute-cursor'
+import { attachHeadlessInlineImageRetention } from './headless-inline-image-retention'
 import { advancePartialEscapeTail } from '../../shared/terminal-partial-escape-tail'
 import { resizeLikeOwnPty } from './conpty-reflow-viewport'
 import { DESKTOP_TERMINAL_SCROLLBACK_ROWS_DEFAULT } from '../../shared/terminal-scrollback-policy'
@@ -16,7 +13,7 @@ import { readTerminalModes, trackModifyOtherKeys } from './headless-emulator-mod
 import { buildRehydrateSequences } from './terminal-mode-rehydrate-sequences'
 import { TerminalOscCwdTitleScanner } from './terminal-osc-cwd-title-scanner'
 import { buildFrameRestoreSnapshotFields } from './terminal-frame-restore-sequences'
-import { splitTerminalSnapshotAnsi } from './terminal-snapshot-ansi-buffers'
+import { serializeHeadlessSnapshotAnsi } from './terminal-snapshot-ansi-buffers'
 import {
   installTerminalViewAttributeResponder,
   type TerminalViewAttributeResponder
@@ -103,6 +100,7 @@ export class HeadlessEmulator {
     // Match renderer cell widths to prevent shifted snapshot rows.
     this.terminal.loadAddon(new Unicode11Addon())
     activateOrcaTerminalUnicodeProvider(this.terminal)
+    attachHeadlessInlineImageRetention(this.terminal)
 
     // Unsolicited emulator replies could race the renderer into shell input.
     this.onQueryReply = opts.onQueryReply ?? null
@@ -244,14 +242,13 @@ export class HeadlessEmulator {
 
   getSnapshot(opts: { scrollbackRows?: number } = {}): TerminalSnapshot {
     const modes = this.getModes()
-    // Absolute cursor restore avoids wrap-pending drift; carry the saved register for DECRC.
-    const serializedAnsi = serializeWithAbsoluteCursor(
+    // Absolute cursor restore avoids wrap-pending drift; retained inline images replay after their rows.
+    const { snapshotAnsi, scrollbackAnsi } = serializeHeadlessSnapshotAnsi(
       this.serializer,
       this.terminal,
-      { scrollback: opts.scrollbackRows },
-      readSavedCursorRegister(this.terminal)
+      modes,
+      opts.scrollbackRows
     )
-    const { snapshotAnsi, scrollbackAnsi } = splitTerminalSnapshotAnsi(serializedAnsi, modes)
     const snapshot: TerminalSnapshot = {
       snapshotAnsi,
       scrollbackAnsi,

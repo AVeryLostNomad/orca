@@ -254,7 +254,8 @@ function assertToolchain(upstreamRoot, manifest) {
 
 // Match published src to pinned commit except publish-time version stamp; mismatch invalidates generated hunks.
 function assertPristineSourceMatches(pristineDir, upstreamRoot, packageEntry) {
-  const stampFile = packageEntry.versionStampFile
+  // Normalize: listed paths use the platform separator, the manifest uses POSIX.
+  const stampFile = packageEntry.versionStampFile && path.normalize(packageEntry.versionStampFile)
   const sourceRoot = path.join(pristineDir, 'src')
   const drifted = listFilesRelative(sourceRoot)
     .map((relative) => path.join('src', relative))
@@ -336,9 +337,14 @@ function overlayBuildOutput(pristineDir, upstreamRoot, packageEntry, destination
 }
 
 function diffFolders(folderA, folderB) {
+  // Diff relative POSIX paths: git quotes absolute Windows paths, which breaks header normalization.
+  const cwd = commonAncestor(folderA, folderB)
+  const relativeA = path.relative(cwd, folderA).replace(/\\/g, '/')
+  const relativeB = path.relative(cwd, folderB).replace(/\\/g, '/')
   let stdout
   try {
-    stdout = execFileSync('git', [...PNPM_DIFF_FLAGS, folderA, folderB], {
+    stdout = execFileSync('git', [...PNPM_DIFF_FLAGS, relativeA, relativeB], {
+      cwd,
       encoding: 'utf8',
       maxBuffer: 512 * 1024 * 1024,
       env: pnpmDiffEnvironment(),
@@ -351,7 +357,16 @@ function diffFolders(folderA, folderB) {
     }
     stdout = error.stdout
   }
-  return normalizePnpmDiff(stdout, folderA, folderB)
+  return normalizePnpmDiff(stdout, relativeA, relativeB)
+}
+
+function commonAncestor(left, right) {
+  let ancestor = path.resolve(left)
+  const target = path.resolve(right)
+  while (path.relative(ancestor, target).startsWith('..')) {
+    ancestor = path.dirname(ancestor)
+  }
+  return ancestor
 }
 
 /** The source of truth for the hand-written half: what the checkout itself holds. */

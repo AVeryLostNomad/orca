@@ -1,5 +1,33 @@
+import type { Terminal } from '@xterm/headless'
+import type { SerializeAddon } from '@xterm/addon-serialize'
 import type { TerminalModes } from './types'
 import { splitAtAlternateScreenEntry } from '../../shared/terminal-alternate-screen-split'
+import {
+  readSavedCursorRegister,
+  serializeWithAbsoluteCursor
+} from '../../shared/terminal-serialize-absolute-cursor'
+import { appendRetainedInlineImages } from './headless-inline-image-retention'
+
+/** Serialize with absolute cursor restore, split off normal history, and append retained images. */
+export function serializeHeadlessSnapshotAnsi(
+  serializer: SerializeAddon,
+  terminal: Terminal,
+  modes: TerminalModes,
+  scrollbackRows: number | undefined
+): { snapshotAnsi: string; scrollbackAnsi: string } {
+  const serializedAnsi = serializeWithAbsoluteCursor(
+    serializer,
+    terminal,
+    { scrollback: scrollbackRows },
+    readSavedCursorRegister(terminal)
+  )
+  return appendRetainedInlineImages(
+    terminal,
+    splitTerminalSnapshotAnsi(serializedAnsi, modes),
+    modes.alternateScreen,
+    scrollbackRows
+  )
+}
 
 export function splitTerminalSnapshotAnsi(
   snapshotAnsi: string,
