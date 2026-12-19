@@ -5,7 +5,11 @@ import { useAppStore } from '@/store'
 import { detectLanguage } from '@/lib/language-detect'
 import { basename } from '@/lib/path'
 import { runtimeTargetEnvironmentId } from '@/runtime/runtime-client-target'
+import { statUserOpenedPath, type UserOpenedPathStat } from '@/lib/user-opened-local-path'
+import type { RuntimeFileOperationArgs } from '@/runtime/runtime-file-client-types'
+import { translate } from '@/i18n/i18n'
 import type { FileExplorerOperationOwner } from './file-explorer-types'
+import { getFileExplorerFolderLinks, isOutsideProjectEntry } from './file-explorer-folder-links'
 import {
   getFileExplorerOwnerUnresolvedMessage,
   requireMatchingFileExplorerOperationRoute
@@ -16,6 +20,7 @@ import {
   treePathToAbsolute
 } from './file-explorer-tree-relative-paths'
 import type { FileTreeModelLike } from './use-file-explorer-tree-model'
+import { asDirectoryHandle } from './use-file-tree-model-sync'
 
 export type FileTreeRowTarget = { relativePath: string; isFolder: boolean }
 
@@ -51,11 +56,12 @@ type UseFileTreeActivationParams = {
   /** Directory tree paths are relative to; defaults to the worktree. */
   treeRootPath?: string | null
   operationOwner: FileExplorerOperationOwner | undefined
+  openFolderLink: (relativePath: string) => Promise<boolean>
 }
 
 type UseFileTreeActivationResult = {
-  /** Opens a tree-model path as a preview tab. */
-  openFilePreview: (treePath: string) => void
+  /** Opens a tree-model file row: a preview tab, or a symlinked folder expanded in place. */
+  activateFile: (treePath: string) => void
   handleClick: (event: React.MouseEvent<HTMLDivElement>) => void
   handleDoubleClick: (event: React.MouseEvent<HTMLDivElement>) => void
   handleKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => void
@@ -71,7 +77,8 @@ export function useFileTreeActivation({
   activeWorktreeId,
   worktreePath,
   treeRootPath = worktreePath,
-  operationOwner
+  operationOwner,
+  openFolderLink
 }: UseFileTreeActivationParams): UseFileTreeActivationResult {
   const openFile = useAppStore((s) => s.openFile)
   const makePreviewFilePermanent = useAppStore((s) => s.makePreviewFilePermanent)
@@ -104,7 +111,7 @@ export function useFileTreeActivation({
   )
 
   const openFilePreview = useCallback(
-    (treePath: string) => {
+    (treePath: string, escapesWorktree = false) => {
       if (!activeWorktreeId || !worktreePath || !treeRootPath) {
         return
       }
@@ -119,11 +126,15 @@ export function useFileTreeActivation({
       const absolutePath = treePathToAbsolute(treeRootPath, treePath)
       const relative = toWorktreeRelativePath(absolutePath, worktreePath)
       const language = detectLanguage(basename(normalizeTreeRelativePath(treePath)))
+      // Why: files reached through a link out of the project open by absolute path to keep user-named access.
+      const outsideProject =
+        escapesWorktree ||
+        isOutsideProjectEntry(getFileExplorerFolderLinks(activeWorktreeId, worktreePath), relative)
       const openInMonaco = (): void => {
         openFile(
           {
             filePath: absolutePath,
-            relativePath: relative,
+            relativePath: outsideProject ? absolutePath : relative,
             worktreeId: activeWorktreeId,
             runtimeEnvironmentId: runtimeEnvironmentId ?? undefined,
             language,
@@ -154,6 +165,65 @@ export function useFileTreeActivation({
     [activeWorktreeId, openFile, openInCodeServerTab, operationOwner, treeRootPath, worktreePath]
   )
 
+  const activateFile = useCallback(
+    (treePath: string) => {
+      if (!activeWorktreeId || !worktreePath || !treeRootPath) {
+        return
+      }
+      const absolutePath = treePathToAbsolute(treeRootPath, treePath)
+      const relative = toWorktreeRelativePath(absolutePath, worktreePath)
+      if (!getFileExplorerFolderLinks(activeWorktreeId, worktreePath).symlinks.has(relative)) {
+        openFilePreview(treePath)
+        return
+      }
+      let context: RuntimeFileOperationArgs
+      try {
+        const route = requireMatchingFileExplorerOperationRoute(activeWorktreeId, operationOwner)
+        context = {
+          target: route.target,
+          worktreeId: activeWorktreeId,
+          worktreePath,
+          connectionId: route.connectionId
+        }
+      } catch {
+        toast.error(getFileExplorerOwnerUnresolvedMessage())
+        return
+      }
+      // Why: resolve link targets only on explicit activation; they may be protected by macOS TCC.
+      void (async () => {
+        let target: UserOpenedPathStat | null = null
+        try {
+          target = await statUserOpenedPath(context, absolutePath)
+        } catch {
+          // Let the editor report an unresolved target instead of dead-ending the click.
+        }
+        if (!target?.isDirectory) {
+          openFilePreview(treePath, target?.escapesWorktree === true)
+          return
+        }
+        if (await openFolderLink(relative)) {
+          asDirectoryHandle(model?.getItem(normalizeTreeRelativePath(treePath)) ?? null)?.expand()
+          return
+        }
+        toast.error(
+          translate(
+            'auto.components.right.sidebar.useFileExplorerHandlers.32cd9fd991',
+            'Cannot open symlink target'
+          )
+        )
+      })()
+    },
+    [
+      activeWorktreeId,
+      model,
+      openFilePreview,
+      openFolderLink,
+      operationOwner,
+      treeRootPath,
+      worktreePath
+    ]
+  )
+
   const handleClick = useCallback(
     (event: React.MouseEvent<HTMLDivElement>) => {
       // Why: modifier clicks are selection gestures the library already owns.
@@ -162,10 +232,10 @@ export function useFileTreeActivation({
       }
       const row = resolveFileTreeRowFromEvent(event.nativeEvent)
       if (row && !row.isFolder) {
-        openFilePreview(row.relativePath)
+        activateFile(row.relativePath)
       }
     },
-    [openFilePreview]
+    [activateFile]
   )
 
   const handleDoubleClick = useCallback(
@@ -197,11 +267,11 @@ export function useFileTreeActivation({
       const item = model.getItem(focusedPath)
       if (item && !item.isDirectory()) {
         event.preventDefault()
-        openFilePreview(focusedPath)
+        activateFile(focusedPath)
       }
     },
-    [model, openFilePreview]
+    [activateFile, model]
   )
 
-  return { openFilePreview, handleClick, handleDoubleClick, handleKeyDown }
+  return { activateFile, handleClick, handleDoubleClick, handleKeyDown }
 }

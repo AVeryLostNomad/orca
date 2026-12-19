@@ -17,6 +17,7 @@ import {
   type FileExplorerTreeInputFilters
 } from './file-explorer-tree-input'
 import type { FileExplorerTreeFileMutation } from './file-explorer-tree-watch-mutations'
+import { getFileExplorerFolderLinks, openFolderLinkAsDirectory } from './file-explorer-folder-links'
 import { buildTreeModelBatchOps } from './file-explorer-tree-batch-operations'
 import { createFileExplorerTree } from './create-file-explorer-tree'
 import {
@@ -92,6 +93,8 @@ type UseFileExplorerTreeModelResult = {
   getKnownFiles: () => readonly string[]
   isDirLoaded: (relativeDir: string) => boolean
   loadDirs: (relativeDirs: readonly string[]) => Promise<void>
+  /** Show a worktree-relative link the host lists as a file as a folder, then list it; false when it can't be listed. */
+  openFolderLink: (relativePath: string) => Promise<boolean>
 }
 
 const EMPTY_PATHS: string[] = []
@@ -262,6 +265,18 @@ export function useFileExplorerTreeModel({
     [applyModelMutations, applyMutations, model, refreshFileList]
   )
 
+  const openFolderLink = useCallback(
+    async (relativePath: string): Promise<boolean> => {
+      if (!activeWorktreeId || !worktreePath) {
+        return false
+      }
+      const links = getFileExplorerFolderLinks(activeWorktreeId, worktreePath)
+      const tree = { applyMutations: applyExternalFileMutations, loadDirs, isDirLoaded }
+      return openFolderLinkAsDirectory(links, relativePath, tree)
+    },
+    [activeWorktreeId, applyExternalFileMutations, isDirLoaded, loadDirs, worktreePath]
+  )
+
   dirsLoadedHandlerRef.current = ({ mutations, ignoredSet: loadedIgnoredSet }) => {
     const target = modelRef.current
     if (!target || !activeWorktreeId || !worktreePath || !treeRootPath) {
@@ -305,6 +320,7 @@ export function useFileExplorerTreeModel({
     applyExternalFileMutations,
     getKnownFiles,
     isDirLoaded,
-    loadDirs
+    loadDirs,
+    openFolderLink
   }
 }

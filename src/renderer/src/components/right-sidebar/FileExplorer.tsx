@@ -109,7 +109,8 @@ function FileExplorerFiles(): React.JSX.Element {
     applyExternalFileMutations,
     getKnownFiles,
     isDirLoaded,
-    loadDirs
+    loadDirs,
+    openFolderLink
   } = useFileExplorerTreeModel({
     activeWorktreeId,
     worktreePath,
@@ -370,6 +371,7 @@ function FileExplorerFiles(): React.JSX.Element {
           applySelectedPaths={applySelectedPaths}
           startNew={startNew}
           loadDirs={loadTreeDirs}
+          openFolderLink={openFolderLink}
           onRevealOutsideTree={unityScope.revealOutsideScope}
           isCreatePending={create.isCreatePending}
           isRenameActive={isRenameActive}

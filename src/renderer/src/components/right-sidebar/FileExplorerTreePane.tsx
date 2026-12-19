@@ -50,6 +50,8 @@ type FileExplorerTreePaneProps = {
   startNew: (kind: 'file' | 'folder', parentAbsoluteDir: string) => void
   /** Lists folders by tree-model path. */
   loadDirs: (treeDirs: readonly string[]) => Promise<void>
+  /** Opens a worktree-relative link the host lists as a file as a folder. */
+  openFolderLink: (relativePath: string) => Promise<boolean>
   /** Explicit reveal of a file outside a scoped tree. */
   onRevealOutsideTree?: (absolutePath: string) => void
   isCreatePending: boolean
@@ -83,6 +85,7 @@ export function FileExplorerTreePane({
   applySelectedPaths,
   startNew,
   loadDirs,
+  openFolderLink,
   onRevealOutsideTree,
   isCreatePending,
   isRenameActive,
@@ -99,7 +102,8 @@ export function FileExplorerTreePane({
     activeWorktreeId,
     worktreePath,
     treeRootPath,
-    operationOwner: fileList.operationOwner
+    operationOwner: fileList.operationOwner,
+    openFolderLink
   })
   useFileTreeExpansionSync({ model, activeWorktreeId, treeRootPath, suspended: hasNameFilter })
   useFileTreeReveal({
@@ -184,12 +188,12 @@ export function FileExplorerTreePane({
         runtimeDownloadContext={runtimeDownloadContext}
         supportsFolderDownload={supportsFolderDownload}
         canOpenInOrcaBrowser={canOpenWorkspaceFileBrowserForPath}
-        openFilePreview={activation.openFilePreview}
+        openFilePreview={activation.activateFile}
         onStartNew={startNew}
       />
     ),
     [
-      activation.openFilePreview,
+      activation.activateFile,
       canOpenWorkspaceFileBrowserForPath,
       commands,
       connectionId,

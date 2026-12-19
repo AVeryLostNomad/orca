@@ -43,6 +43,7 @@ import {
 } from './file-explorer-row-action-visibility'
 import { copyFileToOsClipboard, downloadRemoteFile } from './file-explorer-row-file-transfer'
 import { useClipboardHasCopiedFiles } from './use-clipboard-has-copied-files'
+import { fileExplorerNodeTabRelativePath } from './file-explorer-folder-links'
 
 const isMac = navigator.userAgent.includes('Mac')
 
@@ -134,6 +135,8 @@ export function FileExplorerNodeMenuItems({
     })
   )
   const revealBlocked = isRevealOrEditorOpenBlocked(revealOwner)
+  // Why: only opened files save outside projects; main refuses tree edits under an outside folder link.
+  const writesBlocked = node.outsideProject === true
   const handleOpenInOrcaBrowser = useCallback(() => {
     if (!activeWorktreeId) {
       return
@@ -156,11 +159,11 @@ export function FileExplorerNodeMenuItems({
 
   return (
     <>
-      <Item onSelect={() => onStartNew('file', targetDir)}>
+      <Item disabled={writesBlocked} onSelect={() => onStartNew('file', targetDir)}>
         <FilePlus />
         {translate('auto.components.right.sidebar.FileExplorerRow.37c875d827', 'New File')}
       </Item>
-      <Item onSelect={() => onStartNew('folder', targetDir)}>
+      <Item disabled={writesBlocked} onSelect={() => onStartNew('folder', targetDir)}>
         <FolderPlus />
         {translate('auto.components.right.sidebar.FileExplorerRow.f61af83316', 'New Folder')}
       </Item>
@@ -172,7 +175,7 @@ export function FileExplorerNodeMenuItems({
         </Item>
       )}
       {showPasteAction && (
-        <Item disabled={!clipboardHasCopiedFiles} onSelect={onPaste}>
+        <Item disabled={writesBlocked || !clipboardHasCopiedFiles} onSelect={onPaste}>
           <ClipboardPaste />
           {translate('auto.components.right.sidebar.FileExplorerRow.paste', 'Paste')}
           {pasteShortcutLabel !== 'Unassigned' ? <Shortcut>{pasteShortcutLabel}</Shortcut> : null}
@@ -203,7 +206,7 @@ export function FileExplorerNodeMenuItems({
         ) : null}
       </Item>
       {rowActions && !node.isDirectory && (
-        <Item onSelect={() => rowActions.onDuplicate(node)}>
+        <Item disabled={writesBlocked} onSelect={() => rowActions.onDuplicate(node)}>
           <Files />
           {translate('auto.components.right.sidebar.FileExplorerRow.0fec99bfd7', 'Duplicate')}
         </Item>
@@ -246,7 +249,7 @@ export function FileExplorerNodeMenuItems({
           onSelect={() =>
             openMarkdownPreview({
               filePath: node.path,
-              relativePath: node.relativePath,
+              relativePath: fileExplorerNodeTabRelativePath(node),
               worktreeId: activeWorktreeId,
               language: 'markdown'
             })
@@ -300,7 +303,7 @@ export function FileExplorerNodeMenuItems({
       {rowActions && (
         <>
           <Separator />
-          <Item onSelect={() => rowActions.onStartRename(node)}>
+          <Item disabled={writesBlocked} onSelect={() => rowActions.onStartRename(node)}>
             <Pencil />
             {translate('auto.components.right.sidebar.FileExplorerRow.fc747429bf', 'Rename')}
             <Shortcut>
@@ -309,7 +312,11 @@ export function FileExplorerNodeMenuItems({
                 : translate('auto.components.right.sidebar.FileExplorerRow.a06551beee', 'Enter')}
             </Shortcut>
           </Item>
-          <Item variant="destructive" onSelect={rowActions.onRequestDelete}>
+          <Item
+            variant="destructive"
+            disabled={writesBlocked}
+            onSelect={rowActions.onRequestDelete}
+          >
             <Trash2 />
             {translate('auto.components.right.sidebar.FileExplorerRow.addc01145f', 'Delete')}
             <Shortcut>{rowActions.deleteShortcutLabel}</Shortcut>

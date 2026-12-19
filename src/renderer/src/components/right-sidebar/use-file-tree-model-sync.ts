@@ -53,7 +53,9 @@ export function useFileTreeContentReset({
   }, [model, activeWorktreeId, treeRootPath, lastResetSignatureRef, contentVersion])
 }
 
-function asDirectoryHandle(handle: FileTreeItemHandle | null): FileTreeDirectoryHandle | null {
+export function asDirectoryHandle(
+  handle: FileTreeItemHandle | null
+): FileTreeDirectoryHandle | null {
   return handle && 'expand' in handle ? handle : null
 }
 

@@ -1100,10 +1100,6 @@
             "74727df633": "'{{value0}}' deleted",
             "96affe1302": "'{{value0}}' moved to {{value1}}",
             "a76c74f105": "destructive"
-          },
-          "useFileExplorerHandlers": {
-            "32cd9fd991": "Cannot open symlink target",
-            "folderLinksOutsideProject": "This folder links outside the project, so it can't be opened here."
           }
         }
       },

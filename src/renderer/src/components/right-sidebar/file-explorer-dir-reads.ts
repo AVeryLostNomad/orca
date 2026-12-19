@@ -1,17 +1,29 @@
 import { joinPath } from '@/lib/path'
 import { getConnectionId } from '@/lib/connection-context'
-import { readRuntimeDirectory } from '@/runtime/runtime-file-mutation-client'
+import { readUserOpenedDirectory } from '@/lib/user-opened-local-path'
 import { getRuntimeGitIgnoredPaths } from '@/runtime/runtime-git-status-client'
 import type { DirEntry } from '../../../../shared/filesystem-entry-types'
 import { mapSettledWithConcurrency } from '../../../../shared/map-with-concurrency'
+import { isPathOutsideAllowedDirectoriesError } from '../../../../shared/local-file-access'
+import {
+  canFollowFolderLink,
+  getFileExplorerFolderLinks,
+  recordFolderLinkListing,
+  type FileExplorerFolderLinks
+} from './file-explorer-folder-links'
 import { getFileExplorerOperationRoute } from './file-explorer-operation-owner'
 import type { FileExplorerOperationOwner } from './file-explorer-types'
 import { getWorktreeGitOwnerTarget } from './worktree-git-owner-target'
 
 // Why: a refresh re-reads every loaded folder; bound fan-out so SSH/runtime hosts aren't flooded.
 const DIR_READ_CONCURRENCY = 8
+const FOLLOW_LINK = { followProjectFolderLink: true } as const
 
-export type FileExplorerDirReader = (relativeDir: string) => Promise<DirEntry[]>
+export type FileExplorerDirReader = {
+  read: (relativeDir: string) => Promise<DirEntry[]>
+  /** Filled in by `read`; decides which folders may follow a project folder link. */
+  links: FileExplorerFolderLinks
+}
 
 export function createFileExplorerDirReader(
   worktreeId: string,
@@ -28,28 +40,57 @@ export function createFileExplorerDirReader(
     worktreePath,
     connectionId: route.connectionId
   }
-  return (relativeDir) =>
-    readRuntimeDirectory(context, relativeDir ? joinPath(worktreePath, relativeDir) : worktreePath)
+  const links = getFileExplorerFolderLinks(worktreeId, worktreePath)
+  const read = async (relativeDir: string): Promise<DirEntry[]> => {
+    const { entries, escapesWorktree } = await readUserOpenedDirectory(
+      context,
+      relativeDir ? joinPath(worktreePath, relativeDir) : worktreePath,
+      canFollowFolderLink(links, relativeDir) ? FOLLOW_LINK : {}
+    )
+    return recordFolderLinkListing(links, relativeDir, entries, escapesWorktree)
+  }
+  return { read, links }
 }
 
-/** Read dirs in parallel; failures are reported per dir so one unreadable folder can't sink a refresh. */
+/**
+ * Read dirs in parallel; failures are reported per dir so one unreadable folder can't sink a refresh.
+ * A folder refused as outside is re-read once a listing from the same wave reveals it as a folder link.
+ */
 export async function readFileExplorerDirs(
-  read: FileExplorerDirReader,
+  { read, links }: FileExplorerDirReader,
   dirs: readonly string[]
 ): Promise<{
   listings: Map<string, DirEntry[]>
   failures: Map<string, unknown>
 }> {
-  const settled = await mapSettledWithConcurrency(dirs, DIR_READ_CONCURRENCY, read)
   const listings = new Map<string, DirEntry[]>()
   const failures = new Map<string, unknown>()
-  settled.forEach((result, index) => {
-    if (result.status === 'fulfilled') {
-      listings.set(dirs[index], result.value)
-    } else {
-      failures.set(dirs[index], result.reason)
+  const retried = new Set<string>()
+  let wave: readonly string[] = dirs
+  while (wave.length > 0) {
+    const settled = await mapSettledWithConcurrency(wave, DIR_READ_CONCURRENCY, read)
+    settled.forEach((result, index) => {
+      const dir = wave[index]
+      if (result.status === 'fulfilled') {
+        failures.delete(dir)
+        listings.set(dir, result.value)
+      } else {
+        failures.set(dir, result.reason)
+      }
+    })
+    // Why: restored expanded links are read alongside the parent that names them.
+    wave = [...failures]
+      .filter(
+        ([dir, error]) =>
+          !retried.has(dir) &&
+          isPathOutsideAllowedDirectoriesError(error) &&
+          canFollowFolderLink(links, dir)
+      )
+      .map(([dir]) => dir)
+    for (const dir of wave) {
+      retried.add(dir)
     }
-  })
+  }
   return { listings, failures }
 }
 

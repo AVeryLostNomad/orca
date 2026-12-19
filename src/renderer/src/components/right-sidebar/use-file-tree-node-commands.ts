@@ -18,6 +18,7 @@ import {
   treePathToAbsolute
 } from './file-explorer-tree-relative-paths'
 import type { FileExplorerOperationOwner, TreeNode } from './file-explorer-types'
+import { getFileExplorerFolderLinks, isOutsideProjectEntry } from './file-explorer-folder-links'
 import { useFileDeletion } from './useFileDeletion'
 import { useFileDuplicate } from './useFileDuplicate'
 import { useFileExplorerPaste } from './use-file-explorer-paste'
@@ -86,16 +87,24 @@ export function useFileTreeNodeCommands({
         return null
       }
       const path = treePathToAbsolute(treeRootPath, treeRelative)
+      const relativePath = toWorktreeRelativePath(path, worktreePath)
+      const links = activeWorktreeId
+        ? getFileExplorerFolderLinks(activeWorktreeId, worktreePath)
+        : null
       return {
         name: basename(treeRelative),
         path,
-        relativePath: toWorktreeRelativePath(path, worktreePath),
+        relativePath,
         isDirectory,
+        ...(links?.symlinks.has(relativePath) ? { isSymlink: true } : {}),
+        ...(links && isOutsideProjectEntry(links, relativePath)
+          ? { outsideProject: true as const }
+          : {}),
         depth: treeRelative.split('/').length - 1,
         operationOwner
       }
     },
-    [operationOwner, treeRootPath, worktreePath]
+    [activeWorktreeId, operationOwner, treeRootPath, worktreePath]
   )
 
   const rootNode = useMemo(
@@ -174,7 +183,10 @@ export function useFileTreeNodeCommands({
 
   const handleStartRename = useCallback(
     (node: TreeNode) => {
-      model?.startRenaming(treePathOf(node))
+      // Why: rows listed through an outside folder link are browse-only; main refuses their writes.
+      if (!node.outsideProject) {
+        model?.startRenaming(treePathOf(node))
+      }
     },
     [model, treePathOf]
   )
@@ -191,10 +203,10 @@ export function useFileTreeNodeCommands({
 
   const handleContextMenuDelete = useCallback(
     (node: TreeNode) => {
-      const selectedNodes = buildSelectedNodes()
+      const selectedNodes = buildSelectedNodes().filter((selected) => !selected.outsideProject)
       if (selectedPaths.has(node.path) && selectedNodes.length > 1) {
         deletion.requestDeleteAll(selectedNodes)
-      } else {
+      } else if (!node.outsideProject) {
         deletion.requestDelete(node)
       }
     },
