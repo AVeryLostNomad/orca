@@ -21,6 +21,7 @@ import {
   type FileExplorerTreeFileMutation
 } from './file-explorer-tree-watch-mutations'
 import { scopeFsEventsToLoadedDirs } from './file-explorer-loaded-dir-scope'
+import { useFileTreeLinkWatches } from './use-file-tree-link-watches'
 
 const WATCH_FLUSH_RETRY_MS = 200
 
@@ -71,6 +72,8 @@ type UseFileTreeWatchParams = {
   isInteractionActive: () => boolean
   getKnownFiles: () => readonly string[]
   isDirLoaded: (relativeDir: string) => boolean
+  /** New identity whenever the listing changes. */
+  listingVersion: object
   applyExternalFileMutations: (mutations: readonly FileExplorerTreeFileMutation[]) => void
   refreshFileList: () => void
 }
@@ -90,6 +93,7 @@ export function useFileTreeWatch({
   isInteractionActive,
   getKnownFiles,
   isDirLoaded,
+  listingVersion,
   applyExternalFileMutations,
   refreshFileList
 }: UseFileTreeWatchParams): void {
@@ -109,6 +113,14 @@ export function useFileTreeWatch({
   applyRef.current = applyExternalFileMutations
   const refreshRef = useRef(refreshFileList)
   refreshRef.current = refreshFileList
+  const isLinkWatchRoot = useFileTreeLinkWatches({
+    enabled,
+    activeWorktreeId,
+    worktreePath,
+    isLocal: operationOwner?.kind === 'local',
+    isDirLoaded,
+    listingVersion
+  })
 
   useEffect(() => {
     if (
@@ -159,14 +171,29 @@ export function useFileTreeWatch({
       }, WATCH_FLUSH_RETRY_MS)
     }
 
-    const handleFsChanged = (payload: FsChangedPayload): void => {
+    const handleFsChanged = (rootPayload: FsChangedPayload): void => {
       if (disposed) {
         return
       }
+      let payload = rootPayload
       if (
         normalizeRuntimePathForComparison(payload.worktreePath) !==
         normalizeRuntimePathForComparison(currentWorktreePath)
       ) {
+        if (payload.connectionId || !isLinkWatchRoot(payload.worktreePath)) {
+          return
+        }
+        // Why: a folder-link watch reports under the link's path, and its events already name worktree paths.
+        payload = { ...payload, worktreePath: currentWorktreePath }
+      } else if (
+        payload.events.some(
+          (event) =>
+            isLinkWatchRoot(event.absolutePath) ||
+            (event.oldAbsolutePath !== undefined && isLinkWatchRoot(event.oldAbsolutePath))
+        )
+      ) {
+        // Why: a retargeted link keeps its row and kind, so only a re-read replaces the old target's entries.
+        refreshRef.current()
         return
       }
       // Why: defer reconciliation during inline rename/create and drags so
@@ -220,5 +247,5 @@ export function useFileTreeWatch({
         refreshRef.current()
       }
     }
-  }, [enabled, worktreePath, activeWorktreeId, activeRuntimeEnvironmentId])
+  }, [enabled, worktreePath, activeWorktreeId, activeRuntimeEnvironmentId, isLinkWatchRoot])
 }

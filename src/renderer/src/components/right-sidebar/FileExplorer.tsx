@@ -222,6 +222,7 @@ function FileExplorerFiles(): React.JSX.Element {
     isInteractionActive,
     getKnownFiles,
     isDirLoaded,
+    listingVersion: fileList.files,
     applyExternalFileMutations,
     refreshFileList
   })
