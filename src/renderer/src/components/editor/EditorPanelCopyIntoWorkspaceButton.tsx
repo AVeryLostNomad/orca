@@ -2,16 +2,52 @@ import { useState } from 'react'
 import { FolderInput } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAppStore } from '@/store'
-import type { OpenFile } from '@/store/slices/editor'
+import { useWorktreeById } from '@/store/workspaces/selection/use-selected-worktree'
+import type { OpenFile } from '@/store/slices/editor/types/open-file'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import { translate } from '@/i18n/i18n'
-import { detectLanguage } from '@/lib/language-detect'
-import { getConnectionId } from '@/lib/connection-context'
-import { isPathInsideWorktree, toWorktreeRelativePath } from '../../../../shared/terminal-links'
-import { captureWorktreeSshMutationExpectation } from '@/lib/ssh-mutation-expectation'
+import { useTranslate } from '@/i18n/use-translate'
+import { detectLanguage } from '../../../../shared/editor-language/editor-language-detect'
+import { getConnectionId } from '@/lib/workspace/ownership/connection-context'
+import {
+  isPathInsideWorktree,
+  toWorktreeRelativePath
+} from '../../../../shared/terminal/links/terminal-links'
+import { captureWorktreeSshMutationExpectation } from '@/runtime/hosts/ssh/ssh-mutation-expectation'
 import { getEditorFileDropOperationContext } from '@/lib/external-file-open'
-import { importExternalPathsToRuntime } from '@/runtime/runtime-file-import-client'
-import type { RuntimeFileOperationArgs } from '@/runtime/runtime-file-client-types'
+import { importExternalPathsToRuntime } from '@/runtime/files/imports/runtime-file-import-client'
+import type { RuntimeFileOperationArgs } from '@/runtime/files/runtime-file-client-types'
+
+/** Copies the file, opens the copy and closes the original; false when that failed. */
+async function replaceWithWorkspaceCopy(
+  file: OpenFile,
+  fileContext: RuntimeFileOperationArgs,
+  worktreePath: string
+): Promise<boolean> {
+  try {
+    // Why: the importer never overwrites — a name collision yields a renamed copy.
+    const { results } = await importExternalPathsToRuntime(
+      fileContext,
+      [file.filePath],
+      worktreePath
+    )
+    const result = results[0]
+    if (result?.status !== 'imported') {
+      return false
+    }
+    const store = useAppStore.getState()
+    store.openFile({
+      filePath: result.destPath,
+      relativePath: toWorktreeRelativePath(result.destPath, worktreePath) ?? result.destPath,
+      worktreeId: file.worktreeId,
+      language: detectLanguage(result.destPath),
+      mode: 'edit'
+    })
+    store.closeFile(file.id)
+    return true
+  } catch {
+    return false
+  }
+}
 
 /**
  * Copies a file that lives outside the workspace root (OS "open with", drops)
@@ -22,9 +58,8 @@ export function EditorPanelCopyIntoWorkspaceButton({
 }: {
   activeFile: OpenFile
 }): React.JSX.Element | null {
-  const worktreePath = useAppStore(
-    (s) => s.getKnownWorktreeById?.(activeFile.worktreeId)?.path ?? null
-  )
+  const t = useTranslate()
+  const worktreePath = useWorktreeById(activeFile.worktreeId)?.path ?? null
   const [copying, setCopying] = useState(false)
 
   const isPlainEditableFile =
@@ -43,7 +78,7 @@ export function EditorPanelCopyIntoWorkspaceButton({
   }
 
   const disabled = copying || activeFile.isDirty
-  const label = translate(
+  const label = t(
     'auto.components.editor.EditorPanelCopyIntoWorkspaceButton.copy',
     'Copy into workspace'
   )
@@ -63,7 +98,7 @@ export function EditorPanelCopyIntoWorkspaceButton({
       }
     } catch {
       toast.error(
-        translate(
+        t(
           'auto.hooks.useGlobalFileDrop.ownerChanged',
           "Couldn't verify which host owns this workspace. Try again after it reconnects."
         )
@@ -71,45 +106,20 @@ export function EditorPanelCopyIntoWorkspaceButton({
       return
     }
     setCopying(true)
-    try {
-      // Why: the importer never overwrites — a name collision yields a renamed copy.
-      const { results } = await importExternalPathsToRuntime(
-        fileContext,
-        [activeFile.filePath],
-        worktreePath
-      )
-      const result = results[0]
-      if (result?.status !== 'imported') {
-        toast.error(
-          translate(
-            'auto.components.editor.EditorPanelCopyIntoWorkspaceButton.failed',
-            'Could not copy the file into the workspace.'
-          )
-        )
-        return
-      }
-      store.openFile({
-        filePath: result.destPath,
-        relativePath: toWorktreeRelativePath(result.destPath, worktreePath) ?? result.destPath,
-        worktreeId: activeFile.worktreeId,
-        language: detectLanguage(result.destPath),
-        mode: 'edit'
-      })
-      store.closeFile(activeFile.id)
-    } catch {
+    const copied = await replaceWithWorkspaceCopy(activeFile, fileContext, worktreePath)
+    setCopying(false)
+    if (!copied) {
       toast.error(
-        translate(
+        t(
           'auto.components.editor.EditorPanelCopyIntoWorkspaceButton.failed',
           'Could not copy the file into the workspace.'
         )
       )
-    } finally {
-      setCopying(false)
     }
   }
 
   return (
-    <TooltipProvider delayDuration={300}>
+    <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
           <button
@@ -124,7 +134,7 @@ export function EditorPanelCopyIntoWorkspaceButton({
         </TooltipTrigger>
         <TooltipContent side="bottom" sideOffset={4}>
           {activeFile.isDirty
-            ? translate(
+            ? t(
                 'auto.components.editor.EditorPanelCopyIntoWorkspaceButton.saveFirst',
                 'Save the file before copying it into the workspace'
               )

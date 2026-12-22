@@ -8,8 +8,8 @@ import {
   type WorkingDocumentTarget
 } from './working-document'
 import { getWorkingDocumentForFile } from './working-document-state'
-import type { ExecutionHostId } from '../../../../../shared/execution-host'
-import { getDiskBaselineSignature } from '../../../../../shared/disk-baseline-signature'
+import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import { getDiskBaselineSignature } from '../../../../../shared/file-write/disk-baseline-signature'
 
 type TestStore = { getState: () => AppState; setState: (patch: Partial<AppState>) => void }
 

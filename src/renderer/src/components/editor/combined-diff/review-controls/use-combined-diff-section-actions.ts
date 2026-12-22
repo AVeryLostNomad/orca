@@ -1,18 +1,21 @@
-import { useCallback, useRef } from 'react'
+import { editorViewPlacement } from '@/store/slices/editor/tabs/editor-view-placement'
+import { useCallback } from 'react'
 import type React from 'react'
 import { useAppStore } from '@/store'
-import { detectLanguage } from '@/lib/language-detect'
-import { joinPath } from '@/lib/path'
-import { openFilePreviewToSide } from '@/lib/file-preview'
-import type { OpenFile } from '@/store/slices/editor'
-import type { WorkingDocumentId } from '@/store/slices/editor/working-document'
-import type { GitBranchChangeEntry } from '../../../../../../shared/git-diff-compare-types'
-import { canOpenDiffSectionPreviewToSide } from '../../diff-section-preview'
-import type { DiffSection } from '../../diff-section-types'
-import { requestEditorDocumentSave } from '../../editor-autosave'
+import { detectLanguage } from '../../../../../../shared/editor-language/editor-language-detect'
+import { joinGitFilePath } from '@/lib/path'
+import { openFilePreviewToSide } from '@/lib/browser/documents/file-preview'
+import { openMarkdownPreviewToSide } from '@/lib/files/open/markdown-preview-to-side'
+import type { AppState } from '@/store/types'
+import type { OpenFile } from '@/store/slices/editor/types/open-file'
+import type { GitBranchChangeEntry } from '../../../../../../shared/git/diff/git-diff-compare-types'
+import { diffSectionPreviewTarget } from '../../diff/sections/diff-section-preview'
+import type { DiffSection } from '../../diff/sections/diff-section-types'
+import { appStoreActions } from '@/store/actions'
+import { useEditorDocumentSave } from '../../save/commands/useEditorPanelSave'
 
 export type CombinedDiffSectionActions = {
-  handleSectionSaveRef: React.MutableRefObject<(index: number) => Promise<void>>
+  openAlternateDiff: () => void
   openSection: (index: number) => void
   openSectionPreview: (section: DiffSection) => void
   saveDirtyDocuments: () => Promise<void>
@@ -20,6 +23,8 @@ export type CombinedDiffSectionActions = {
 
 export function useCombinedDiffSectionActions({
   activeGroupId,
+  viewStateScopeId,
+  branchSummary,
   branchCompare,
   canOpenWorkspaceFileBrowserForPath,
   commitCompare,
@@ -28,10 +33,11 @@ export function useCombinedDiffSectionActions({
   isBranchMode,
   isCommitMode,
   sectionsRef,
-  tabId,
-  workingDocumentIdsBySectionKey
+  tabId
 }: {
   activeGroupId: string | undefined
+  viewStateScopeId?: string
+  branchSummary?: AppState['gitBranchCompareSummaryByWorktree'][string]
   branchCompare: NonNullable<OpenFile['branchCompare']> | null
   canOpenWorkspaceFileBrowserForPath: (path: string) => boolean
   commitCompare: NonNullable<OpenFile['commitCompare']> | null
@@ -41,11 +47,13 @@ export function useCombinedDiffSectionActions({
   isCommitMode: boolean
   sectionsRef: React.RefObject<DiffSection[]>
   tabId: string
-  workingDocumentIdsBySectionKey: Readonly<Record<string, WorkingDocumentId>>
 }): CombinedDiffSectionActions {
-  const openFile = useAppStore((s) => s.openFile)
-  const openBranchDiff = useAppStore((s) => s.openBranchDiff)
-  const openCommitDiff = useAppStore((s) => s.openCommitDiff)
+  const openAllDiffs = appStoreActions.openAllDiffs
+  const openBranchAllDiffs = appStoreActions.openBranchAllDiffs
+  const openFile = appStoreActions.openFile
+  const openBranchDiff = appStoreActions.openBranchDiff
+  const openCommitDiff = appStoreActions.openCommitDiff
+  const saveDocument = useEditorDocumentSave()
 
   const openSection = useCallback(
     (index: number) => {
@@ -54,6 +62,7 @@ export function useCombinedDiffSectionActions({
         return
       }
 
+      const placement = editorViewPlacement(useAppStore.getState(), file, viewStateScopeId)
       const language = detectLanguage(section.path)
       const entry: GitBranchChangeEntry = {
         path: section.path,
@@ -66,30 +75,38 @@ export function useCombinedDiffSectionActions({
       const isBranchEntry = section.area === undefined
 
       if ((isBranchMode || (isAllMode && isBranchEntry)) && branchCompare) {
-        openBranchDiff(file.worktreeId, file.filePath, entry, branchCompare, language)
+        openBranchDiff(file.worktreeId, file.filePath, entry, branchCompare, language, {
+          ...placement,
+          runtimeEnvironmentId: file.runtimeEnvironmentId
+        })
         return
       }
 
       if (isCommitMode && commitCompare) {
-        openCommitDiff(file.worktreeId, file.filePath, entry, commitCompare, language)
+        openCommitDiff(file.worktreeId, file.filePath, entry, commitCompare, language, {
+          ...placement,
+          runtimeEnvironmentId: file.runtimeEnvironmentId
+        })
         return
       }
 
-      openFile({
-        filePath: joinPath(file.filePath, section.path),
-        relativePath: section.path,
-        worktreeId: file.worktreeId,
-        runtimeEnvironmentId: file.runtimeEnvironmentId,
-        language,
-        mode: 'edit'
-      })
+      openFile(
+        {
+          filePath: joinGitFilePath(file.filePath, section.path),
+          relativePath: section.path,
+          worktreeId: file.worktreeId,
+          runtimeEnvironmentId: file.runtimeEnvironmentId,
+          language,
+          mode: 'edit'
+        },
+        placement
+      )
     },
     [
       branchCompare,
       commitCompare,
-      file.filePath,
-      file.runtimeEnvironmentId,
-      file.worktreeId,
+      file,
+      viewStateScopeId,
       isAllMode,
       isBranchMode,
       isCommitMode,
@@ -100,56 +117,43 @@ export function useCombinedDiffSectionActions({
     ]
   )
 
-  // Match single-file HTML diffs by previewing the on-disk working file beside this combined view.
+  // Preview the on-disk working file beside this combined view: HTML as a page, Markdown rendered.
   const openSectionPreview = useCallback(
     (section: DiffSection) => {
-      if (
-        !canOpenDiffSectionPreviewToSide({
-          path: section.path,
-          status: section.status,
-          isCommitSurface: isCommitMode,
-          canOpenWorkspaceFileBrowser: canOpenWorkspaceFileBrowserForPath(
-            joinPath(file.filePath, section.path)
-          )
-        })
-      ) {
+      const filePath = joinGitFilePath(file.filePath, section.path)
+      const target = diffSectionPreviewTarget({
+        path: section.path,
+        status: section.status,
+        isCommitSurface: isCommitMode,
+        canOpenWorkspaceFileBrowser: canOpenWorkspaceFileBrowserForPath(filePath)
+      })
+      if (!target) {
         return
       }
       // Use this tab’s split group; the workspace active group may belong to another pane.
       const state = useAppStore.getState()
-      const sourceGroupId =
-        (state.unifiedTabsByWorktree[file.worktreeId] ?? []).find(
-          (tab) =>
-            tab.entityId === file.id && (tab.contentType === 'diff' || tab.contentType === 'editor')
-        )?.groupId ??
-        activeGroupId ??
-        null
+      const placement = editorViewPlacement(state, file, viewStateScopeId)
+      const sourceGroupId = placement.targetGroupId ?? activeGroupId ?? null
+      if (target === 'markdown-preview') {
+        openMarkdownPreviewToSide({
+          filePath,
+          relativePath: section.path,
+          worktreeId: file.worktreeId,
+          runtimeEnvironmentId: file.runtimeEnvironmentId,
+          placementWorkspaceId: placement.placementWorkspaceId,
+          sourceGroupId
+        })
+        return
+      }
       openFilePreviewToSide({
         language: detectLanguage(section.path),
-        filePath: joinPath(file.filePath, section.path),
+        filePath,
         worktreeId: file.worktreeId,
+        placementWorkspaceId: placement.placementWorkspaceId,
         sourceGroupId
       })
     },
-    [
-      activeGroupId,
-      canOpenWorkspaceFileBrowserForPath,
-      file.filePath,
-      file.id,
-      file.worktreeId,
-      isCommitMode
-    ]
-  )
-
-  const handleSectionSave = useCallback(
-    async (index: number) => {
-      const section = sectionsRef.current[index]
-      const documentId = section ? workingDocumentIdsBySectionKey[section.key] : undefined
-      if (documentId) {
-        await requestEditorDocumentSave({ documentId })
-      }
-    },
-    [sectionsRef, workingDocumentIdsBySectionKey]
+    [activeGroupId, viewStateScopeId, file, canOpenWorkspaceFileBrowserForPath, isCommitMode]
   )
 
   const saveDirtyDocuments = useCallback(async () => {
@@ -158,15 +162,31 @@ export function useCombinedDiffSectionActions({
     await Promise.all(
       [...new Set(documentIds)]
         .filter((documentId) => state.workingDocuments[documentId]?.isDirty)
-        .map((documentId) => requestEditorDocumentSave({ documentId }))
+        .map(saveDocument)
     )
-  }, [tabId])
+  }, [saveDocument, tabId])
 
-  const handleSectionSaveRef = useRef(handleSectionSave)
-  handleSectionSaveRef.current = handleSectionSave
+  const openAlternateDiff = useCallback(() => {
+    if (!file.combinedAlternate) {
+      return
+    }
+    const placement = editorViewPlacement(useAppStore.getState(), file, viewStateScopeId)
+    const options = { ...placement, runtimeEnvironmentId: file.runtimeEnvironmentId }
+    if (file.combinedAlternate.source === 'combined-all') {
+      openAllDiffs(file.worktreeId, file.filePath, undefined, undefined, undefined, options)
+    } else if (branchSummary?.status === 'ready') {
+      openBranchAllDiffs(
+        file.worktreeId,
+        file.filePath,
+        branchSummary,
+        { source: 'combined-all' },
+        options
+      )
+    }
+  }, [branchSummary, file, openAllDiffs, openBranchAllDiffs, viewStateScopeId])
 
   return {
-    handleSectionSaveRef,
+    openAlternateDiff,
     openSection,
     openSectionPreview,
     saveDirtyDocuments

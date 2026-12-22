@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { ProjectGroup } from './project-group-types'
-import type { Repo } from './repo-types'
+import type { ProjectGroup } from './project/groups/project-group-types'
+import type { Repo } from './repository/repo-types'
 import {
   deriveProjectGroupWorkspacePath,
   projectGroupToFolderWorkspace,

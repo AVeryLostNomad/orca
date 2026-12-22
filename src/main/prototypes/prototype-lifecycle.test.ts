@@ -5,10 +5,10 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Store } from '../persistence'
-import type { Repo } from '../../shared/repo-types'
+import type { Store } from '../persistence/loading-store/store'
+import type { Repo } from '../../shared/repository/repo-types'
 import type * as OsModule from 'node:os'
-import type * as GitRunnerModule from '../git/runner'
+import type * as GhExecFileModule from '../git/command-runner/hosted-cli/gh-exec-file'
 
 const { homeRef, ghExecFileAsyncMock, gitPushMock } = vi.hoisted(() => ({
   homeRef: { current: '' },
@@ -21,18 +21,18 @@ vi.mock('node:os', async (importOriginal) => {
   const homedir = (): string => homeRef.current
   return { ...actual, homedir, default: { ...actual, homedir } }
 })
-vi.mock('../worktree-root-preparation', () => ({
+vi.mock('../workspaces/creation/worktree-root-preparation', () => ({
   prepareLocalWorktreeRootForRepo: vi.fn()
 }))
-vi.mock('../repo-icon-autodetect', () => ({
-  detectRepoIconAndUpstream: vi.fn(async () => ({}))
+vi.mock('../repository-icons/repo-icon-autodetect', () => ({
+  detectRepoLocalMetadata: vi.fn(async () => ({}))
 }))
 vi.mock('../github/github-author-identity', () => ({
   resolveGithubAuthorIdentity: vi.fn(async () => null)
 }))
-vi.mock('../git/remote', () => ({ gitPush: gitPushMock }))
-vi.mock('../git/runner', async (importOriginal) => ({
-  ...(await importOriginal<typeof GitRunnerModule>()),
+vi.mock('../git/remotes/remote', () => ({ gitPush: gitPushMock }))
+vi.mock('../git/command-runner/hosted-cli/gh-exec-file', async (importOriginal) => ({
+  ...(await importOriginal<typeof GhExecFileModule>()),
   ghExecFileAsync: ghExecFileAsyncMock
 }))
 

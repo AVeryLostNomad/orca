@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest'
 
-import { getProjectGroupDropTargetId } from './project-header-drag'
+import { getProjectGroupDropTargetId } from './worktree-list/drag/project-header-drag'
 
 describe('project group drop targets', () => {
   it('accepts a different group header and ignores the source group', () => {

@@ -1,8 +1,11 @@
-import { getRepoExecutionHostId, normalizeExecutionHostId } from './execution-host'
-import type { ProjectGroup } from './project-group-types'
-import { getProjectGroupExecutionHostId, getProjectGroupHostIdentity } from './project-groups'
-import { getRepoHostIdentityForParts } from './repo-host-identity'
-import type { Repo } from './repo-types'
+import { getRepoExecutionHostId, normalizeExecutionHostId } from './execution-host/execution-host'
+import type { ProjectGroup } from './project/groups/project-group-types'
+import {
+  getProjectGroupExecutionHostId,
+  getProjectGroupHostIdentity
+} from './project/groups/project-group-host-identity'
+import { getRepoHostIdentityForParts } from './repository/repo-host-identity'
+import type { Repo } from './repository/repo-types'
 import {
   PROJECT_ACCOUNT_PIN_FIELDS,
   type ProjectAccountPinField,

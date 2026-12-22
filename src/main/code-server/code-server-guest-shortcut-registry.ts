@@ -1,9 +1,9 @@
 import { webContents } from 'electron'
-import type { KeybindingOverrides } from '../../shared/keybindings'
-import { nextBrowserPageZoomLevel } from '../../shared/browser-page-zoom'
-import { setupGuestShortcutForwarding } from '../browser/browser-guest-shortcut-forwarding'
+import type { KeybindingOverrides } from '../../shared/keybindings/types'
+import { nextBrowserPageZoomLevel } from '../../shared/browser/site-settings/browser-page-zoom'
+import { setupGuestShortcutForwarding } from '../browser/guest-lifecycle/input/shortcuts/browser-guest-shortcut-forwarding'
 import { setupGuestNativeContextMenu } from '../browser/browser-guest-native-context-menu'
-import type { ShouldForwardDictationShortcut } from '../browser/browser-guest-shortcut-dispatch'
+import type { ShouldForwardDictationShortcut } from '../browser/guest-lifecycle/input/shortcuts/browser-guest-shortcut-dispatch'
 
 type RegisteredCodeServerGuest = { webContentsId: number; cleanup: () => void }
 

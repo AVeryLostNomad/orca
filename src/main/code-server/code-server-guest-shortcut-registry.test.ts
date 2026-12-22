@@ -1,4 +1,4 @@
-import { nextBrowserPageZoomLevel } from '../../shared/browser-page-zoom'
+import { nextBrowserPageZoomLevel } from '../../shared/browser/site-settings/browser-page-zoom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { webContentsFromIdMock } = vi.hoisted(() => ({

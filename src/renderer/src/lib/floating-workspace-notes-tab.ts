@@ -1,12 +1,12 @@
 import {
   FLOATING_TERMINAL_WORKTREE_ID,
   FLOATING_WORKSPACE_NOTES_TAB_ID
-} from '../../../shared/constants'
-import type { Tab } from '../../../shared/tab-types'
-import { parseWorkspaceKey } from '../../../shared/workspace-scope'
-import { findWorktreeById } from '@/store/slices/worktree-helpers'
+} from '../../../shared/workspace/identity/floating-workspace-id'
+import type { Tab } from '../../../shared/workspace-layout/tab-groups/tab-types'
+import { parseWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
+import { findWorktreeById } from '@/store/github/refresh/worktree-refresh'
 import type { AppState } from '@/store/types'
-import { selectFolderWorkspaces, selectWorktreesByRepo } from '@/store/workspace-record-selectors'
+import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
 import { translate } from '@/i18n/i18n'
 
 /** Permanent tabs have no close/unpin affordance anywhere and survive every bulk close. */
@@ -48,14 +48,8 @@ function workspaceNameFromId(workspaceId: string): string {
 }
 
 /** Workspace name for the notes template header; workspaceId may be a worktree id or folder key. */
-export function resolveWorkspaceDisplayName(
-  state: Pick<AppState, 'worktreesByRepo' | 'folderWorkspaces'>,
-  workspaceId: string
-): string {
-  const worktreeName = findWorktreeById(
-    selectWorktreesByRepo(state),
-    workspaceId
-  )?.displayName?.trim()
+export function resolveWorkspaceDisplayName(state: AppState, workspaceId: string): string {
+  const worktreeName = findWorktreeById(state, workspaceId)?.displayName?.trim()
   if (worktreeName) {
     return worktreeName
   }

@@ -9,6 +9,7 @@ import {
   getProjectionViewport
 } from './pierre-monaco-projection-geometry'
 import type { PierreDiffAnnotationData } from './pierre-diff-comment-annotations'
+import { installPierreMonacoCaretReveal } from './pierre-monaco-caret-reveal'
 import { installPierreNativeOverlay } from './pierre-monaco-projection-native'
 import { createPierreMonacoSpacerZones } from './pierre-monaco-projection-zones'
 import { installPierreMonacoHorizontalScroll } from './pierre-monaco-horizontal-scroll'
@@ -45,12 +46,10 @@ export function installPierreMonacoProjection({
   let disposed = false
   let frame: number | undefined
   let visible = false
-  let lastRevealLine: number | undefined
   let cachedHiddenAreasKey: string | undefined
-  let cachedMetadata: unknown
+  let cachedFileDiff: unknown
   let appliedWordWrap: 'off' | 'on' | undefined
   let appliedTypography: string | undefined
-  let keyboardNavigation = false
   let appliedLayout: string | undefined
   let appliedLines: ProjectedLine[] = []
   const hiddenAreaEditor = getHiddenAreaEditor(editor)
@@ -100,14 +99,15 @@ export function installPierreMonacoProjection({
     requestReconcile
   )
 
-  const requestReveal = (lineNumber: number): void => {
-    if (lastRevealLine === lineNumber) {
-      return
-    }
-    lastRevealLine = lineNumber
-    nativeFileDiff.revealLine(lineNumber)
-    requestReconcile()
-  }
+  const scrollParents: HTMLElement[] = []
+  const caretReveal = installPierreMonacoCaretReveal({
+    editor,
+    host,
+    root,
+    nativeFileDiff,
+    getScroller: () => scrollParents[0],
+    requestReconcile
+  })
 
   const reconcile = (): void => {
     if (disposed) {
@@ -124,16 +124,7 @@ export function installPierreMonacoProjection({
       return
     }
 
-    const cursorLine = editor.getPosition()?.lineNumber
-    if (lastRevealLine !== undefined) {
-      const revealedLine = findProjectedLine(root, lastRevealLine)
-      if (revealedLine) {
-        revealedLine.scrollIntoView({ block: 'nearest' })
-        lastRevealLine = undefined
-      } else if (cursorLine !== lastRevealLine) {
-        lastRevealLine = undefined
-      }
-    }
+    caretReveal.revealExpandedLine()
 
     const positioningRoot =
       container.offsetParent instanceof HTMLElement
@@ -193,13 +184,14 @@ export function installPierreMonacoProjection({
       horizontalScroll.apply(scrollLeft)
       editor.render()
       disableNativeEditor()
+      caretReveal.followTypedLine()
       return
     }
     appliedLayout = layoutKey
     appliedLines = lines
     zones.clear()
-    if (cachedMetadata !== nativeFileDiff.fileDiff || cachedHiddenAreasKey !== hiddenAreas.key) {
-      cachedMetadata = nativeFileDiff.fileDiff
+    if (cachedFileDiff !== hiddenAreas.fileDiff || cachedHiddenAreasKey !== hiddenAreas.key) {
+      cachedFileDiff = hiddenAreas.fileDiff
       cachedHiddenAreasKey = hiddenAreas.key
       hiddenAreaEditor.setHiddenAreas(hiddenAreas.areas)
     }
@@ -214,6 +206,7 @@ export function installPierreMonacoProjection({
     visible = true
     // Pierre replaces its editable content node during a render; disable the replacement too.
     disableNativeEditor()
+    caretReveal.followTypedLine()
   }
 
   const mutationObserver = new MutationObserver(reconcileNow)
@@ -224,7 +217,6 @@ export function installPierreMonacoProjection({
     resizeObserver.observe(container.parentElement)
   }
 
-  const scrollParents: HTMLElement[] = []
   for (let node = host.parentElement; node; node = node.parentElement) {
     if (node.scrollHeight > node.clientHeight || node.scrollWidth > node.clientWidth) {
       node.addEventListener('scroll', requestReconcile, { passive: true })
@@ -234,48 +226,6 @@ export function installPierreMonacoProjection({
   root.addEventListener('scroll', requestReconcile, { capture: true, passive: true })
   const disposeClickScrollGuard = installPierreMonacoClickScrollGuard(container, host)
 
-  const keyDownSubscription = editor.onKeyDown((event) => {
-    keyboardNavigation = [
-      'ArrowDown',
-      'ArrowLeft',
-      'ArrowRight',
-      'ArrowUp',
-      'End',
-      'Home',
-      'PageDown',
-      'PageUp'
-    ].includes(event.browserEvent.key)
-    if (keyboardNavigation) {
-      requestAnimationFrame(() => {
-        keyboardNavigation = false
-      })
-    }
-  })
-  const cursorSubscription = editor.onDidChangeCursorPosition((event) => {
-    if (!keyboardNavigation || !editor.hasTextFocus()) {
-      return
-    }
-    const materializedLine = findProjectedLine(root, event.position.lineNumber)
-    if (materializedLine) {
-      materializedLine.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-      requestReconcile()
-      return
-    }
-    if (!nativeFileDiff.isLineRenderable(event.position.lineNumber)) {
-      requestReveal(event.position.lineNumber)
-      return
-    }
-    const materializedLines = collectProjectedLines(root, editor.getModel()?.getLineCount() ?? 0)
-    const firstMaterializedLine = materializedLines[0]
-    if (firstMaterializedLine && scrollParents[0]) {
-      scrollParents[0].scrollBy({
-        top:
-          editor.getTopForLineNumber(event.position.lineNumber) -
-          editor.getTopForLineNumber(firstMaterializedLine.lineNumber),
-        behavior: 'auto'
-      })
-    }
-  })
   const modelSubscription = editor.onDidChangeModelContent(requestReconcile)
 
   requestReconcile()
@@ -291,8 +241,7 @@ export function installPierreMonacoProjection({
     }
     root.removeEventListener('scroll', requestReconcile, true)
     disposeClickScrollGuard()
-    cursorSubscription.dispose()
-    keyDownSubscription.dispose()
+    caretReveal.dispose()
     modelSubscription.dispose()
     horizontalScroll.dispose()
     deactivate()

@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import type { IconDefinition, IconPack } from '@fortawesome/free-solid-svg-icons'
-import type { FontAwesomeIconStyle } from '../../../../shared/repo-icon'
+import type { FontAwesomeIconStyle } from '../../../../shared/repository/appearance/repo-icon'
 
 export type FontAwesomeIconEntry = {
   style: FontAwesomeIconStyle

@@ -1,5 +1,5 @@
 import { dirname } from '@/lib/path'
-import { isPathEqualOrDescendant } from './file-explorer-paths'
+import { isPathEqualOrDescendant } from './file-explorer/navigation/file-explorer-paths'
 
 /**
  * Directory copied entries should land in, or null when a copied folder would be pasted

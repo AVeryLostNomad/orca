@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
-import { translate } from '@/i18n/i18n'
-import { useResetCountdownClock } from '@/hooks/useResetCountdownClock'
-import { formatResetCountdown } from '../../../../shared/rate-limit-reset-format'
+import { useTranslate } from '@/i18n/use-translate'
+import { useResetCountdownClock } from '@/components/status-bar/usage/useResetCountdownClock'
+import { formatResetCountdown } from '../../../../shared/agent-usage/rate-limits/rate-limit-reset-format'
 import type {
   OmpStatsResult,
   OmpStatsSnapshot,
@@ -10,8 +10,8 @@ import type {
 } from '../../../../shared/pane-usage-types'
 import { OMP_STATS_UNAVAILABLE } from '../../../../shared/pane-usage-types'
 import type { FocusedPaneUsage } from './focused-pane-usage'
-import { barColor } from './provider-extra-usage-section'
-import { formatCompactCount } from './workspace-space-format'
+import { usageBarClass } from './usage/usage-health-tone'
+import { formatCompactCount } from './workspace-storage/workspace-space-format'
 
 function formatCost(usd: number): string {
   return usd >= 100 ? `$${usd.toFixed(0)}` : `$${usd.toFixed(2)}`
@@ -19,10 +19,11 @@ function formatCost(usd: number): string {
 
 /** "Focused pane · OMP · user@example.com" line shown above the pane's bars. */
 export function FocusedPaneScopeHeader({ usage }: { usage: FocusedPaneUsage }): React.JSX.Element {
+  const t = useTranslate()
   const active =
     usage.snapshot.accounts.find((account) => account.active) ?? usage.snapshot.accounts[0]
   const parts = [
-    translate('auto.components.status.bar.FocusedPaneUsageSection.focusedPane', 'Focused pane'),
+    t('auto.components.status.bar.FocusedPaneUsageSection.focusedPane', 'Focused pane'),
     usage.snapshot.agent === 'omp' ? 'OMP' : 'Claude Code',
     active?.label ?? null
   ].filter((part): part is string => Boolean(part))
@@ -51,6 +52,7 @@ function StatRow({ label, value }: { label: string; value: string }): React.JSX.
 }
 
 function OtherAccounts({ accounts }: { accounts: PaneUsageAccount[] }): React.JSX.Element | null {
+  const t = useTranslate()
   const withLimits = accounts.filter((account) => account.limits.length > 0)
   const now = useResetCountdownClock(
     withLimits.flatMap((account) => account.limits.map((limit) => limit.resetsAt))
@@ -61,10 +63,7 @@ function OtherAccounts({ accounts }: { accounts: PaneUsageAccount[] }): React.JS
   return (
     <>
       <SectionTitle>
-        {translate(
-          'auto.components.status.bar.FocusedPaneUsageSection.otherAccounts',
-          'Other accounts'
-        )}
+        {t('auto.components.status.bar.FocusedPaneUsageSection.otherAccounts', 'Other accounts')}
       </SectionTitle>
       {withLimits.map((account) => (
         <div key={`${account.provider}:${account.label ?? ''}`} className="py-1">
@@ -79,7 +78,7 @@ function OtherAccounts({ accounts }: { accounts: PaneUsageAccount[] }): React.JS
               <span className="w-24 shrink-0 truncate text-muted-foreground">{limit.label}</span>
               <div className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-muted">
                 <div
-                  className={`h-full ${barColor(limit.usedPercent)}`}
+                  className={`h-full ${usageBarClass(limit.usedPercent)}`}
                   style={{ width: `${Math.min(100, Math.max(0, limit.usedPercent))}%` }}
                 />
               </div>
@@ -98,6 +97,7 @@ function OtherAccounts({ accounts }: { accounts: PaneUsageAccount[] }): React.JS
 }
 
 function SessionStats({ session }: { session: PaneUsageSessionStats }): React.JSX.Element {
+  const t = useTranslate()
   const context =
     session.contextTokens !== null && session.contextWindow
       ? `${formatCompactCount(session.contextTokens)} / ${formatCompactCount(session.contextWindow)}`
@@ -105,35 +105,29 @@ function SessionStats({ session }: { session: PaneUsageSessionStats }): React.JS
   return (
     <>
       <SectionTitle>
-        {translate('auto.components.status.bar.FocusedPaneUsageSection.session', 'This session')}
+        {t('auto.components.status.bar.FocusedPaneUsageSection.session', 'This session')}
       </SectionTitle>
       {session.model ? (
         <StatRow
-          label={translate('auto.components.status.bar.FocusedPaneUsageSection.model', 'Model')}
+          label={t('auto.components.status.bar.FocusedPaneUsageSection.model', 'Model')}
           value={session.model}
         />
       ) : null}
       <StatRow
-        label={translate(
-          'auto.components.status.bar.FocusedPaneUsageSection.tokens',
-          'Tokens in / out'
-        )}
+        label={t('auto.components.status.bar.FocusedPaneUsageSection.tokens', 'Tokens in / out')}
         value={`${formatCompactCount(session.input)} / ${formatCompactCount(session.output)}`}
       />
       <StatRow
-        label={translate(
-          'auto.components.status.bar.FocusedPaneUsageSection.cache',
-          'Cache read / write'
-        )}
+        label={t('auto.components.status.bar.FocusedPaneUsageSection.cache', 'Cache read / write')}
         value={`${formatCompactCount(session.cacheRead)} / ${formatCompactCount(session.cacheWrite)}`}
       />
       <StatRow
-        label={translate('auto.components.status.bar.FocusedPaneUsageSection.cost', 'Cost')}
+        label={t('auto.components.status.bar.FocusedPaneUsageSection.cost', 'Cost')}
         value={formatCost(session.cost)}
       />
       {context ? (
         <StatRow
-          label={translate('auto.components.status.bar.FocusedPaneUsageSection.context', 'Context')}
+          label={t('auto.components.status.bar.FocusedPaneUsageSection.context', 'Context')}
           value={context}
         />
       ) : null}
@@ -188,6 +182,7 @@ function ActivityBars({
 }
 
 function OmpDashboard({ stats }: { stats: OmpStatsSnapshot }): React.JSX.Element {
+  const t = useTranslate()
   const { overall } = stats
   const tokens =
     overall.totalInputTokens +
@@ -205,7 +200,7 @@ function OmpDashboard({ stats }: { stats: OmpStatsSnapshot }): React.JSX.Element
   return (
     <>
       <StatRow
-        label={translate('auto.components.status.bar.FocusedPaneUsageSection.requests', 'Requests')}
+        label={t('auto.components.status.bar.FocusedPaneUsageSection.requests', 'Requests')}
         value={
           overall.failedRequests > 0
             ? `${formatCompactCount(overall.totalRequests)} (${overall.failedRequests} failed)`
@@ -213,29 +208,20 @@ function OmpDashboard({ stats }: { stats: OmpStatsSnapshot }): React.JSX.Element
         }
       />
       <StatRow
-        label={translate(
-          'auto.components.status.bar.FocusedPaneUsageSection.totalTokens',
-          'Tokens'
-        )}
+        label={t('auto.components.status.bar.FocusedPaneUsageSection.totalTokens', 'Tokens')}
         value={formatCompactCount(tokens)}
       />
       <StatRow
-        label={translate('auto.components.status.bar.FocusedPaneUsageSection.cost', 'Cost')}
+        label={t('auto.components.status.bar.FocusedPaneUsageSection.cost', 'Cost')}
         value={formatCost(overall.totalCost)}
       />
       <StatRow
-        label={translate(
-          'auto.components.status.bar.FocusedPaneUsageSection.cacheRate',
-          'Cache rate'
-        )}
+        label={t('auto.components.status.bar.FocusedPaneUsageSection.cacheRate', 'Cache rate')}
         value={`${Math.round(overall.cacheRate * 100)}%`}
       />
       {speed ? (
         <StatRow
-          label={translate(
-            'auto.components.status.bar.FocusedPaneUsageSection.speed',
-            'Avg TTFT / speed'
-          )}
+          label={t('auto.components.status.bar.FocusedPaneUsageSection.speed', 'Avg TTFT / speed')}
           value={speed}
         />
       ) : null}
@@ -243,10 +229,7 @@ function OmpDashboard({ stats }: { stats: OmpStatsSnapshot }): React.JSX.Element
       {topModels.length > 0 ? (
         <>
           <SectionTitle>
-            {translate(
-              'auto.components.status.bar.FocusedPaneUsageSection.topModels',
-              'Top models'
-            )}
+            {t('auto.components.status.bar.FocusedPaneUsageSection.topModels', 'Top models')}
           </SectionTitle>
           {topModels.map((model) => (
             <StatRow
@@ -260,10 +243,7 @@ function OmpDashboard({ stats }: { stats: OmpStatsSnapshot }): React.JSX.Element
       {topFolders.length > 0 ? (
         <>
           <SectionTitle>
-            {translate(
-              'auto.components.status.bar.FocusedPaneUsageSection.topFolders',
-              'Top folders'
-            )}
+            {t('auto.components.status.bar.FocusedPaneUsageSection.topFolders', 'Top folders')}
           </SectionTitle>
           {topFolders.map((folder) => (
             <StatRow
@@ -277,10 +257,7 @@ function OmpDashboard({ stats }: { stats: OmpStatsSnapshot }): React.JSX.Element
       {stats.byAgentType.length > 0 ? (
         <>
           <SectionTitle>
-            {translate(
-              'auto.components.status.bar.FocusedPaneUsageSection.agents',
-              'Main vs subagents'
-            )}
+            {t('auto.components.status.bar.FocusedPaneUsageSection.agents', 'Main vs subagents')}
           </SectionTitle>
           {stats.byAgentType.map((entry) => (
             <StatRow
@@ -296,6 +273,7 @@ function OmpDashboard({ stats }: { stats: OmpStatsSnapshot }): React.JSX.Element
 }
 
 function OmpStatsBlock(): React.JSX.Element | null {
+  const t = useTranslate()
   const result = useOmpStats()
   // Why: paired/web clients cannot run omp locally; hide rather than show a dead section.
   if (result && !result.ok && result.error === OMP_STATS_UNAVAILABLE) {
@@ -304,23 +282,17 @@ function OmpStatsBlock(): React.JSX.Element | null {
   return (
     <>
       <SectionTitle>
-        {translate('auto.components.status.bar.FocusedPaneUsageSection.last24h', 'OMP · last 24h')}
+        {t('auto.components.status.bar.FocusedPaneUsageSection.last24h', 'OMP · last 24h')}
       </SectionTitle>
       {result === null ? (
         <div className="py-1 text-muted-foreground">
-          {translate(
-            'auto.components.status.bar.FocusedPaneUsageSection.loading',
-            'Loading stats…'
-          )}
+          {t('auto.components.status.bar.FocusedPaneUsageSection.loading', 'Loading stats…')}
         </div>
       ) : result.ok ? (
         <OmpDashboard stats={result.stats} />
       ) : (
         <div className="py-1 text-muted-foreground">
-          {translate(
-            'auto.components.status.bar.FocusedPaneUsageSection.statsError',
-            'Stats unavailable'
-          )}
+          {t('auto.components.status.bar.FocusedPaneUsageSection.statsError', 'Stats unavailable')}
         </div>
       )}
     </>

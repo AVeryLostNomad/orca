@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { installRealWorkerThreadChildProcesses } from '../worker-thread-child-process/worker-thread-child-process-real.test-fixtures'
-import { removeTree } from '../../shared/windows-transient-lock-removal'
+import { removeTree } from '../../shared/file-write/windows-transient-lock-removal'
 import { mergeWorktreeIntoTarget } from './worktree-merge-into-target'
 
 const execFileAsync = promisify(execFile)

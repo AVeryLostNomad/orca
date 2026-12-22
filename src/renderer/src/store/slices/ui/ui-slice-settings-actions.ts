@@ -1,10 +1,25 @@
+import { isMainWindow } from '@/lib/workspace/ownership/window-ownership-client'
+import { routeAppViewToMainWindow } from '@/lib/workspace/ownership/route-app-view-to-main-window'
 import type { UISlice, UISliceGet, UISliceSet } from './ui-slice-contract'
-import { isSettingsNavigationTarget } from '../../../lib/settings-navigation-types'
+import { isSettingsNavigationTarget } from '../../../components/settings/navigation/settings-navigation-types'
+import { isFloatingWorkspaceInSettings } from '../../../../../shared/settings/floating-workspace-cohort'
 
 export function createUiSettingsActions(set: UISliceSet, get: UISliceGet): Partial<UISlice> {
   return {
     settingsOpen: false,
     openSettingsPage: () => {
+      if (!isMainWindow()) {
+        // Settings opens in the main window for all secondary windows (plan §1.3), re-creating main if closed.
+        const target = get().settingsNavigationTarget
+        if (target) {
+          set({ settingsNavigationTarget: null })
+        }
+        routeAppViewToMainWindow({
+          view: 'settings',
+          ...(target ? { settingsTarget: target } : {})
+        })
+        return
+      }
       // Why: settings search is a transient filter; opening Settings shouldn't inherit hidden sections from last visit.
       get().setSettingsSearchQuery('')
       set({ settingsOpen: true })
@@ -23,8 +38,17 @@ export function createUiSettingsActions(set: UISliceSet, get: UISliceGet): Parti
         }
         return
       }
+      // New profiles never get this section, so a link to it falls back to the default section.
+      const reachable =
+        target.pane !== 'floating-workspace' || isFloatingWorkspaceInSettings(get().settings)
+      const settingsNavigationTarget = reachable ? target : null
+      if (!isMainWindow()) {
+        // openSettingsPage hands this target to the main window.
+        set({ settingsNavigationTarget })
+        return
+      }
       get().setSettingsSearchQuery('')
-      set({ settingsNavigationTarget: target, settingsOpen: true })
+      set({ settingsNavigationTarget, settingsOpen: true })
     },
     clearSettingsTarget: () => set({ settingsNavigationTarget: null }),
     settingsProjectHostSelection: {},

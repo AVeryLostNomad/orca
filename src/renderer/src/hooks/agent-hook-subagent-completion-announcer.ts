@@ -1,6 +1,6 @@
 import { useAppStore } from '@/store'
-import { dispatchTerminalNotification } from '@/components/terminal-pane/use-notification-dispatch'
-import type { AgentCompletionStatusSnapshot } from '@/components/terminal-pane/agent-completion-coordinator-types'
+import { dispatchTerminalNotification } from '@/components/terminal-pane/notifications/dispatch-terminal-notification'
+import type { AgentCompletionStatusSnapshot } from '@/components/terminal-pane/agent-completion/agent-completion-coordinator-types'
 
 // Why: a child finish is re-emitted with the unchanged lead state, so relay replays and roster
 // refreshes carry the same stamp; remember it per pane to announce each finish once.

@@ -1,4 +1,4 @@
-import type { AgentStartupShell } from './tui-agent-startup-shell'
+import type { AgentStartupShell } from './agent-launch/startup/tui-agent-startup-shell'
 
 /**
  * Popup tasks end their shell with the command, so the popup lands on the

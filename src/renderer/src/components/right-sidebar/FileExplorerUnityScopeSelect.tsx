@@ -9,8 +9,8 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { translate } from '@/i18n/i18n'
-import { FILE_EXPLORER_FULL_ROOT } from './file-explorer-display-root'
+import { useTranslate } from '@/i18n/use-translate'
+import { FILE_EXPLORER_FULL_ROOT } from '../../../../shared/file-listing/file-explorer-display-root'
 import type { FileExplorerUnityScope } from './use-file-explorer-unity-scope'
 
 /** Compact Unity Project-window style root picker for the explorer header; nothing outside Unity workspaces. */
@@ -19,15 +19,16 @@ export function FileExplorerUnityScopeSelect({
 }: {
   scope: Pick<FileExplorerUnityScope, 'options' | 'choice' | 'selectScope'>
 }): React.JSX.Element | null {
+  const t = useTranslate()
   const { options, choice: value, selectScope: onValueChange } = scope
   if (!options) {
     return null
   }
-  const wholeFolderLabel = translate(
+  const wholeFolderLabel = t(
     'auto.components.right.sidebar.FileExplorerUnityScopeSelect.wholeFolder',
     'Whole folder'
   )
-  const controlLabel = translate(
+  const controlLabel = t(
     'auto.components.right.sidebar.FileExplorerUnityScopeSelect.label',
     'Explorer scope'
   )

@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
-import { useAppStore } from '../../store'
-import type { RateLimitState } from '../../../../shared/rate-limit-types'
+import { appStoreActions } from '@/store/actions'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import type { RateLimitState } from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { resolveClaudePaneAccountUsage } from './claude-pane-account-usage'
 import { resolveFocusedPaneUsage, type FocusedPaneUsage } from './focused-pane-usage'
 import { useFocusedPaneAgent } from './use-focused-pane-agent'
@@ -11,14 +12,14 @@ export function useFocusedPaneUsage(
   remoteOwned: boolean
 ): FocusedPaneUsage | null {
   const { paneKey, agent, transcriptPath } = useFocusedPaneAgent()
-  const savedAccounts = useAppStore((s) => s.settings?.claudeManagedAccounts)
-  const activeAccountId = useAppStore(
-    (s) =>
-      s.settings?.activeClaudeManagedAccountIdsByRuntime?.host ??
-      s.settings?.activeClaudeManagedAccountId ??
+  const savedAccounts = useAppStoreKey('settings', (settings) => settings?.claudeManagedAccounts)
+  const activeAccountId = useAppStoreKey(
+    'settings',
+    (settings) =>
+      settings?.activeClaudeManagedAccountIdsByRuntime?.host ??
+      settings?.activeClaudeManagedAccountId ??
       null
   )
-  const fetchInactiveClaudeAccountUsage = useAppStore((s) => s.fetchInactiveClaudeAccountUsage)
   const reported = resolveFocusedPaneUsage(rateLimits, paneKey, agent)
   // Why: transcript folders name this device's accounts, which say nothing about a remote owner's.
   const fallback =
@@ -34,8 +35,8 @@ export function useFocusedPaneUsage(
   const needsInactiveFetch = fallback?.needsInactiveFetch === true
   useEffect(() => {
     if (needsInactiveFetch) {
-      void fetchInactiveClaudeAccountUsage()
+      void appStoreActions.fetchInactiveClaudeAccountUsage()
     }
-  }, [needsInactiveFetch, paneKey, fetchInactiveClaudeAccountUsage])
+  }, [needsInactiveFetch, paneKey])
   return reported ?? fallback?.usage ?? null
 }

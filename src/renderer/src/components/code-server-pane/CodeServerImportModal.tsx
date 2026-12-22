@@ -10,8 +10,9 @@ import {
   DialogTitle
 } from '../ui/dialog'
 import { Loader2 } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { cn } from '@/lib/class-names'
 import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import type { UseCodeServerImportReturn } from './useCodeServerImport'
 
 function sourceSummary(source: CodeServerImportSource): string {
@@ -44,6 +45,7 @@ function sourceSummary(source: CodeServerImportSource): string {
 }
 
 export function CodeServerImportModal(props: UseCodeServerImportReturn): React.JSX.Element {
+  const t = useTranslate()
   const { state, selectedSourceId, applied } = props
   const selected = state?.sources.find((s) => s.id === selectedSourceId)
 
@@ -52,13 +54,13 @@ export function CodeServerImportModal(props: UseCodeServerImportReturn): React.J
       <DialogContent className="max-w-md sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="text-sm">
-            {translate(
+            {t(
               'auto.components.code.server.pane.CodeServerImportModal.5d66e7cb4e',
               'Use Your Editor Settings'
             )}
           </DialogTitle>
           <DialogDescription className="text-xs">
-            {translate(
+            {t(
               'auto.components.code.server.pane.CodeServerImportModal.09804247df',
               'Bring settings, keybindings, snippets, and extensions from an editor on this machine into the embedded VS Code.'
             )}
@@ -67,7 +69,7 @@ export function CodeServerImportModal(props: UseCodeServerImportReturn): React.J
 
         {props.loading ? (
           <p className="text-xs text-muted-foreground">
-            {translate(
+            {t(
               'auto.components.code.server.pane.CodeServerImportModal.51181e3c10',
               'Detecting installed editors…'
             )}
@@ -75,14 +77,14 @@ export function CodeServerImportModal(props: UseCodeServerImportReturn): React.J
         ) : applied ? (
           <div className="space-y-1">
             <p className="text-xs font-medium text-green-600">
-              {translate(
+              {t(
                 'auto.components.code.server.pane.CodeServerImportModal.4a11eb10e3',
                 'Import complete'
               )}
             </p>
             {applied.extensionsImported > 0 && (
               <p className="text-xs text-muted-foreground">
-                {translate(
+                {t(
                   'auto.components.code.server.pane.CodeServerImportModal.02678305a1',
                   '{{count}} extensions installed.',
                   { count: applied.extensionsImported }
@@ -91,7 +93,7 @@ export function CodeServerImportModal(props: UseCodeServerImportReturn): React.J
             )}
             {applied.extensionsSkipped > 0 && (
               <p className="text-xs text-muted-foreground">
-                {translate(
+                {t(
                   'auto.components.code.server.pane.CodeServerImportModal.2567936aa7',
                   '{{count}} already-installed extensions were skipped.',
                   { count: applied.extensionsSkipped }
@@ -100,7 +102,7 @@ export function CodeServerImportModal(props: UseCodeServerImportReturn): React.J
             )}
             {applied.restarted && (
               <p className="text-xs text-muted-foreground">
-                {translate(
+                {t(
                   'auto.components.code.server.pane.CodeServerImportModal.06ff3cfd41',
                   'VS Code is reloading to apply the changes.'
                 )}
@@ -109,7 +111,7 @@ export function CodeServerImportModal(props: UseCodeServerImportReturn): React.J
           </div>
         ) : state == null || state.sources.length === 0 ? (
           <p className="text-xs text-muted-foreground">
-            {translate(
+            {t(
               'auto.components.code.server.pane.CodeServerImportModal.1777686b0c',
               'No VS Code or Cursor configuration was found on this machine.'
             )}
@@ -141,7 +143,7 @@ export function CodeServerImportModal(props: UseCodeServerImportReturn): React.J
                   checked={props.includeExtensions}
                   onCheckedChange={(checked) => props.setIncludeExtensions(checked === true)}
                 />
-                {translate(
+                {t(
                   'auto.components.code.server.pane.CodeServerImportModal.69eb483fbf',
                   'Install {{count}} extensions',
                   { count: selected.extensionCount }
@@ -150,7 +152,7 @@ export function CodeServerImportModal(props: UseCodeServerImportReturn): React.J
             )}
 
             <p className="text-xs text-muted-foreground">
-              {translate(
+              {t(
                 'auto.components.code.server.pane.CodeServerImportModal.2c04a2e2cb',
                 'Settings, keybindings, and snippets stay linked — edits made in either editor apply to both.'
               )}
@@ -163,18 +165,12 @@ export function CodeServerImportModal(props: UseCodeServerImportReturn): React.J
         <DialogFooter>
           {applied ? (
             <Button onClick={() => props.handleOpenChange(false)}>
-              {translate(
-                'auto.components.code.server.pane.CodeServerImportModal.30d1bf1217',
-                'Done'
-              )}
+              {t('auto.components.code.server.pane.CodeServerImportModal.30d1bf1217', 'Done')}
             </Button>
           ) : (
             <>
               <Button variant="outline" onClick={() => props.handleOpenChange(false)}>
-                {translate(
-                  'auto.components.code.server.pane.CodeServerImportModal.ac0db0202e',
-                  'Not Now'
-                )}
+                {t('auto.components.code.server.pane.CodeServerImportModal.ac0db0202e', 'Not Now')}
               </Button>
               {state != null && state.sources.length > 0 && (
                 <Button
@@ -184,16 +180,13 @@ export function CodeServerImportModal(props: UseCodeServerImportReturn): React.J
                   {props.applying ? (
                     <>
                       <Loader2 className="size-3.5 animate-spin" />
-                      {translate(
+                      {t(
                         'auto.components.code.server.pane.CodeServerImportModal.2084722876',
                         'Importing…'
                       )}
                     </>
                   ) : (
-                    translate(
-                      'auto.components.code.server.pane.CodeServerImportModal.9ece26b2e4',
-                      'Import'
-                    )
+                    t('auto.components.code.server.pane.CodeServerImportModal.9ece26b2e4', 'Import')
                   )}
                 </Button>
               )}

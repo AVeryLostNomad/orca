@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { app } from 'electron'
-import { hashWorktreeId } from './terminal-history-paths'
+import { hashWorktreeId } from './pty/history/terminal-history-id'
 
 const WORKSPACE_NOTES_DIR_NAME = 'workspace-notes'
 export const WORKSPACE_NOTES_FILE_NAME = 'notes.md'

@@ -1,6 +1,6 @@
 import { Globe } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { useShortcutLabel } from '@/hooks/useShortcutLabel'
+import { useShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
 import {
   cancelSidebarDrawerHoverOpen,
   scheduleSidebarDrawerHoverOpen,

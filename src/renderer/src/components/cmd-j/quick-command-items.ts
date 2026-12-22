@@ -1,13 +1,12 @@
 import { Play } from 'lucide-react'
 import {
   getTerminalQuickCommandScope,
-  normalizeTerminalQuickCommands,
-  terminalQuickCommandMatchesRepo
-} from '../../../../shared/terminal-quick-commands'
+  normalizeTerminalQuickCommands
+} from '../../../../shared/terminal/quick-commands/terminal-quick-commands'
 import { partitionCurrentProjectFirst } from '../../../../shared/command-bar-preferences'
-import type { TerminalQuickCommand } from '../../../../shared/terminal-quick-command-types'
-import type { HostedTerminalQuickCommand } from '@/hooks/use-terminal-quick-command-hosts'
-import { runQuickCommandInNewTab } from '@/lib/run-quick-command-in-new-tab'
+import type { TerminalQuickCommand } from '../../../../shared/terminal/quick-commands/terminal-quick-command-types'
+import type { HostedTerminalQuickCommand } from '@/lib/terminal/quick-commands/use-terminal-quick-command-hosts'
+import { runQuickCommandInNewTab } from '@/lib/terminal/quick-commands/run-quick-command-in-new-tab'
 import { translate } from '@/i18n/i18n'
 import type { CmdJQuickAction } from './quick-actions'
 import { getWorkspaceScopedActionAvailability } from './quick-action-context'
@@ -20,9 +19,10 @@ export function buildQuickCommandItems(args: {
   quickCommands: unknown
   packageScripts?: readonly HostedTerminalQuickCommand[]
 }): CmdJQuickAction[] {
-  const matching = normalizeTerminalQuickCommands(args.quickCommands).filter((command) =>
-    terminalQuickCommandMatchesRepo(command, args.activeRepoId)
-  )
+  const matching = normalizeTerminalQuickCommands(args.quickCommands).filter((command) => {
+    const scope = getTerminalQuickCommandScope(command)
+    return scope.type === 'global' || scope.repoId === args.activeRepoId
+  })
   // The active project's own commands lead its global ones.
   const commands = partitionCurrentProjectFirst(
     matching,

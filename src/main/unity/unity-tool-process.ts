@@ -1,6 +1,6 @@
 import { runProcess } from '@orca/process-host'
 import type { ProcessResult } from '@orca/process-host/process-spec'
-import { tryRunProcessOffWindowsMainThread } from '../worker-thread-child-process/windows-main-thread-spawn-offload'
+import { launchProcessSpecOnWindowsWorker } from '../git/command-runner/process-capture/process-spec-worker-launch'
 
 /** One-shot capture of the Unity CLI or bundled ripgrep, spawned off the Windows main thread. */
 export function runUnityToolProcess(spec: {
@@ -11,5 +11,9 @@ export function runUnityToolProcess(spec: {
   timeoutMs: number
   maxOutputBytes: number
 }): Promise<ProcessResult> {
-  return tryRunProcessOffWindowsMainThread({ ...spec, captureBytes: false }, {}) ?? runProcess(spec)
+  return runProcess({
+    ...spec,
+    launch: (launchSpec, outputCapture) =>
+      launchProcessSpecOnWindowsWorker(launchSpec, undefined, () => {}, true, outputCapture)
+  })
 }

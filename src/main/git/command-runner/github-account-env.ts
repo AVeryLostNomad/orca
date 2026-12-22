@@ -1,9 +1,21 @@
-import type { GhAccountBinding } from '../../../shared/github/account-binding'
-import { addWslEnvKeys } from '../../wsl-env'
-import { appendGitConfigEnv } from './git-process-env'
+import {
+  ghTokenEnvVarForHost,
+  type GhAccountBinding
+} from '../../../shared/github/accounts/account-binding'
+import { isGitConfigEnvKey } from '../../../shared/git/commands/git-credential-prompt-env'
+import { addWslEnvKeys } from '../../../shared/shell/wsl/wsl-env'
+import { appendGitConfigEnv } from './git-environment/git-config-env'
+import { applyGitEnvRecipe, type GitEnvRecipe } from './git-environment/git-process-env'
 
-export type GitAccountCredential = { ref: string; token: string; host: string }
+/** A null token means the project's account is unavailable; git must not use another login. */
+export type GitAccountCredential = {
+  ref: string
+  token: string | null
+  host: string
+  account: string
+}
 export type GitAccountCommitIdentity = { name: string; email: string }
+export type GhAccountToken = { ref: string; token: string; host: string }
 
 type GitAccountCredentialResolver = (
   cwd: string | undefined
@@ -11,16 +23,18 @@ type GitAccountCredentialResolver = (
 type GitAccountIdentityResolver = (
   cwd: string | undefined
 ) => Promise<GitAccountCommitIdentity | null>
-type GhAccountEnvResolver = (
-  cwd: string | undefined
-) => Promise<{ ref: string; token: string } | null>
+type GhAccountResolvers = {
+  bindingForCwd: (cwd: string | undefined) => GhAccountBinding | null
+  /** Throws when the project's account cannot supply a token. */
+  tokenForCwd: (cwd: string | undefined) => Promise<GhAccountToken | null>
+  tokenForRef: (ref: string) => Promise<GhAccountToken>
+  invalidate: (ref: string) => void
+}
 
 let gitAccountCredentialResolver: GitAccountCredentialResolver | null = null
 let gitAccountTokenInvalidator: ((ref: string) => void) | null = null
 let gitAccountIdentityResolver: GitAccountIdentityResolver | null = null
-let ghAccountEnvResolver: GhAccountEnvResolver | null = null
-let ghAccountBindingResolver: ((cwd: string | undefined) => GhAccountBinding | null) | null = null
-let ghAccountTokenInvalidator: ((ref: string) => void) | null = null
+let ghAccountResolvers: GhAccountResolvers | null = null
 
 export function setGitAccountCredentialResolver(
   resolver: GitAccountCredentialResolver | null,
@@ -34,38 +48,22 @@ export function setGitAccountIdentityResolver(resolver: GitAccountIdentityResolv
   gitAccountIdentityResolver = resolver
 }
 
-export function setGhAccountBindingResolver(
-  resolver: ((cwd: string | undefined) => GhAccountBinding | null) | null
-): void {
-  ghAccountBindingResolver = resolver
+export function setGhAccountResolvers(resolvers: GhAccountResolvers | null): void {
+  ghAccountResolvers = resolvers
 }
 
-export function setGhAccountEnvResolver(
-  resolver: GhAccountEnvResolver | null,
-  invalidator?: (ref: string) => void
-): void {
-  ghAccountEnvResolver = resolver
-  ghAccountTokenInvalidator = invalidator ?? null
-}
-
-const NETWORK_GIT_SUBCOMMANDS: Record<string, true> = {
-  push: true,
-  pull: true,
-  fetch: true,
-  clone: true,
-  'ls-remote': true
-}
-const COMMIT_IDENTITY_GIT_SUBCOMMANDS: Record<string, true> = {
-  commit: true,
-  merge: true,
-  rebase: true,
-  'cherry-pick': true,
-  revert: true,
-  am: true,
-  pull: true,
-  tag: true,
-  stash: true
-}
+const NETWORK_GIT_SUBCOMMANDS = new Set(['push', 'pull', 'fetch', 'clone', 'ls-remote'])
+const COMMIT_IDENTITY_GIT_SUBCOMMANDS = new Set([
+  'commit',
+  'merge',
+  'rebase',
+  'cherry-pick',
+  'revert',
+  'am',
+  'pull',
+  'tag',
+  'stash'
+])
 
 function leadingGitSubcommand(args: readonly string[]): string | null {
   for (let index = 0; index < args.length; index++) {
@@ -83,14 +81,12 @@ function leadingGitSubcommand(args: readonly string[]): string | null {
 
 export function gitNetworkSubcommand(args: readonly string[]): string | null {
   const subcommand = leadingGitSubcommand(args)
-  return subcommand !== null && NETWORK_GIT_SUBCOMMANDS[subcommand] === true ? subcommand : null
+  return subcommand !== null && NETWORK_GIT_SUBCOMMANDS.has(subcommand) ? subcommand : null
 }
 
 export function gitCommitIdentitySubcommand(args: readonly string[]): string | null {
   const subcommand = leadingGitSubcommand(args)
-  return subcommand !== null && COMMIT_IDENTITY_GIT_SUBCOMMANDS[subcommand] === true
-    ? subcommand
-    : null
+  return subcommand !== null && COMMIT_IDENTITY_GIT_SUBCOMMANDS.has(subcommand) ? subcommand : null
 }
 
 export const GIT_IDENTITY_ENV_KEYS = [
@@ -106,9 +102,11 @@ function callerProvidesGitIdentityEnv(env: NodeJS.ProcessEnv | undefined): boole
 
 const PINNED_GH_CREDENTIAL_HELPER =
   '!f() { if [ "$1" = get ]; then printf \'username=x-access-token\\npassword=%s\\n\' "$ORCA_PINNED_GH_TOKEN"; fi; }; f'
-const GIT_CONFIG_WSLENV_KEY_RE = /^GIT_CONFIG_(?:COUNT|KEY_\d+|VALUE_\d+)$/
+// `quit` stops git before it asks a later helper or prompts, so no other login can answer.
+const UNAVAILABLE_GH_CREDENTIAL_HELPER =
+  '!f() { if [ "$1" = get ]; then printf \'The GitHub account selected for this project (%s) is unavailable. Sign in to it again or choose another account in the project settings.\\n\' "$ORCA_PINNED_GH_ACCOUNT" >&2; echo quit=1; fi; }; f'
 
-type ResolvedGitAccount = {
+export type ResolvedGitAccount = {
   credential: GitAccountCredential | null
   identity: GitAccountCommitIdentity | null
 }
@@ -138,47 +136,42 @@ export function resolveGitAccountForCommand(
   }))()
 }
 
-type GitAccountEnv = { account: ResolvedGitAccount; env: NodeJS.ProcessEnv }
-
-/** The pinned account plus the env carrying it; synchronous when no lookup applies. */
-export function gitAccountEnvForCommand(
-  args: readonly string[],
-  options: { cwd?: string; env?: NodeJS.ProcessEnv },
-  baseEnv: NodeJS.ProcessEnv
-): GitAccountEnv | Promise<GitAccountEnv> {
-  const pending = resolveGitAccountForCommand(args, options.cwd, options.env)
-  const withEnv = (account: ResolvedGitAccount): GitAccountEnv => ({
-    account,
-    env: applyGitAccountEnv(baseEnv, account)
-  })
-  return pending instanceof Promise ? pending.then(withEnv) : withEnv(pending)
-}
-
-export function invalidateGitAccountOnAuthFailure(
-  error: unknown,
-  account: ResolvedGitAccount
-): void {
-  if (isGitAuthFailure(error)) {
-    invalidateGitAccountTokenForAuthFailure(account)
+/** Adds the account to a git child's environment, expanding a recipe only when there is one to add. */
+export function withGitAccountEnv<
+  T extends { env?: NodeJS.ProcessEnv; gitEnvRecipe?: GitEnvRecipe }
+>(policy: T, account: ResolvedGitAccount): T {
+  if (!account.credential && !account.identity) {
+    return policy
   }
+  const env =
+    policy.env ?? (policy.gitEnvRecipe ? applyGitEnvRecipe(policy.gitEnvRecipe) : process.env)
+  return { ...policy, env: applyGitAccountEnv(env, account), gitEnvRecipe: undefined }
 }
 
-export function applyGitAccountEnv(
+function applyGitAccountEnv(
   env: NodeJS.ProcessEnv,
   account: ResolvedGitAccount
 ): NodeJS.ProcessEnv {
   let next = env
   if (account.credential) {
-    const urlKey = `credential.https://${account.credential.host}`
+    const { token, host, account: name } = account.credential
+    const urlKey = `credential.https://${host}`
     // Token stays in the environment; it is never copied into argv or a Git config value.
-    next = appendGitConfigEnv({ ...next, ORCA_PINNED_GH_TOKEN: account.credential.token }, [
+    const helperEnv =
+      token === null
+        ? { ORCA_PINNED_GH_ACCOUNT: `${name}@${host}` }
+        : { ORCA_PINNED_GH_TOKEN: token }
+    next = appendGitConfigEnv({ ...next, ...helperEnv }, [
       [`${urlKey}.helper`, ''],
-      [`${urlKey}.helper`, PINNED_GH_CREDENTIAL_HELPER]
+      [
+        `${urlKey}.helper`,
+        token === null ? UNAVAILABLE_GH_CREDENTIAL_HELPER : PINNED_GH_CREDENTIAL_HELPER
+      ]
     ])
     if (process.platform === 'win32') {
       addWslEnvKeys(next, [
-        'ORCA_PINNED_GH_TOKEN',
-        ...Object.keys(next).filter((key) => GIT_CONFIG_WSLENV_KEY_RE.test(key))
+        ...Object.keys(helperEnv),
+        ...Object.keys(next).filter(isGitConfigEnvKey)
       ])
     }
   }
@@ -197,7 +190,7 @@ export function applyGitAccountEnv(
   return next
 }
 
-export function isGitAuthFailure(error: unknown): boolean {
+function isGitAuthFailure(error: unknown): boolean {
   if (!error || typeof error !== 'object') {
     return false
   }
@@ -206,19 +199,24 @@ export function isGitAuthFailure(error: unknown): boolean {
   return /Authentication failed|could not read Username|invalid credentials|HTTP 401/i.test(text)
 }
 
-export function invalidateGitAccountTokenForAuthFailure(account: ResolvedGitAccount): void {
-  if (account.credential) {
+export function invalidateGitAccountOnAuthFailure(
+  error: unknown,
+  account: ResolvedGitAccount
+): void {
+  if (account.credential?.token && isGitAuthFailure(error)) {
     gitAccountTokenInvalidator?.(account.credential.ref)
   }
 }
 
 export type GhAccountInjectionOptions = {
-  accountCwdHint?: string
+  cwd?: string
+  /** Stored-token account a repo-scoped caller already resolved; overrides the cwd lookup. */
+  patAccountRef?: string
   skipAccountEnv?: boolean
   env?: NodeJS.ProcessEnv
 }
 
-export function ghAccountInjectionAllowed(
+function ghAccountInjectionAllowed(
   args: readonly string[],
   options: GhAccountInjectionOptions
 ): boolean {
@@ -233,34 +231,33 @@ export function ghAccountInjectionAllowed(
 /** Returns null synchronously when no lookup applies, so unbound gh calls still spawn without a tick. */
 export function resolveGhAccountForCommand(
   args: readonly string[],
-  options: GhAccountInjectionOptions & { cwd?: string }
-): Promise<{ ref: string; token: string } | null> | null {
-  if (!ghAccountEnvResolver || !ghAccountInjectionAllowed(args, options)) {
+  options: GhAccountInjectionOptions
+): Promise<GhAccountToken | null> | null {
+  if (!ghAccountResolvers || !ghAccountInjectionAllowed(args, options)) {
     return null
   }
-  return ghAccountEnvResolver(options.cwd ?? options.accountCwdHint)
+  return options.patAccountRef
+    ? ghAccountResolvers.tokenForRef(options.patAccountRef)
+    : ghAccountResolvers.tokenForCwd(options.cwd)
 }
 
-/** A keyring pin routes gh through the bound-account path (host-pinned, fail-closed) instead of GH_TOKEN. */
+type PinnedGhAccountOptions = Pick<GhAccountInjectionOptions, 'skipAccountEnv'> & {
+  host?: string
+  ghAccount?: GhAccountBinding
+}
+
+/** A gh login routes through the bound-account path (host-pinned, fail-closed) instead of token injection. */
 export function applyPinnedGhAccountBinding<
-  T extends GhAccountInjectionOptions & {
-    cwd?: string
-    host?: string
-    ghAccount?: GhAccountBinding
+  T extends GhAccountInjectionOptions & { host?: string; ghAccount?: GhAccountBinding }
+>(args: readonly string[], options: T): T & PinnedGhAccountOptions {
+  let next: T & PinnedGhAccountOptions = options
+  if (ghAccountInjectionAllowed(args, options) && !options.patAccountRef) {
+    const binding = options.ghAccount ?? ghAccountResolvers?.bindingForCwd(options.cwd)
+    if (binding) {
+      next = { ...options, ghAccount: binding, skipAccountEnv: true }
+    }
   }
->(
-  args: readonly string[],
-  options: T
-): T & { ghAccount?: GhAccountBinding; host?: string; skipAccountEnv?: boolean } {
-  let next: T & { ghAccount?: GhAccountBinding; host?: string; skipAccountEnv?: boolean } = options
-  const binding =
-    ghAccountBindingResolver && ghAccountInjectionAllowed(args, options)
-      ? ghAccountBindingResolver(options.cwd ?? options.accountCwdHint)
-      : null
-  if (binding) {
-    next = { ...next, ghAccount: binding, skipAccountEnv: true }
-  }
-  // Legacy bound calls may omit host; pin it before selecting token variables or qualifying argv.
+  // Bound calls may omit host; pin it before selecting token variables or qualifying argv.
   if (next.ghAccount && !next.host?.trim() && args[0] !== 'auth') {
     next = { ...next, host: next.ghAccount.host.trim().toLowerCase() }
   }
@@ -269,25 +266,22 @@ export function applyPinnedGhAccountBinding<
 
 export function applyGhAccountEnv(
   env: NodeJS.ProcessEnv,
-  account: { ref: string; token: string } | null
+  account: GhAccountToken | null
 ): NodeJS.ProcessEnv {
   if (!account) {
     return env
   }
-  const next = { ...env, GH_TOKEN: account.token }
-  addWslEnvKeys(next, ['GH_TOKEN'])
+  const tokenVar = ghTokenEnvVarForHost(account.host)
+  const next = { ...env, [tokenVar]: account.token }
+  addWslEnvKeys(next, [tokenVar])
   return next
 }
 
-export function ghAccountRateLimitScope(account: { ref: string } | null): string | null {
-  return account?.ref ?? null
-}
-
+/** Re-reads a token GitHub refused. Null when the account has no different token to try. */
 export async function refreshGhAccountAfterAuthFailure(
-  account: { ref: string; token: string },
-  args: readonly string[],
-  options: GhAccountInjectionOptions & { cwd?: string }
-): Promise<{ ref: string; token: string } | null> {
-  ghAccountTokenInvalidator?.(account.ref)
-  return await resolveGhAccountForCommand(args, options)
+  account: GhAccountToken
+): Promise<GhAccountToken | null> {
+  ghAccountResolvers?.invalidate(account.ref)
+  const refreshed = await ghAccountResolvers?.tokenForRef(account.ref).catch(() => null)
+  return refreshed && refreshed.token !== account.token ? refreshed : null
 }

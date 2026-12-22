@@ -1,7 +1,7 @@
 import type { GitAuthorIdentity } from '../../shared/git-author-identity'
 import { normalizeGitAuthorIdentity } from '../../shared/git-author-identity'
 import { parseGithubAccountRef } from '../../shared/github/github-account-ref'
-import { ghExecFileAsync } from '../git/runner'
+import { ghExecFileAsync } from '../git/command-runner/hosted-cli/gh-exec-file'
 import { resolveGithubAccountToken } from './github-account-env'
 
 type GithubViewerProfile = {

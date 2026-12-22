@@ -1,5 +1,6 @@
 import { runProcess } from '@orca/process-host'
-import { admitSelfInitiatedTreeKill } from '../own-chromium-tree-kill-guard'
+import { windowsSystem32Binary } from '@orca/process-host/windows-system-binary'
+import { admitSelfInitiatedTreeKill } from '../pty/process-retirement/own-chromium-tree-kill-guard'
 import {
   readWindowsProcessTableFresh,
   type WindowsProcessRow
@@ -74,7 +75,7 @@ export async function stopProcessesUsingPath(dirPath: string): Promise<string[]>
     }
     try {
       const result = await runProcess({
-        program: 'taskkill.exe',
+        program: windowsSystem32Binary('taskkill.exe'),
         args: ['/pid', String(root.pid), '/t', '/f'],
         timeoutMs: TASKKILL_TIMEOUT_MS
       })

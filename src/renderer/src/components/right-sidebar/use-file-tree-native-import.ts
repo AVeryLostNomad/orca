@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type React from 'react'
 import type { FileTreeDirectoryHandle } from '@pierre/trees'
-import { dirname } from '@/lib/path'
-import { hasNativeFileDragTypes } from '../../../../shared/native-file-drop'
-import { useFileExplorerImport } from './useFileExplorerImport'
+import { hasNativeFileDragTypes } from '../../../../shared/file-import/native-file-drop'
+import { useFileExplorerImport } from './file-explorer/mutations/useFileExplorerImport'
+import { getParentRelativeDir } from './file-explorer-loaded-dir-scope'
 import { normalizeTreeRelativePath, treePathToAbsolute } from './file-explorer-tree-relative-paths'
-import type { FileExplorerOperationOwner } from './file-explorer-types'
-import type { FileTreeModelLike } from './use-file-explorer-tree-model'
+import type { FileExplorerOperationOwner } from './file-explorer/tree/file-explorer-types'
+import type { FileTreeModelLike } from './file-tree-model-like'
 
 const NATIVE_DRAG_EXPAND_DELAY_MS = 500
 
@@ -23,9 +23,9 @@ export function resolveNativeDropRelativeDir(event: Event): string | null {
     if (element.dataset.itemType === 'folder') {
       return normalizeTreeRelativePath(itemPath)
     }
-    const parentPath =
-      element.dataset.itemParentPath ?? dirname(normalizeTreeRelativePath(itemPath))
-    return parentPath === '.' ? '' : normalizeTreeRelativePath(parentPath)
+    return normalizeTreeRelativePath(
+      element.dataset.itemParentPath ?? getParentRelativeDir(normalizeTreeRelativePath(itemPath))
+    )
   }
   return null
 }
@@ -34,10 +34,10 @@ type UseFileTreeNativeImportParams = {
   model: FileTreeModelLike | null
   activeWorktreeId: string | null
   worktreePath: string | null
-  /** Directory tree paths are relative to; defaults to the worktree. */
-  treeRootPath?: string | null
+  /** Directory tree paths are relative to (the worktree, or its display scope). */
+  treeRootPath: string | null
   operationOwner: FileExplorerOperationOwner | undefined
-  refreshFileList: () => void
+  refreshDir: (dirPath: string) => Promise<void>
   applySelectedPaths: (absolutePaths: Set<string>) => void
 }
 
@@ -60,9 +60,9 @@ export function useFileTreeNativeImport({
   model,
   activeWorktreeId,
   worktreePath,
-  treeRootPath = worktreePath,
+  treeRootPath,
   operationOwner,
-  refreshFileList,
+  refreshDir,
   applySelectedPaths
 }: UseFileTreeNativeImportParams): UseFileTreeNativeImportResult {
   const [nativeDropRelativeDir, setNativeDropRelativeDir] = useState<string | null>(null)
@@ -130,7 +130,7 @@ export function useFileTreeNativeImport({
     worktreePath,
     displayRootPath: treeRootPath,
     worktreeId: activeWorktreeId,
-    refreshDir: useCallback(async () => refreshFileList(), [refreshFileList]),
+    refreshDir,
     clearNativeDragState,
     setSelectedPath: useCallback(
       (path: string | null) => {

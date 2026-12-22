@@ -1,7 +1,8 @@
 import type { StateCreator } from 'zustand'
 import type { DataStudioStatusEvent, DataStudioTab } from '../../../../shared/data-studio-types'
-import type { WorkspaceSessionState } from '../../../../shared/workspace-session-state-types'
-import { createBrowserUuid } from '@/lib/browser-uuid'
+import type { WorkspaceSessionState } from '../../../../shared/workspace-session/workspace-session-state-types'
+import { createNonSecureContextUuid as createBrowserUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
+import { ownWorkspaceValues } from '@/lib/workspace/ownership/own-workspace-entries'
 import type { AppState } from '../types'
 
 export type DataStudioSlice = {
@@ -33,11 +34,21 @@ export const createDataStudioSlice: StateCreator<AppState, [], [], DataStudioSli
     // One Data Studio tab per worktree: reopen focuses the existing tab (the
     // repo's shared server would just open the same folder again).
     const existing = (get().dataStudioTabsByWorktree[worktreeId] ?? [])[0]
-    if (existing) {
+    const isShown = get().unifiedTabsByWorktree[worktreeId]?.some(
+      (tab) => tab.contentType === 'datastudio' && tab.entityId === existing?.id
+    )
+    // Another window can close the tab and leave its record; a new open then draws it again.
+    if (existing && isShown) {
       get().setActiveDataStudioTab(existing.id)
       return existing
     }
-    const tab: DataStudioTab = { id: createBrowserUuid(), worktreeId, repoId, folderPath, label }
+    const tab: DataStudioTab = existing ?? {
+      id: createBrowserUuid(),
+      worktreeId,
+      repoId,
+      folderPath,
+      label
+    }
     set((state) => ({
       dataStudioTabsByWorktree: {
         ...state.dataStudioTabsByWorktree,
@@ -78,7 +89,7 @@ export const createDataStudioSlice: StateCreator<AppState, [], [], DataStudioSli
         }
       }
     })
-    for (const tabs of Object.values(get().unifiedTabsByWorktree)) {
+    for (const tabs of ownWorkspaceValues(get().unifiedTabsByWorktree)) {
       const item = tabs.find((entry) => entry.contentType === 'datastudio' && entry.entityId === id)
       if (item) {
         get().closeUnifiedTab(item.id)
@@ -98,7 +109,7 @@ export const createDataStudioSlice: StateCreator<AppState, [], [], DataStudioSli
         }
       }))
     }
-    const item = Object.values(get().unifiedTabsByWorktree)
+    const item = ownWorkspaceValues(get().unifiedTabsByWorktree)
       .flat()
       .find((entry) => entry.contentType === 'datastudio' && entry.entityId === id)
     if (item) {

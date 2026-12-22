@@ -11,10 +11,13 @@ import {
   type GitStashPushRequest,
   type GitStashPushResult
 } from '../../shared/git-stash'
-import type { GitRuntimeOptions } from './git-runtime-options'
-import { gitOptionsForWorktree, gitReadOptionsForWorktree } from './git-runtime-options'
-import { gitExecFileAsync } from './runner'
-import { invalidateGitReadCaches } from './status'
+import type { GitRuntimeOptions } from './command-runner/git-runtime-options'
+import {
+  gitOptionsForWorktree,
+  gitReadOptionsForWorktree
+} from './command-runner/git-runtime-options'
+import { gitExecFileAsync } from './command-runner/git-exec-file'
+import { invalidateGitReadCaches } from './source-control/git-read-cache-invalidation'
 
 export async function listStashes(
   worktreePath: string,

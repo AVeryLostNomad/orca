@@ -1,8 +1,8 @@
 import { translate } from '@/i18n/i18n'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import type { CommandBarPreferences } from '../../../../shared/command-bar-preferences'
-import type { SettingsSearchEntry } from './settings-search'
-import { translateSearchKeyword } from './settings-search-keywords'
+import type { SettingsSearchEntry } from './search/settings-search'
+import { translateSearchKeyword } from './search/settings-search-keywords'
 
 export type CommandBarSettingRow = SettingsSearchEntry & {
   key: keyof CommandBarPreferences

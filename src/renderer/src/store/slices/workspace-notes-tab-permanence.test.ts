@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import type * as AgentStatusModule from '@/lib/agent-status'
-import { createTabsSliceMockApi } from './tabs-slice-test-harness'
-import { createTestStore } from './store-test-helpers'
+import type * as AgentStatusModule from '@/lib/agent-status/aggregation/worktree-agent-status'
+import { createTestStore } from '../testing/app-store-test-fixture'
 import {
   ensureFloatingWorkspaceNotesTab,
   isPermanentFloatingTab,
@@ -10,22 +9,20 @@ import {
 import {
   FLOATING_TERMINAL_WORKTREE_ID,
   FLOATING_WORKSPACE_NOTES_TAB_ID
-} from '../../../../shared/constants'
-import { folderWorkspaceKey } from '../../../../shared/workspace-scope'
+} from '../../../../shared/workspace/identity/floating-workspace-id'
+import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 
 // Mock sonner (imported by repos.ts)
 vi.mock('sonner', () => ({ toast: { info: vi.fn(), success: vi.fn(), error: vi.fn() } }))
 
 // Mock agent-status (imported by terminal-helpers)
-vi.mock('@/lib/agent-status', async (importOriginal) => {
+vi.mock('@/lib/agent-status/aggregation/worktree-agent-status', async (importOriginal) => {
   const actual = await importOriginal<typeof AgentStatusModule>()
   return {
     ...actual,
     detectAgentStatusFromTitle: vi.fn().mockReturnValue(null)
   }
 })
-
-createTabsSliceMockApi()
 
 describe('workspace-notes tab permanence', () => {
   let store: ReturnType<typeof createTestStore>

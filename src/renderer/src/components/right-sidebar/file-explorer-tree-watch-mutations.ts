@@ -1,9 +1,9 @@
-import type { FsChangedPayload } from '../../../../shared/filesystem-entry-types'
+import type { FsChangedPayload } from '../../../../shared/file-watch/filesystem-change-event'
 import {
+  normalizeRelativePath,
   normalizeRuntimePathForComparison,
   relativePathInsideRoot
-} from '../../../../shared/cross-platform-path'
-import { normalizeRelativePath } from '@/lib/path'
+} from '../../../../shared/file-access/cross-platform-path'
 
 /** Flat-list mutation derived from a watcher event; directory paths never carry a trailing slash here. */
 export type FileExplorerTreeFileMutation =
@@ -22,7 +22,7 @@ function toWatchRelativePath(worktreePath: string, absolutePath: string): string
   if (relative === null || relative === '') {
     return null
   }
-  return normalizeRelativePath(relative).replace(/\/+$/, '')
+  return normalizeRelativePath(relative, worktreePath).replace(/\/+$/, '')
 }
 
 function hasKnownDirectoryEntries(files: readonly string[], relativePath: string): boolean {

@@ -1,4 +1,5 @@
-import { readSourceControlLaunchRecipeAgentId } from '../../../../../../shared/source-control-launch-agent-selection'
+import { readSourceControlLaunchRecipeAgentId } from '../../../../../../shared/source-control/ai/source-control-launch-agent-selection'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host/execution-host'
 import { SourceControlMoveChangesDialog } from '../commit/move-changes-dialog'
 import { SourceControlStashEntryDialog } from '../commit/stash-entry-dialog'
 import { SourceControlStashPushDialog } from '../commit/stash-push-dialog'
@@ -73,6 +74,7 @@ export function SourceControlPanelDialogs({
         onOpenChange={setMoveChangesDialogOpen}
         repoId={activeRepo.id}
         currentWorktreeId={activeWorktreeId}
+        hostId={activeWorktree.hostId ?? LOCAL_EXECUTION_HOST_ID}
         sourceBranchName={branchName}
         onSelectTarget={(target) => void executeMoveChanges(target)}
       />
@@ -107,6 +109,7 @@ export function SourceControlPanelDialogs({
         baseRefDialogOpen={baseRefDialogOpen}
         onBaseRefDialogOpenChange={setBaseRefDialogOpen}
         baseRefRepoId={activeRepo.id}
+        baseRefHostId={model.scope?.executionHostId ?? undefined}
         pickerBaseRef={pickerBaseRef}
         onSelectBaseRef={(ref) => {
           if (baseRefOwnedByWorktree && activeWorktreeId) {

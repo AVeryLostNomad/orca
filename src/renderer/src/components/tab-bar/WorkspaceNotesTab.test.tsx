@@ -10,8 +10,8 @@ vi.mock('@/components/ui/tooltip', () => ({
   TooltipContent: 'TooltipContent'
 }))
 
-vi.mock('@/i18n/i18n', () => ({
-  translate: (_key: string, fallback: string) => fallback
+vi.mock('@/i18n/use-translate', () => ({
+  useTranslate: () => (_key: string, fallback: string) => fallback
 }))
 
 import { WorkspaceNotesTab } from './WorkspaceNotesTab'
@@ -46,8 +46,7 @@ function renderChip(overrides: { isActive?: boolean; onActivate?: () => void } =
   const tree = WorkspaceNotesTab({
     tabId: 'floating-workspace-notes',
     isActive: overrides.isActive ?? false,
-    onActivate,
-    includeTopTabBorder: false
+    onActivate
   })
   const elements = collectElements(tree)
   const root = elements.find((el) => el.props['data-workspace-notes-tab'] === 'true')

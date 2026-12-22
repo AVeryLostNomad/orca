@@ -71,6 +71,8 @@ export function getVisibleProjectGroupFrames(args: {
   rows: readonly RenderRow[]
   virtualItems: readonly VirtualItem[]
   collapsedGroups: ReadonlySet<string>
+  /** Spacing inside a row's slot, below its content, that a closing frame leaves outside. */
+  getTrailingGap?: (index: number) => number
 }): ProjectGroupFrame[] {
   const ranges = getColoredProjectGroupRanges(args.rows, args.collapsedGroups)
   const frames: ProjectGroupFrame[] = []
@@ -93,9 +95,11 @@ export function getVisibleProjectGroupFrames(args: {
     }
     const bottomInset =
       last.index === range.endIndex - 1
-        ? ranges.filter(
+        ? (args.getTrailingGap?.(last.index) ?? 0) +
+          ranges.filter(
             (parent) => parent.startIndex < range.startIndex && parent.endIndex === range.endIndex
-          ).length * 4
+          ).length *
+            4
         : 0
 
     frames.push({

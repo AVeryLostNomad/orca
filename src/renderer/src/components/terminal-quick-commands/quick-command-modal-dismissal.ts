@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useAppStore } from '@/store'
-import { probePtyRunningWork } from '@/components/terminal/pty-running-work-probe'
+import { probePtyRunningWork } from '@/components/terminal/tab-lifecycle/pty-running-work-probe'
 import { readTerminalPaneActiveInputState } from '@/components/terminal-pane/terminal-pane-active-input-state'
 
 const ESCAPE_PROBE_TIMEOUT_MS = 1_500

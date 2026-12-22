@@ -1,5 +1,5 @@
-import type { KeybindingActionId } from './keybindings'
-import type { WindowShortcutAction } from './window-shortcut-policy'
+import type { KeybindingActionId } from './keybindings/types'
+import type { WindowShortcutAction } from './keybindings/window-shortcut-policy'
 
 /** The keybinding row behind each resolved window shortcut action. */
 export function getWindowShortcutActionId(action: WindowShortcutAction): KeybindingActionId | null {
@@ -26,14 +26,12 @@ export function getWindowShortcutActionId(action: WindowShortcutAction): Keybind
       return 'sidebar.left.toggle'
     case 'toggleRightSidebar':
       return 'sidebar.right.toggle'
-    case 'openQuickOpen':
+    case 'toggleQuickOpen':
       return 'worktree.quickOpen'
     case 'toggleQuickCommandsMenu':
       return 'tab.openQuickCommandsMenu'
     case 'openNewWorkspace':
       return 'workspace.create'
-    case 'deleteCurrentWorkspace':
-      return 'workspace.delete'
     case 'openWorkspaceBoard':
       return 'workspace.openBoard'
     case 'openTasks':

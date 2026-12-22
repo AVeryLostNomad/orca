@@ -3,16 +3,16 @@
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { useStore, type StoreApi } from 'zustand'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AppState } from '@/store'
+import type { AppState } from '@/store/types'
 import type { WorkingDocumentId } from '@/store/slices/editor/working-document'
-import { getDiskBaselineSignature } from '../../../shared/disk-baseline-signature'
+import { getDiskBaselineSignature } from '../../../shared/file-write/disk-baseline-signature'
 import {
   createFakeEditorDisk,
   createUntitledNoteStore,
   type FakeEditorDisk
-} from './editor/editor-autosave-controller-test-fixture'
-import { retainGuardedDocument } from './editor/editor-save-guarded-disk-fixture'
-import { __clearSelfWriteRegistryForTests } from './editor/editor-self-write-registry'
+} from './editor/autosave/editor-autosave-controller-test-fixture'
+import { retainGuardedDocument } from './editor/save/queue/editor-save-guarded-disk-fixture'
+import { __clearSelfWriteRegistryForTests } from './editor/external-changes/editor-self-write-registry'
 
 const holder = vi.hoisted((): { store: StoreApi<AppState> | null } => ({ store: null }))
 
@@ -32,22 +32,29 @@ vi.mock('@/store', () => ({
     }
   )
 }))
-vi.mock('@/lib/connection-context', () => ({ getConnectionIdForFile: () => null }))
-vi.mock('./terminal/window-close-running-work', () => ({ assessWindowCloseRunningWork: vi.fn() }))
-vi.mock('./window-close-request-coordinator', () => ({
+vi.mock('@/lib/workspace/ownership/connection-context', () => ({
+  getConnectionIdForFile: () => null
+}))
+vi.mock('./terminal/tab-lifecycle/window-close-running-work', () => ({
+  assessWindowCloseRunningWork: vi.fn()
+}))
+vi.mock('../app-shell/shutdown/window-close-request-coordinator', () => ({
   runWithWindowCloseCheckpointScope: (fn: () => unknown) => fn()
 }))
-vi.mock('@/lib/shutdown-checkpoint-failure-toast', () => ({
+vi.mock('@/app-shell/shutdown/shutdown-checkpoint-failure-toast', () => ({
   showShutdownCheckpointFailureToast: vi.fn()
 }))
 
-const { attachEditorAutosaveController } = await import('./editor/editor-autosave-controller')
+const { attachEditorAutosaveController } =
+  await import('./editor/autosave/editor-autosave-controller')
 const { requestEditorDocumentSave, requestEditorTabClose } =
-  await import('./editor/editor-autosave')
-const { useTerminalEditorCloseFoundation } = await import('./use-terminal-editor-close-foundation')
-const { useTerminalEditorCloseQueue } = await import('./use-terminal-editor-close-queue')
+  await import('./editor/autosave/editor-autosave')
+const { useTerminalEditorCloseFoundation } =
+  await import('./terminal/workspace-files/use-terminal-editor-close-foundation')
+const { useTerminalEditorCloseQueue } =
+  await import('./terminal/workspace-files/use-terminal-editor-close-queue')
 const { useTerminalEditorCloseDialogActions } =
-  await import('./use-terminal-editor-close-dialog-actions')
+  await import('./terminal/workspace-files/use-terminal-editor-close-dialog-actions')
 
 const FILE_ID = '/repo/untitled.md'
 
@@ -59,12 +66,9 @@ function mountCloseQueue(store: StoreApi<AppState>) {
   const base = {
     activeWorktreeId: 'wt-1',
     openFiles: state.openFiles,
-    closeFile: (fileId: string) => store.getState().closeFile(fileId),
-    closeUnifiedTab: vi.fn(),
-    discardWorkingDocument: (id: WorkingDocumentId) => store.getState().discardWorkingDocument(id),
+    closeFile: store.getState().closeFile,
     setActiveFile: vi.fn(),
-    setActiveTabType: vi.fn(),
-    setActiveWorktree: vi.fn()
+    setActiveTabType: vi.fn()
   } as unknown as Base
   return renderHook(() => {
     const foundation = Object.assign({ ...base }, useTerminalEditorCloseFoundation(base))

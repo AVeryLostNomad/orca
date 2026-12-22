@@ -1,10 +1,16 @@
-import { useLayoutEffect } from 'react'
+import { useCallback, useLayoutEffect, useMemo } from 'react'
 import type React from 'react'
-import { elementScroll, useVirtualizer, type Virtualizer } from '@tanstack/react-virtual'
-import type { ProgrammaticScrollMarks } from '@/hooks/programmatic-scroll-marks'
-import { measureVirtualRowRetainingHiddenSize } from '@/hooks/virtualized-hidden-row-measurement'
-import type { DiffSection } from '../../diff-section-types'
-import { getDiffSectionRowEstimatedHeight } from '../../diff-section-layout'
+import {
+  elementScroll,
+  useVirtualizer,
+  type Range,
+  type Virtualizer
+} from '@tanstack/react-virtual'
+import { recomputeOn } from '@/lib/recompute-on'
+import type { ProgrammaticScrollMarks } from '@/lib/list-interaction/virtualized-scrolling/programmatic-scroll-marks'
+import { measureVirtualRowRetainingHiddenSize } from '@/lib/list-interaction/virtualized-hidden-row-measurement'
+import type { DiffSection } from '../../diff/sections/diff-section-types'
+import { getDiffSectionRowEstimatedHeight } from '../../diff/sections/diff-section-layout'
 import { getCombinedDiffRenderRange } from './combined-diff-render-range'
 
 const COMBINED_DIFF_OVERSCAN = 5
@@ -46,10 +52,32 @@ export function useCombinedDiffVirtualizer({
   sections: DiffSection[]
   sideBySide: boolean
 }): Virtualizer<HTMLDivElement, Element> {
-  const estimateSize = (index: number): number => {
-    const section = sections[index]
-    return section ? getDiffSectionRowEstimatedHeight(section, sectionHeights[index]) : 88
-  }
+  const estimateSize = useCallback(
+    (index: number): number => {
+      const section = sections[index]
+      return section ? getDiffSectionRowEstimatedHeight(section, sectionHeights[index]) : 88
+    },
+    [sectionHeights, sections]
+  )
+  const rangeExtractor = useCallback(
+    (range: Range) =>
+      getCombinedDiffRenderRange(
+        range,
+        estimateSize,
+        scrollContainerRef.current?.clientHeight ?? 0
+      ),
+    [estimateSize, scrollContainerRef]
+  )
+  // Prebuild keys per section change because TanStack requests every key on each measurement pass.
+  // Change callback identity with estimateSize so unmeasured rows re-estimate without dropping cached measurements.
+  const getItemKey = useMemo(
+    () =>
+      recomputeOn(
+        [estimateSize],
+        () => (index: number) => rowKeys[index] ?? `${index}:${generation}`
+      ),
+    [estimateSize, generation, rowKeys]
+  )
   const virtualizer = useVirtualizer({
     count: sections.length,
     getScrollElement: () => scrollContainerRef.current,
@@ -57,12 +85,7 @@ export function useCombinedDiffVirtualizer({
     // Retain known heights while rows are hidden or still awaiting their diff so anchors survive reopening.
     measureElement: measureCombinedDiffRow,
     // Offscreen Monaco sections render their full height; bound that work by pixels, too.
-    rangeExtractor: (range) =>
-      getCombinedDiffRenderRange(
-        range,
-        estimateSize,
-        scrollContainerRef.current?.clientHeight ?? 0
-      ),
+    rangeExtractor,
     overscan: COMBINED_DIFF_OVERSCAN,
     initialOffset: () => scrollOffsetRef.current,
     // Mark virtualizer scrolls so their events cannot be mistaken for user intent.
@@ -74,8 +97,7 @@ export function useCombinedDiffVirtualizer({
       }
       elementScroll(offset, options, instance)
     },
-    // Prebuild keys per section change because TanStack requests every key on each measurement pass.
-    getItemKey: (index) => rowKeys[index] ?? `${index}:${generation}`
+    getItemKey
   })
 
   // Publish onscreen indices after commit so retry can read them without making render impure or depending on the virtualizer.

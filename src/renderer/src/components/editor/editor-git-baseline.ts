@@ -1,5 +1,6 @@
-import { getDiskBaselineSignature } from './diff-content-signature'
-import type { DiffContent } from './editor-panel-content-types'
+import { withoutByteOrderMark } from '../../../../shared/text/byte-order-mark'
+import { getDiskBaselineSignature } from './diff/sections/diff-content-signature'
+import type { DiffContent } from './loading/editor-panel-content-types'
 
 export type EditorGitBaseline = {
   content: string
@@ -23,7 +24,8 @@ export function getTrustedEditorGitBaseline(
   }
 
   return {
-    content: diff.originalContent,
+    // Compared with Monaco's text, which never contains the file's BOM.
+    content: withoutByteOrderMark(diff.originalContent),
     identity: `git-head:${scope}`,
     version: getDiskBaselineSignature(diff.originalContent)
   }

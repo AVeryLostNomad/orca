@@ -1,33 +1,50 @@
 import { useCallback, useMemo } from 'react'
-import { getRelativePathInsideRoot } from '@/lib/path'
+import { folderRelativePathToIncludeGlob } from './file-explorer/content-search/file-search-include-pattern'
 import {
-  normalizeTreeRelativePath,
+  getRelativeAncestorDirs,
   toWorktreeRelativePath,
   treePathToAbsolute
 } from './file-explorer-tree-relative-paths'
-import type { FileTreeModelLike } from './use-file-explorer-tree-model'
+import type { FileExplorerLoadDirsOptions } from './use-file-explorer-dir-loads'
+import type { FileTreeModelLike } from './file-tree-model-like'
 
-/** Folder loader keyed by tree paths; the listing itself loads worktree-relative folders. */
+export type TreeDirLoader = (
+  treeDirs: readonly string[],
+  options?: FileExplorerLoadDirsOptions
+) => Promise<void>
+
+/**
+ * Folder loader keyed by tree paths; the listing itself loads worktree-relative folders. Unforced
+ * loads include the way down to the tree root, since a folder lands only below listed parents.
+ */
 export function useTreeRootDirLoader(
-  loadDirs: (relativeDirs: readonly string[]) => Promise<void>,
+  loadDirs: TreeDirLoader,
   treeRootPath: string | null,
   worktreePath: string | null
-): (treeDirs: readonly string[]) => Promise<void> {
+): TreeDirLoader {
   return useCallback(
-    (treeDirs: readonly string[]) =>
-      worktreePath && treeRootPath
-        ? loadDirs(
-            treeDirs.map((dir) =>
-              toWorktreeRelativePath(treePathToAbsolute(treeRootPath, dir), worktreePath)
-            )
-          )
-        : Promise.resolve(),
+    (treeDirs, options) => {
+      if (!worktreePath || !treeRootPath) {
+        return Promise.resolve()
+      }
+      const relativeDirs = treeDirs.map((dir) =>
+        toWorktreeRelativePath(treePathToAbsolute(treeRootPath, dir), worktreePath)
+      )
+      if (options?.force) {
+        return loadDirs(relativeDirs, options)
+      }
+      const scopeRoot = toWorktreeRelativePath(treeRootPath, worktreePath)
+      return loadDirs(
+        ['', ...getRelativeAncestorDirs(scopeRoot), scopeRoot, ...relativeDirs],
+        options
+      )
+    },
     [loadDirs, treeRootPath, worktreePath]
   )
 }
 
-/** Worktree-relative path of the single selected folder (read by the global "find in folder" shortcut). */
-export function useSelectedTreeFolderRelativePath(
+/** Include glob of the single selected folder (read by the global "find in folder" shortcut). */
+export function useSelectedTreeFolderIncludeGlob(
   model: FileTreeModelLike | null,
   selectedPaths: Set<string>,
   treeRootPath: string | null,
@@ -38,12 +55,15 @@ export function useSelectedTreeFolderRelativePath(
       return undefined
     }
     const selected = [...selectedPaths][0]
-    const treeRelative = getRelativePathInsideRoot(selected, treeRootPath)
+    const treeRelative = toWorktreeRelativePath(selected, treeRootPath)
     if (!treeRelative) {
       return undefined
     }
-    return model.getItem(normalizeTreeRelativePath(treeRelative))?.isDirectory()
-      ? toWorktreeRelativePath(selected, worktreePath)
+    return model.getItem(treeRelative)?.isDirectory()
+      ? folderRelativePathToIncludeGlob(
+          toWorktreeRelativePath(selected, worktreePath),
+          worktreePath
+        )
       : undefined
   }, [model, selectedPaths, treeRootPath, worktreePath])
 }

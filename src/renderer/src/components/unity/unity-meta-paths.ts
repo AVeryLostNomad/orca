@@ -1,4 +1,5 @@
-import { getRelativePathInsideRoot, normalizeRelativePath } from '@/lib/path'
+import { getRelativePathInsideRoot } from '@/lib/path'
+import { normalizeRelativePath } from '../../../../shared/file-access/cross-platform-path'
 
 /** Worktree-relative POSIX Unity roots ('' = the whole worktree) from absolute project roots. */
 export function toWorktreeRelativeUnityRoots(

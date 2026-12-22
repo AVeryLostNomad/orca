@@ -1,7 +1,7 @@
 import { BrowserWindow, Menu, clipboard, shell } from 'electron'
-import { normalizeExternalBrowserUrl } from '../../shared/browser-url'
+import { normalizeExternalBrowserUrl } from '../../shared/browser/navigation/browser-url'
 import { translateMain } from '../i18n/main-i18n'
-import { readContextMenuSpelling } from '../window/editable-context-menu'
+import { readContextMenuSpelling } from '../window/editing/editable-context-menu'
 
 type MenuItem = Electron.MenuItemConstructorOptions
 

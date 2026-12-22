@@ -81,11 +81,10 @@ export function useSourceControlStashEntryActions({
           ),
           { description: describeStashError(error) }
         )
-      } finally {
-        setIsMutatingStash(false)
-        await refreshActiveGitStatusAfterMutation()
-        void refreshStashes()
       }
+      setIsMutatingStash(false)
+      await refreshActiveGitStatusAfterMutation()
+      void refreshStashes()
     },
     [gitContext, isMutatingStash, refreshActiveGitStatusAfterMutation, refreshStashes]
   )
@@ -136,10 +135,9 @@ export function useSourceControlStashEntryActions({
           ),
           { description: describeStashError(error) }
         )
-      } finally {
-        setIsMutatingStash(false)
-        void refreshStashes()
       }
+      setIsMutatingStash(false)
+      void refreshStashes()
     },
     [gitContext, isMutatingStash, refreshStashes]
   )

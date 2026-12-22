@@ -1,59 +1,18 @@
-import { EventEmitter } from 'node:events'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
-const { execFileMock, execFileSyncMock, spawnMock } = vi.hoisted(() => ({
-  execFileMock: vi.fn(),
-  execFileSyncMock: vi.fn(),
-  spawnMock: vi.fn()
-}))
-
-vi.mock('node:child_process', () => ({
-  execFile: execFileMock,
-  execFileSync: execFileSyncMock,
-  spawn: spawnMock
-}))
-
-import { ghExecFileAsync } from './command-runner/gh-exec-file'
 import {
   gitCommitIdentitySubcommand,
   gitNetworkSubcommand,
-  setGhAccountEnvResolver,
+  invalidateGitAccountOnAuthFailure,
+  resolveGitAccountForCommand,
   setGitAccountCredentialResolver,
-  setGitAccountIdentityResolver
+  setGitAccountIdentityResolver,
+  withGitAccountEnv,
+  type GitAccountCredential
 } from './command-runner/github-account-env'
-import { gitExecFileAsync } from './command-runner/git-exec-file'
-import { gitSpawnAfterWindowsEnvironmentReady } from './command-runner/git-spawn'
-import { gitStreamStdout } from './command-runner/git-stream-stdout'
-import { _resetGitAdmissionForTests } from './command-runner/git-subprocess-admission'
-
-function createMockChild(): EventEmitter & { stdout: EventEmitter; stderr: EventEmitter } {
-  const child = new EventEmitter() as EventEmitter & { stdout: EventEmitter; stderr: EventEmitter }
-  child.stdout = new EventEmitter()
-  child.stderr = new EventEmitter()
-  return child
-}
-
-function environmentWithoutGitIdentity(): NodeJS.ProcessEnv {
-  const {
-    GIT_AUTHOR_NAME: _authorName,
-    GIT_AUTHOR_EMAIL: _authorEmail,
-    GIT_COMMITTER_NAME: _committerName,
-    GIT_COMMITTER_EMAIL: _committerEmail,
-    ...env
-  } = process.env
-  return env
-}
-
-// Reads git config injected via the GIT_CONFIG_COUNT/KEY/VALUE env protocol
-// back into ordered [key, value] pairs so tests can assert helper ordering.
-function readGitConfigEnvEntries(env: NodeJS.ProcessEnv): [string, string][] {
-  const count = Number.parseInt(env.GIT_CONFIG_COUNT ?? '0', 10)
-  const entries: [string, string][] = []
-  for (let i = 0; i < count; i++) {
-    entries.push([env[`GIT_CONFIG_KEY_${i}`] ?? '', env[`GIT_CONFIG_VALUE_${i}`] ?? ''])
-  }
-  return entries
-}
 
 describe('gitNetworkSubcommand', () => {
   it('identifies remote-touching subcommands, skipping global options', () => {
@@ -69,171 +28,6 @@ describe('gitNetworkSubcommand', () => {
     expect(gitNetworkSubcommand(['config', '--get', 'remote.pushDefault'])).toBeNull()
     expect(gitNetworkSubcommand(['-c', 'x=y', 'commit', '-m', 'fetch'])).toBeNull()
     expect(gitNetworkSubcommand([])).toBeNull()
-  })
-})
-
-describe('git account credential injection', () => {
-  const resolver = vi.fn()
-  const invalidator = vi.fn()
-
-  beforeEach(() => {
-    execFileMock.mockReset()
-    resolver.mockReset()
-    invalidator.mockReset()
-    setGitAccountCredentialResolver(resolver, invalidator)
-  })
-
-  afterEach(() => {
-    _resetGitAdmissionForTests()
-    setGitAccountCredentialResolver(null)
-    vi.restoreAllMocks()
-  })
-
-  function mockExecResult(error: Error | null = null): { env: () => NodeJS.ProcessEnv } {
-    let capturedEnv: NodeJS.ProcessEnv = {}
-    execFileMock.mockImplementation((_cmd, args: string[], options, callback) => {
-      // Fail only the network command; upstream probes local config (SSH policy) first.
-      const failed = gitNetworkSubcommand(args) ? error : null
-      if (failed || !error) {
-        capturedEnv = options.env
-      }
-      const child = createMockChild()
-      callback(failed, '', '')
-      queueMicrotask(() => child.emit('close', failed ? 1 : 0))
-      return child
-    })
-    return { env: () => capturedEnv }
-  }
-
-  it('injects the pinned credential helper for network subcommands', async () => {
-    resolver.mockResolvedValue({ ref: 'gh:github.com:me', token: 'tok-1', host: 'github.com' })
-    const captured = mockExecResult()
-
-    await gitExecFileAsync(['fetch', 'origin'], { cwd: '/repo' })
-
-    expect(resolver).toHaveBeenCalledWith('/repo')
-    const env = captured.env()
-    expect(env.ORCA_PINNED_GH_TOKEN).toBe('tok-1')
-    const helperEntries = readGitConfigEnvEntries(env).filter(
-      ([key]) => key === 'credential.https://github.com.helper'
-    )
-    expect(helperEntries[0]?.[1]).toBe('')
-    expect(helperEntries[1]?.[1]).toContain('$ORCA_PINNED_GH_TOKEN')
-  })
-
-  it('does not consult the resolver for local subcommands', async () => {
-    const captured = mockExecResult()
-
-    await gitExecFileAsync(['status', '--porcelain'], { cwd: '/repo' })
-
-    expect(resolver).not.toHaveBeenCalled()
-    expect(captured.env().ORCA_PINNED_GH_TOKEN).toBeUndefined()
-  })
-
-  it('leaves the env untouched for unpinned repos', async () => {
-    resolver.mockResolvedValue(null)
-    const captured = mockExecResult()
-
-    await gitExecFileAsync(['push', 'origin', 'HEAD'], { cwd: '/repo' })
-
-    expect(captured.env().ORCA_PINNED_GH_TOKEN).toBeUndefined()
-    expect(
-      readGitConfigEnvEntries(captured.env()).some(([key]) => key.startsWith('credential.https://'))
-    ).toBe(false)
-  })
-
-  it('invalidates the cached token when the push fails authentication', async () => {
-    resolver.mockResolvedValue({ ref: 'pat:id-1', token: 'tok-stale', host: 'github.com' })
-    mockExecResult(new Error('fatal: Authentication failed for https://github.com/me/repo.git/'))
-
-    await expect(gitExecFileAsync(['push', 'origin', 'HEAD'], { cwd: '/repo' })).rejects.toThrow(
-      'Authentication failed'
-    )
-    expect(invalidator).toHaveBeenCalledWith('pat:id-1')
-  })
-
-  it('does not invalidate on non-auth failures', async () => {
-    resolver.mockResolvedValue({ ref: 'pat:id-1', token: 'tok-1', host: 'github.com' })
-    mockExecResult(new Error('fatal: Could not resolve host: github.com'))
-
-    await expect(gitExecFileAsync(['pull'], { cwd: '/repo' })).rejects.toThrow('resolve host')
-    expect(invalidator).not.toHaveBeenCalled()
-  })
-})
-
-describe('gh account injection', () => {
-  const resolver = vi.fn()
-  const invalidator = vi.fn()
-
-  beforeEach(() => {
-    spawnMock.mockReset()
-    resolver.mockReset()
-    invalidator.mockReset()
-    setGhAccountEnvResolver(resolver, invalidator)
-  })
-
-  afterEach(() => {
-    setGhAccountEnvResolver(null)
-    vi.restoreAllMocks()
-  })
-
-  it('injects the selected account into the real gh executor without overriding explicit tokens', async () => {
-    resolver.mockResolvedValue({ ref: 'gh:github.com:work', token: 'selected-token' })
-    let capturedEnv: NodeJS.ProcessEnv = {}
-    spawnMock.mockImplementation((_cmd, _args, options) => {
-      capturedEnv = options.env
-      const child = createMockChild()
-      queueMicrotask(() => child.emit('close', 0))
-      return child
-    })
-
-    await ghExecFileAsync(['repo', 'view'], { cwd: '/repo' })
-    expect(capturedEnv.GH_TOKEN).toBe('selected-token')
-
-    await ghExecFileAsync(['repo', 'view'], {
-      cwd: '/repo',
-      env: { GH_TOKEN: 'explicit-token' }
-    })
-    expect(capturedEnv.GH_TOKEN).toBe('explicit-token')
-  })
-})
-
-describe('streamed and spawned Git account injection', () => {
-  const resolver = vi.fn()
-
-  beforeEach(() => {
-    spawnMock.mockReset()
-    resolver.mockReset()
-    setGitAccountCredentialResolver(resolver)
-  })
-
-  afterEach(() => {
-    _resetGitAdmissionForTests()
-    setGitAccountCredentialResolver(null)
-    vi.restoreAllMocks()
-  })
-
-  it('injects the selected credential into clone spawning and streamed network Git', async () => {
-    resolver.mockResolvedValue({ ref: 'pat:work', token: 'selected-token', host: 'github.com' })
-    const cloneChild = createMockChild()
-    spawnMock.mockReturnValueOnce(cloneChild)
-    await gitSpawnAfterWindowsEnvironmentReady(['clone', 'https://github.com/o/r.git'], {
-      cwd: '/repo',
-      stdio: ['ignore', 'pipe', 'pipe']
-    })
-    expect(spawnMock.mock.calls[0]?.[2]?.env?.ORCA_PINNED_GH_TOKEN).toBe('selected-token')
-    cloneChild.emit('close', 0)
-
-    const streamChild = createMockChild()
-    spawnMock.mockImplementationOnce(() => {
-      queueMicrotask(() => streamChild.emit('close', 0))
-      return streamChild
-    })
-    await gitStreamStdout(['ls-remote', 'origin'], {
-      cwd: '/repo',
-      onStdout: () => {}
-    })
-    expect(spawnMock.mock.calls[1]?.[2]?.env?.ORCA_PINNED_GH_TOKEN).toBe('selected-token')
   })
 })
 
@@ -253,84 +47,147 @@ describe('gitCommitIdentitySubcommand', () => {
   })
 })
 
-describe('git account commit identity injection', () => {
+describe('git network commands in a project with its own account', () => {
+  const resolver = vi.fn<(cwd: string | undefined) => Promise<GitAccountCredential | null>>()
+  const invalidator = vi.fn()
+  let dir = ''
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'orca-git-account-'))
+    resolver.mockReset()
+    invalidator.mockReset()
+    setGitAccountCredentialResolver(resolver, invalidator)
+  })
+
+  afterEach(() => {
+    setGitAccountCredentialResolver(null)
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  /** Asks real git for github.com credentials on a machine that is signed in to another account. */
+  async function fillCredential(): Promise<{ ok: boolean; stdout: string; stderr: string }> {
+    const globalConfig = join(dir, 'gitconfig')
+    writeFileSync(
+      globalConfig,
+      '[credential]\n\thelper = "!f() { echo username=other; echo password=other-token; }; f"\n'
+    )
+    const account = await resolveGitAccountForCommand(['fetch', 'origin'], '/repo', undefined)
+    const { env } = withGitAccountEnv(
+      {
+        env: {
+          ...process.env,
+          GIT_CONFIG_GLOBAL: globalConfig,
+          GIT_CONFIG_NOSYSTEM: '1',
+          GIT_TERMINAL_PROMPT: '0'
+        }
+      },
+      account
+    )
+    const { status, stdout, stderr } = spawnSync('git', ['credential', 'fill'], {
+      env,
+      input: 'protocol=https\nhost=github.com\n\n',
+      encoding: 'utf8'
+    })
+    return { ok: status === 0, stdout, stderr }
+  }
+
+  it("answers git with the project's account ahead of the machine's own login", async () => {
+    resolver.mockResolvedValue({
+      ref: 'gh:github.com:me',
+      token: 'tok-1',
+      host: 'github.com',
+      account: 'me'
+    })
+
+    const { stdout } = await fillCredential()
+
+    expect(resolver).toHaveBeenCalledWith('/repo')
+    expect(stdout).toContain('password=tok-1')
+  })
+
+  it('refuses instead of using another login when the account is unavailable', async () => {
+    resolver.mockResolvedValue({
+      ref: 'gh:github.com:me',
+      token: null,
+      host: 'github.com',
+      account: 'me'
+    })
+
+    const result = await fillCredential()
+
+    expect(result.ok).toBe(false)
+    expect(result.stdout).not.toContain('other-token')
+    expect(result.stderr).toContain('me@github.com')
+  })
+
+  it("uses the machine's login for projects without an account", async () => {
+    resolver.mockResolvedValue(null)
+
+    expect((await fillCredential()).stdout).toContain('password=other-token')
+  })
+
+  it('does not look up an account for local commands', async () => {
+    await resolveGitAccountForCommand(['status', '--porcelain'], '/repo', undefined)
+
+    expect(resolver).not.toHaveBeenCalled()
+  })
+
+  it('drops the cached token only when GitHub refused it', async () => {
+    resolver.mockResolvedValue({
+      ref: 'pat:id-1',
+      token: 'tok-stale',
+      host: 'github.com',
+      account: 'work'
+    })
+    const account = await resolveGitAccountForCommand(['push'], '/repo', undefined)
+
+    invalidateGitAccountOnAuthFailure(new Error('fatal: Could not resolve host'), account)
+    expect(invalidator).not.toHaveBeenCalled()
+
+    invalidateGitAccountOnAuthFailure(new Error('fatal: Authentication failed for …'), account)
+    expect(invalidator).toHaveBeenCalledWith('pat:id-1')
+  })
+})
+
+describe('commit identity in a project with its own account', () => {
   const identityResolver = vi.fn()
 
   beforeEach(() => {
-    execFileMock.mockReset()
     identityResolver.mockReset()
     setGitAccountIdentityResolver(identityResolver)
   })
 
   afterEach(() => {
-    _resetGitAdmissionForTests()
     setGitAccountIdentityResolver(null)
-    vi.restoreAllMocks()
   })
 
-  function mockExecSuccess(): { env: () => NodeJS.ProcessEnv } {
-    let capturedEnv: NodeJS.ProcessEnv = {}
-    execFileMock.mockImplementation((_cmd, _args, opts, callback) => {
-      capturedEnv = opts.env
-      const child = createMockChild()
-      callback(null, '', '')
-      queueMicrotask(() => child.emit('close', 0))
-      return child
-    })
-    return { env: () => capturedEnv }
+  async function commitEnv(callerEnv: NodeJS.ProcessEnv): Promise<NodeJS.ProcessEnv> {
+    const account = await resolveGitAccountForCommand(['commit', '-m', 'msg'], '/repo', callerEnv)
+    return withGitAccountEnv({ env: callerEnv }, account).env
   }
 
-  it('injects author and committer env for commits in pinned repos', async () => {
-    identityResolver.mockResolvedValue({
-      name: 'Me Myself',
-      email: '42+me@users.noreply.github.com'
+  it('sets author and committer', async () => {
+    identityResolver.mockResolvedValue({ name: 'Me Myself', email: 'me@example.com' })
+
+    expect(await commitEnv({ PATH: '/bin' })).toMatchObject({
+      GIT_AUTHOR_NAME: 'Me Myself',
+      GIT_AUTHOR_EMAIL: 'me@example.com',
+      GIT_COMMITTER_NAME: 'Me Myself',
+      GIT_COMMITTER_EMAIL: 'me@example.com'
     })
-    const captured = mockExecSuccess()
-
-    await gitExecFileAsync(['commit', '-m', 'msg'], { cwd: '/repo' })
-
-    expect(identityResolver).toHaveBeenCalledWith('/repo')
-    const env = captured.env()
-    expect(env.GIT_AUTHOR_NAME).toBe('Me Myself')
-    expect(env.GIT_AUTHOR_EMAIL).toBe('42+me@users.noreply.github.com')
-    expect(env.GIT_COMMITTER_NAME).toBe('Me Myself')
-    expect(env.GIT_COMMITTER_EMAIL).toBe('42+me@users.noreply.github.com')
   })
 
-  it('does not consult the resolver for non-committing subcommands', async () => {
-    const captured = mockExecSuccess()
+  it('keeps an identity the caller chose', async () => {
+    const env = { GIT_AUTHOR_EMAIL: 'explicit@example.com' }
 
-    await gitExecFileAsync(['status', '--porcelain'], {
-      cwd: '/repo',
-      env: environmentWithoutGitIdentity()
-    })
-
+    expect(await commitEnv(env)).toBe(env)
     expect(identityResolver).not.toHaveBeenCalled()
-    expect(captured.env().GIT_AUTHOR_NAME).toBeUndefined()
   })
 
-  it('caller-provided identity env wins over the pin', async () => {
-    const captured = mockExecSuccess()
-
-    await gitExecFileAsync(['commit', '-m', 'msg'], {
-      cwd: '/repo',
-      env: { ...environmentWithoutGitIdentity(), GIT_AUTHOR_EMAIL: 'explicit@example.com' }
-    })
-
-    expect(identityResolver).not.toHaveBeenCalled()
-    expect(captured.env().GIT_AUTHOR_EMAIL).toBe('explicit@example.com')
-  })
-
-  it('leaves identity env untouched for unpinned repos', async () => {
+  it('leaves the environment alone for projects without an account', async () => {
     identityResolver.mockResolvedValue(null)
-    const captured = mockExecSuccess()
+    const env = { PATH: '/bin' }
 
-    await gitExecFileAsync(['commit', '-m', 'msg'], {
-      cwd: '/repo',
-      env: environmentWithoutGitIdentity()
-    })
-
-    expect(captured.env().GIT_AUTHOR_NAME).toBeUndefined()
-    expect(captured.env().GIT_COMMITTER_EMAIL).toBeUndefined()
+    expect(await commitEnv(env)).toBe(env)
   })
 })

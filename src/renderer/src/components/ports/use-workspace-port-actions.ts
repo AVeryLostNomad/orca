@@ -1,17 +1,18 @@
 import { useCallback } from 'react'
 import { toast } from 'sonner'
 import { useAppStore } from '@/store'
-import { useWorktreeRuntimeTarget } from '@/runtime/use-worktree-runtime-target'
+import { appStoreActions } from '@/store/actions'
+import { useWorktreeRuntimeTarget } from '@/runtime/rpc/targets/use-worktree-runtime-target'
 import {
   canStopWorkspacePort,
   killWorkspacePortForTarget,
   openWorkspacePortInBrowser,
   refreshWorkspacePortScanAfterStop
-} from '@/lib/workspace-port-actions'
-import { useLocalhostLabelRouteForPort } from '@/lib/workspace-port-localhost-label-selector'
-import { addressForPort } from '@/lib/workspace-port-urls'
+} from '@/lib/workspace-ports/workspace-port-actions'
+import { useLocalhostLabelRouteForPort } from '@/lib/workspace-ports/workspace-port-localhost-label-selector'
+import { addressForPort } from '@/lib/workspace-ports/workspace-port-urls'
 import { translate } from '@/i18n/i18n'
-import type { WorkspacePort } from '../../../../shared/workspace-ports'
+import type { WorkspacePort } from '../../../../shared/workspace/ports/workspace-ports'
 
 /** Open / copy / stop for one listening port, shared by menu-style port surfaces. */
 export function useWorkspacePortActions(port: WorkspacePort): {
@@ -22,11 +23,11 @@ export function useWorkspacePortActions(port: WorkspacePort): {
   address: string
 } {
   const localhostLabelRoute = useLocalhostLabelRouteForPort(port)
-  const createBrowserTab = useAppStore((s) => s.createBrowserTab)
-  const setRemoteBrowserPageHandle = useAppStore((s) => s.setRemoteBrowserPageHandle)
-  const replaceWorkspacePortScans = useAppStore((s) => s.replaceWorkspacePortScans)
-  const setWorkspacePortScanRefreshing = useAppStore((s) => s.setWorkspacePortScanRefreshing)
-  const recordFeatureInteraction = useAppStore((s) => s.recordFeatureInteraction)
+  const createBrowserTab = appStoreActions.createBrowserTab
+  const setRemoteBrowserPageHandle = appStoreActions.setRemoteBrowserPageHandle
+  const replaceWorkspacePortScans = appStoreActions.replaceWorkspacePortScans
+  const setWorkspacePortScanRefreshing = appStoreActions.setWorkspacePortScanRefreshing
+  const recordFeatureInteraction = appStoreActions.recordFeatureInteraction
   const runtimeTarget = useWorktreeRuntimeTarget(
     port.kind === 'workspace' ? port.owner.worktreeId : null
   )

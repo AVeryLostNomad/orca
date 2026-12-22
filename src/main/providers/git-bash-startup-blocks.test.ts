@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { GIT_BASH_FAST_GIT_PS1_BLOCK, GIT_BASH_PRE_PROFILE_BLOCK } from './git-bash-startup-blocks'
-import { getBashShellReadyRcfileContent } from './local-pty-shell-ready-bash-rcfile'
+import { getBashShellReadyRcfileContent } from './local-pty/local-pty-shell-ready-bash-rcfile'
 
 const bashAvailable = spawnSync('bash', ['-c', 'exit 0']).status === 0
 const gitAvailable = spawnSync('git', ['--version']).status === 0

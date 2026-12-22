@@ -19,12 +19,14 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
-import { useAppStore } from '@/store'
-import { translate } from '@/i18n/i18n'
-import { extractIpcErrorMessage } from '@/lib/ipc-error'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { appStoreActions } from '@/store/actions'
+import { useTranslate } from '@/i18n/use-translate'
+import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
+import { extractIpcErrorMessage } from '@/runtime/errors/ipc-error'
 import { formatGithubAccountRef } from '../../../../shared/github/github-account-ref'
 import type { PrototypeGithubVisibility } from '../../../../shared/prototype-types'
-import { joinCreateProjectPath } from './create-project-defaults'
+import { joinCreateProjectPath } from './project-admission/create/create-project-defaults'
 import { promotePrototypeToProject } from './prototype-actions'
 import { useCreateProjectGithubAccount } from './useCreateProjectGithubAccount'
 
@@ -32,13 +34,27 @@ function toProjectDirName(displayName: string): string {
   return displayName.trim().toLowerCase().replace(/\s+/g, '-')
 }
 
+async function promotePrototypeOrGetError(
+  args: Parameters<typeof promotePrototypeToProject>[0]
+): Promise<string | null> {
+  try {
+    const result = await promotePrototypeToProject(args)
+    return 'error' in result ? result.error : null
+  } catch (error) {
+    return extractIpcErrorMessage(error, String(error))
+  }
+}
+
 const PromotePrototypeDialog = React.memo(function PromotePrototypeDialog() {
-  const activeModal = useAppStore((s) => s.activeModal)
-  const modalData = useAppStore((s) => s.modalData)
-  const closeModal = useAppStore((s) => s.closeModal)
+  const t = useTranslate()
+  useUiLanguageRevision()
+  const activeModal = useAppStoreKey('activeModal')
+  const modalData = useAppStoreKey('modalData')
+  const closeModal = appStoreActions.closeModal
   const repoId = typeof modalData.repoId === 'string' ? modalData.repoId : ''
-  const prototypeName = useAppStore(
-    (s) => s.repos.find((repo) => repo.id === repoId && repo.isPrototype)?.displayName ?? ''
+  const prototypeName = useAppStoreKey(
+    'repos',
+    (repos) => repos.find((repo) => repo.id === repoId && repo.isPrototype)?.displayName ?? ''
   )
   const isOpen = activeModal === 'promote-prototype'
 
@@ -86,24 +102,19 @@ const PromotePrototypeDialog = React.memo(function PromotePrototypeDialog() {
     }
     setIsPromoting(true)
     setError(null)
-    try {
-      const result = await promotePrototypeToProject({
-        repoId,
-        parentPath,
-        name,
-        publishToGithub: willPublish,
-        githubVisibility: visibility,
-        githubAccountRef: willPublish ? githubAccountRef : null
-      })
-      if ('error' in result) {
-        setError(result.error)
-        return
-      }
+    const failure = await promotePrototypeOrGetError({
+      repoId,
+      parentPath,
+      name,
+      publishToGithub: willPublish,
+      githubVisibility: visibility,
+      githubAccountRef: willPublish ? githubAccountRef : null
+    })
+    setIsPromoting(false)
+    if (failure === null) {
       closeModal()
-    } catch (err) {
-      setError(extractIpcErrorMessage(err, String(err)))
-    } finally {
-      setIsPromoting(false)
+    } else {
+      setError(failure)
     }
   }, [canSubmit, closeModal, githubAccountRef, name, parentPath, repoId, visibility, willPublish])
 
@@ -125,13 +136,10 @@ const PromotePrototypeDialog = React.memo(function PromotePrototypeDialog() {
       <DialogContent className="max-w-md sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="text-sm">
-            {translate(
-              'auto.components.sidebar.PromotePrototypeDialog.title',
-              'Promote to Project'
-            )}
+            {t('auto.components.sidebar.PromotePrototypeDialog.title', 'Promote to Project')}
           </DialogTitle>
           <DialogDescription className="text-xs">
-            {translate(
+            {t(
               'auto.components.sidebar.PromotePrototypeDialog.description',
               'Moves {{name}} out of the prototypes folder and keeps it as a regular project. Its open terminals will close.',
               { name: prototypeName }
@@ -148,7 +156,7 @@ const PromotePrototypeDialog = React.memo(function PromotePrototypeDialog() {
         >
           <div className="space-y-1">
             <Label htmlFor="promote-prototype-name">
-              {translate('auto.components.sidebar.PromotePrototypeDialog.name', 'Name')}
+              {t('auto.components.sidebar.PromotePrototypeDialog.name', 'Name')}
             </Label>
             <Input
               id="promote-prototype-name"
@@ -167,7 +175,7 @@ const PromotePrototypeDialog = React.memo(function PromotePrototypeDialog() {
 
           <div className="space-y-1">
             <Label htmlFor="promote-prototype-location">
-              {translate('auto.components.sidebar.PromotePrototypeDialog.location', 'Location')}
+              {t('auto.components.sidebar.PromotePrototypeDialog.location', 'Location')}
             </Label>
             <div className="flex gap-2">
               <Input
@@ -187,7 +195,7 @@ const PromotePrototypeDialog = React.memo(function PromotePrototypeDialog() {
                 onClick={() => void handleBrowse()}
                 disabled={isPromoting}
               >
-                {translate('auto.components.sidebar.PromotePrototypeDialog.browse', 'Browse…')}
+                {t('auto.components.sidebar.PromotePrototypeDialog.browse', 'Browse…')}
               </Button>
             </div>
             {targetPreview ? (
@@ -200,7 +208,7 @@ const PromotePrototypeDialog = React.memo(function PromotePrototypeDialog() {
           {githubAccountsLoading ? (
             <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
               <Loader2 className="size-3 animate-spin" />
-              {translate(
+              {t(
                 'auto.components.sidebar.AddRepoCreateStep.github_accounts_checking',
                 'Checking GitHub accounts…'
               )}
@@ -215,7 +223,7 @@ const PromotePrototypeDialog = React.memo(function PromotePrototypeDialog() {
                   disabled={isPromoting}
                 />
                 <Label htmlFor="promote-prototype-publish" className="font-normal">
-                  {translate(
+                  {t(
                     'auto.components.sidebar.PromotePrototypeDialog.publish',
                     'Create a GitHub repository and push'
                   )}
@@ -231,7 +239,7 @@ const PromotePrototypeDialog = React.memo(function PromotePrototypeDialog() {
                     >
                       <SelectTrigger className="min-w-0 flex-1" size="sm">
                         <SelectValue
-                          placeholder={translate(
+                          placeholder={t(
                             'auto.components.sidebar.AddRepoCreateStep.github_account_placeholder',
                             'Choose an account'
                           )}
@@ -263,16 +271,10 @@ const PromotePrototypeDialog = React.memo(function PromotePrototypeDialog() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="private">
-                        {translate(
-                          'auto.components.sidebar.PromotePrototypeDialog.private',
-                          'Private'
-                        )}
+                        {t('auto.components.sidebar.PromotePrototypeDialog.private', 'Private')}
                       </SelectItem>
                       <SelectItem value="public">
-                        {translate(
-                          'auto.components.sidebar.PromotePrototypeDialog.public',
-                          'Public'
-                        )}
+                        {t('auto.components.sidebar.PromotePrototypeDialog.public', 'Public')}
                       </SelectItem>
                     </SelectContent>
                   </Select>
@@ -281,7 +283,7 @@ const PromotePrototypeDialog = React.memo(function PromotePrototypeDialog() {
             </div>
           ) : (
             <p className="text-[11px] text-muted-foreground">
-              {translate(
+              {t(
                 'auto.components.sidebar.PromotePrototypeDialog.noGithub',
                 'Connect a GitHub account with `gh auth login` to publish automatically.'
               )}
@@ -297,11 +299,11 @@ const PromotePrototypeDialog = React.memo(function PromotePrototypeDialog() {
               onClick={() => handleOpenChange(false)}
               disabled={isPromoting}
             >
-              {translate('auto.components.sidebar.PromotePrototypeDialog.cancel', 'Cancel')}
+              {t('auto.components.sidebar.PromotePrototypeDialog.cancel', 'Cancel')}
             </Button>
             <Button type="submit" disabled={!canSubmit}>
               {isPromoting ? <Loader2 className="size-3.5 animate-spin" /> : null}
-              {translate('auto.components.sidebar.PromotePrototypeDialog.promote', 'Promote')}
+              {t('auto.components.sidebar.PromotePrototypeDialog.promote', 'Promote')}
             </Button>
           </DialogFooter>
         </form>

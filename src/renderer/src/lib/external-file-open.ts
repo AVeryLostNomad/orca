@@ -1,9 +1,9 @@
 import { toast } from 'sonner'
 import { useAppStore } from '@/store'
 import { translate } from '@/i18n/i18n'
-import { captureEditorFileDropOpen } from '@/components/editor/editor-dropped-file-open'
+import { captureEditorFileDropOpen } from '@/components/editor/file-drop/editor-dropped-file-open'
 
-export { getEditorFileDropOperationContext } from '@/components/editor/editor-dropped-file-open'
+export { getEditorFileDropOperationContext } from '@/components/editor/file-drop/editor-dropped-file-open'
 
 /**
  * Opens OS "open with" paths as editor tabs in the active workspace. Reuses the editor drop

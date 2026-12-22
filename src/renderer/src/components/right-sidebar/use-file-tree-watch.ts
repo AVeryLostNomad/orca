@@ -1,69 +1,30 @@
-import { useEffect, useRef } from 'react'
-import type { FsChangedPayload } from '../../../../shared/filesystem-entry-types'
-import { normalizeRuntimePathForComparison } from '../../../../shared/cross-platform-path'
-import { useAppStore } from '@/store'
+import { useEffect, useLayoutEffect, useRef } from 'react'
+import type { FsChangedPayload } from '../../../../shared/file-watch/filesystem-change-event'
+import { normalizeRuntimePathForComparison } from '../../../../shared/file-access/cross-platform-path'
+import { useAppStoreFields } from '@/store/use-app-store-keys'
+import { workspaceOwnerKeys } from '@/lib/workspace/ownership/worktree-runtime-owner-state'
+import type { FileExplorerOperationOwner } from './file-explorer/tree/file-explorer-types'
 import {
-  isWorktreeCatchUpPayload,
-  ORCA_WORKTREE_FILE_CHANGE_EVENT
-} from '@/hooks/worktree-file-change-event'
-import {
-  selectDetectedWorktreesByRepo,
-  selectFolderWorkspaces,
-  selectWorktreesByRepo
-} from '@/store/workspace-record-selectors'
-import {
-  getFileExplorerOperationOwnerFromState,
-  type FileExplorerOwnerState
-} from './file-explorer-operation-owner'
-import type { FileExplorerOperationOwner } from './file-explorer-types'
+  getFileExplorerWatchConnectionId,
+  getFileExplorerWatchRuntimeEnvironmentId,
+  subscribeFileExplorerWatch
+} from './file-explorer/watching/file-explorer-watch-transport'
+import { useWindowsDriveFocusRefresh } from './file-explorer/watching/file-explorer-windows-drive-focus-refresh'
 import {
   mapFsEventsToTreeFileMutations,
   type FileExplorerTreeFileMutation
 } from './file-explorer-tree-watch-mutations'
-import { scopeFsEventsToLoadedDirs } from './file-explorer-loaded-dir-scope'
+import { listFsEventParentDirs, scopeFsEventsToLoadedDirs } from './file-explorer-loaded-dir-scope'
 import { useFileTreeLinkWatches } from './use-file-tree-link-watches'
 
 const WATCH_FLUSH_RETRY_MS = 200
-
-type FileTreeWatchRequiredField =
-  | 'settings'
-  | 'repos'
-  | 'worktreesByRepo'
-  | 'detectedWorktreesByRepo'
-  | 'folderWorkspaces'
-
-type FileTreeWatchOwnerState = Pick<FileExplorerOwnerState, FileTreeWatchRequiredField> &
-  Partial<Omit<FileExplorerOwnerState, FileTreeWatchRequiredField>>
-
-export function getFileTreeWatchRuntimeEnvironmentId(
-  state: FileTreeWatchOwnerState,
-  activeWorktreeId: string | null,
-  expectedOwner?: FileExplorerOperationOwner
-): string | null | undefined {
-  const ownerState: FileExplorerOwnerState = {
-    activeWorktreeId: state.activeWorktreeId,
-    activeWorkspaceExecutionHostId: state.activeWorkspaceExecutionHostId,
-    settings: state.settings,
-    repos: state.repos,
-    worktreesByRepo: selectWorktreesByRepo(state),
-    detectedWorktreesByRepo: selectDetectedWorktreesByRepo(state) ?? {},
-    folderWorkspaces: selectFolderWorkspaces(state) ?? [],
-    projectGroups: state.projectGroups ?? [],
-    restoredRuntimeHostIdByWorkspaceSessionKey:
-      state.restoredRuntimeHostIdByWorkspaceSessionKey ?? {}
-  }
-  const owner = getFileExplorerOperationOwnerFromState(ownerState, activeWorktreeId)
-  if (expectedOwner && JSON.stringify(owner) !== JSON.stringify(expectedOwner)) {
-    return undefined
-  }
-  return owner.kind === 'runtime'
-    ? owner.environmentId
-    : owner.kind === 'unresolved'
-      ? undefined
-      : null
-}
+/** Folders re-read together for a burst of events that do not say what they created. */
+const DIR_REREAD_DEBOUNCE_MS = 50
+/** Past this many folders one refresh of everything listed costs less than separate re-reads. */
+const MAX_REREAD_DIRS = 32
 
 type UseFileTreeWatchParams = {
+  /** Stays on while search results cover the tree, so returning needs no relist. */
   enabled: boolean
   activeWorktreeId: string | null
   worktreePath: string | null
@@ -75,7 +36,9 @@ type UseFileTreeWatchParams = {
   /** New identity whenever the listing changes. */
   listingVersion: object
   applyExternalFileMutations: (mutations: readonly FileExplorerTreeFileMutation[]) => void
-  refreshFileList: () => void
+  /** Re-reads listed folders (worktree-relative). */
+  rereadDirs: (relativeDirs: readonly string[]) => void
+  refreshLoadedDirs: () => Promise<void>
 }
 
 /**
@@ -95,24 +58,32 @@ export function useFileTreeWatch({
   isDirLoaded,
   listingVersion,
   applyExternalFileMutations,
-  refreshFileList
+  rereadDirs,
+  refreshLoadedDirs
 }: UseFileTreeWatchParams): void {
   // Why: subscriptions follow the selected worktree; host focus is only a
   // legacy default, not an ownership signal.
-  const activeRuntimeEnvironmentId = useAppStore((s) =>
-    getFileTreeWatchRuntimeEnvironmentId(s, activeWorktreeId, operationOwner)
+  const activeRuntimeEnvironmentId = useAppStoreFields(workspaceOwnerKeys, (s) =>
+    getFileExplorerWatchRuntimeEnvironmentId(s, activeWorktreeId, operationOwner)
+  )
+  const watchConnectionId = useAppStoreFields(workspaceOwnerKeys, (s) =>
+    getFileExplorerWatchConnectionId(s, activeWorktreeId, operationOwner)
   )
 
   const isInteractionActiveRef = useRef(isInteractionActive)
-  isInteractionActiveRef.current = isInteractionActive
   const getKnownFilesRef = useRef(getKnownFiles)
-  getKnownFilesRef.current = getKnownFiles
   const isDirLoadedRef = useRef(isDirLoaded)
-  isDirLoadedRef.current = isDirLoaded
   const applyRef = useRef(applyExternalFileMutations)
-  applyRef.current = applyExternalFileMutations
-  const refreshRef = useRef(refreshFileList)
-  refreshRef.current = refreshFileList
+  const rereadDirsRef = useRef(rereadDirs)
+  const refreshRef = useRef(refreshLoadedDirs)
+  useLayoutEffect(() => {
+    isInteractionActiveRef.current = isInteractionActive
+    getKnownFilesRef.current = getKnownFiles
+    isDirLoadedRef.current = isDirLoaded
+    applyRef.current = applyExternalFileMutations
+    rereadDirsRef.current = rereadDirs
+    refreshRef.current = refreshLoadedDirs
+  })
   const isLinkWatchRoot = useFileTreeLinkWatches({
     enabled,
     activeWorktreeId,
@@ -120,6 +91,11 @@ export function useFileTreeWatch({
     isLocal: operationOwner?.kind === 'local',
     isDirLoaded,
     listingVersion
+  })
+  useWindowsDriveFocusRefresh({
+    worktreePath: enabled ? worktreePath : null,
+    runtimeEnvironmentId: activeRuntimeEnvironmentId,
+    refreshTreeRef: refreshRef
   })
 
   useEffect(() => {
@@ -135,16 +111,43 @@ export function useFileTreeWatch({
     let disposed = false
     const deferred: FsChangedPayload[] = []
     let flushTimer: ReturnType<typeof setTimeout> | null = null
+    let rereadTimer: ReturnType<typeof setTimeout> | null = null
+    const dirsToReread = new Set<string>()
+
+    const scheduleReread = (dirs: readonly string[]): void => {
+      for (const dir of dirs) {
+        dirsToReread.add(dir)
+      }
+      if (rereadTimer !== null) {
+        return
+      }
+      rereadTimer = setTimeout(() => {
+        rereadTimer = null
+        const pending = [...dirsToReread]
+        dirsToReread.clear()
+        if (pending.length > MAX_REREAD_DIRS) {
+          void refreshRef.current()
+        } else {
+          rereadDirsRef.current(pending)
+        }
+      }, DIR_REREAD_DEBOUNCE_MS)
+    }
 
     const process = (payload: FsChangedPayload): void => {
+      // Why: churn inside never-listed folders must not force a relist.
+      const scoped = scopeFsEventsToLoadedDirs(payload, currentWorktreePath, isDirLoadedRef.current)
       const { mutations, needsFullRelist } = mapFsEventsToTreeFileMutations({
-        // Why: churn inside never-listed folders must not force a relist.
-        payload: scopeFsEventsToLoadedDirs(payload, currentWorktreePath, isDirLoadedRef.current),
+        payload: scoped,
         worktreePath: currentWorktreePath,
         files: getKnownFilesRef.current()
       })
       if (needsFullRelist) {
-        refreshRef.current()
+        const dirs = listFsEventParentDirs(scoped, currentWorktreePath)
+        if (dirs) {
+          scheduleReread(dirs)
+        } else {
+          void refreshRef.current()
+        }
         return
       }
       if (mutations.length > 0) {
@@ -193,7 +196,7 @@ export function useFileTreeWatch({
         )
       ) {
         // Why: a retargeted link keeps its row and kind, so only a re-read replaces the old target's entries.
-        refreshRef.current()
+        void refreshRef.current()
         return
       }
       // Why: defer reconciliation during inline rename/create and drags so
@@ -206,46 +209,35 @@ export function useFileTreeWatch({
       process(payload)
     }
 
-    const handleRuntimeChange = (
-      event: WindowEventMap[typeof ORCA_WORKTREE_FILE_CHANGE_EVENT]
-    ): void => {
-      if (event.detail.runtimeEnvironmentId === activeRuntimeEnvironmentId) {
-        handleFsChanged(event.detail.payload)
-      }
-    }
-    // IPC trees also need the synthesized catch-up after watch reacquisition.
-    const handleCatchUp = (event: WindowEventMap[typeof ORCA_WORKTREE_FILE_CHANGE_EVENT]): void => {
-      if (
-        event.detail.runtimeEnvironmentId === null &&
-        isWorktreeCatchUpPayload(event.detail.payload)
-      ) {
-        handleFsChanged(event.detail.payload)
-      }
-    }
-    let unsubscribeListener: (() => void) | null = null
-    if (activeRuntimeEnvironmentId?.trim()) {
-      // Why: the app watcher owns recovery; a separate stream would strand this consumer after reconnect.
-      window.addEventListener(ORCA_WORKTREE_FILE_CHANGE_EVENT, handleRuntimeChange)
-    } else {
-      unsubscribeListener = window.api.fs.onFsChanged(handleFsChanged)
-      window.addEventListener(ORCA_WORKTREE_FILE_CHANGE_EVENT, handleCatchUp)
-    }
+    const unsubscribe = subscribeFileExplorerWatch(
+      activeRuntimeEnvironmentId,
+      watchConnectionId,
+      handleFsChanged
+    )
 
     return () => {
       disposed = true
-      window.removeEventListener(ORCA_WORKTREE_FILE_CHANGE_EVENT, handleRuntimeChange)
-      window.removeEventListener(ORCA_WORKTREE_FILE_CHANGE_EVENT, handleCatchUp)
-      unsubscribeListener?.()
+      unsubscribe()
       if (flushTimer !== null) {
         clearTimeout(flushTimer)
         flushTimer = null
       }
-      if (deferred.length > 0) {
+      if (rereadTimer !== null) {
+        clearTimeout(rereadTimer)
+      }
+      if (deferred.length > 0 || rereadTimer !== null) {
         // Why: events dropped mid-gesture still need reconciling; a relist
         // covers them once the new subscription (or re-enable) settles.
         deferred.length = 0
-        refreshRef.current()
+        void refreshRef.current()
       }
     }
-  }, [enabled, worktreePath, activeWorktreeId, activeRuntimeEnvironmentId, isLinkWatchRoot])
+  }, [
+    enabled,
+    worktreePath,
+    activeWorktreeId,
+    activeRuntimeEnvironmentId,
+    watchConnectionId,
+    isLinkWatchRoot
+  ])
 }

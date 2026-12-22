@@ -1,7 +1,10 @@
-import { getRepoExecutionHostId, LOCAL_EXECUTION_HOST_ID } from '../../shared/execution-host'
-import type { ProjectGroup } from '../../shared/project-group-types'
+import {
+  getRepoExecutionHostId,
+  LOCAL_EXECUTION_HOST_ID
+} from '../../shared/execution-host/execution-host'
+import type { ProjectGroup } from '../../shared/project/groups/project-group-types'
 import { resolveProjectAccountPin } from '../../shared/project-account-pins'
-import type { Repo } from '../../shared/repo-types'
+import type { Repo } from '../../shared/repository/repo-types'
 import { findRepoForCwd } from './repo-for-cwd'
 
 export type ProjectAgentAccountPinStore = {

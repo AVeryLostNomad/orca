@@ -2,7 +2,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WorkingDocumentId } from '@/store/slices/editor/working-document'
-import { useTerminalEditorCloseQueue } from './use-terminal-editor-close-queue'
+import { useTerminalEditorCloseQueue } from './terminal/workspace-files/use-terminal-editor-close-queue'
 
 const storeState = vi.hoisted(() => ({ current: {} as Record<string, unknown> }))
 
@@ -12,7 +12,9 @@ vi.mock('../store', () => ({
     { getState: () => storeState.current }
   )
 }))
-vi.mock('./terminal-workspace-model', () => ({ isPinnedActiveEditorTab: () => false }))
+vi.mock('./terminal/workbench/terminal-workspace-model', () => ({
+  isPinnedActiveEditorTab: () => false
+}))
 
 const DOCUMENT_ID = 'document-a' as WorkingDocumentId
 
@@ -20,13 +22,11 @@ function closeController() {
   return {
     activeWorktreeId: 'wt-a',
     closeFile: vi.fn(),
-    closeUnifiedTab: vi.fn(),
     closedReactionsRef: { current: new Map() },
     pendingEditorCloseState: null,
     proceedToNativeWindowClose: vi.fn(),
     setActiveFile: vi.fn(),
     setActiveTabType: vi.fn(),
-    setActiveWorktree: vi.fn(),
     setPendingEditorCloseState: vi.fn(),
     windowCloseAfterDirtyRef: { current: null }
   } as unknown as Parameters<typeof useTerminalEditorCloseQueue>[0]
@@ -37,7 +37,8 @@ function setDocumentState(tabIdsByDocument: Record<string, readonly WorkingDocum
     activeWorktreeId: 'wt-a',
     openFiles: Object.keys(tabIdsByDocument).map((id) => ({ id, worktreeId: 'wt-a' })),
     workingDocuments: { [DOCUMENT_ID]: { id: DOCUMENT_ID, isDirty: true } },
-    workingDocumentIdsByTab: tabIdsByDocument
+    workingDocumentIdsByTab: tabIdsByDocument,
+    unifiedTabsByWorktree: {}
   }
 }
 
@@ -68,7 +69,7 @@ describe('useTerminalEditorCloseQueue', () => {
 
     act(() => result.current.queueEditorCloseRequests(['tab-a']))
 
-    expect(controller.closeFile).toHaveBeenCalledWith('tab-a')
+    expect(controller.closeFile).toHaveBeenCalledWith('tab-a', { discardUnsavedDraft: false })
     expect(controller.setPendingEditorCloseState).toHaveBeenLastCalledWith(null)
   })
 })

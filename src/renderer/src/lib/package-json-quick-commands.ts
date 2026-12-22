@@ -1,4 +1,4 @@
-import type { TerminalCommandQuickCommand } from '../../../shared/terminal-quick-command-types'
+import type { TerminalCommandQuickCommand } from '../../../shared/terminal/quick-commands/terminal-quick-command-types'
 
 export type PackageManager = 'npm' | 'pnpm' | 'yarn' | 'bun'
 

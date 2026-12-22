@@ -1,13 +1,13 @@
 import { Bot, Settings } from 'lucide-react'
 import { useAppStore } from '@/store'
-import { dispatchAppCommand } from '@/lib/app-command-dispatch'
-import { launchAgentInNewTab } from '@/lib/launch-agent-in-new-tab'
-import { resolveDefaultAgentForNewTab } from '@/lib/agent-tab-shortcuts'
+import { dispatchAppCommand } from '@/lib/app-commands/app-command-dispatch'
+import { launchAgentInNewTabWithOutcome } from '@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab'
+import { resolveDefaultAgentForNewTab } from '@/lib/agent-session/launch/shortcuts/agent-tab-shortcuts'
 import { translate } from '@/i18n/i18n'
 import type { CmdJQuickAction } from './quick-actions'
 import { getWorkspaceScopedActionAvailability } from './quick-action-context'
 import { getAliasItemSpecs } from './keybinding-command-alias-specs'
-import { newAgentLaunchRequestId } from '@/lib/agent-launch-request-id'
+import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 
 /** Palette items bridged to renderer command handlers plus direct launchers. */
 export function buildKeybindingCommandItems(): CmdJQuickAction[] {
@@ -61,8 +61,8 @@ export function buildKeybindingCommandItems(): CmdJQuickAction[] {
       if (!agent || !ctx.activeWorktreeId) {
         return { status: 'unavailable', reason: 'no-active-workspace' }
       }
-      launchAgentInNewTab({
-        requestId: newAgentLaunchRequestId(),
+      launchAgentInNewTabWithOutcome({
+        requestId: createNonSecureContextUuid(),
         agent,
         worktreeId: ctx.activeWorktreeId,
         groupId: ctx.activeGroupId ?? undefined,

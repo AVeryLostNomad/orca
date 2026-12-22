@@ -1,8 +1,12 @@
 import { useEffect, useMemo } from 'react'
 import { useAppStore } from '@/store'
-import type { ExecutionHostId } from '../../../../shared/execution-host'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { appStoreActions } from '@/store/actions'
+import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { SidebarHostPage } from './sidebar-host-pages'
 import { getSidebarRevealTargetHostIds, resolveSidebarRevealPageId } from './sidebar-reveal-host'
+
+const getAppStoreState = (): ReturnType<typeof useAppStore.getState> => useAppStore.getState()
 
 /**
  * Slides the pager to the page that owns a pending sidebar reveal and returns that page, so
@@ -13,9 +17,9 @@ export function useSidebarHostPageReveal(
   activePageId: ExecutionHostId,
   defaultHostId: ExecutionHostId
 ): ExecutionHostId {
-  const pendingRevealWorktree = useAppStore((s) => s.pendingRevealWorktree)
-  const pendingRevealSidebarRow = useAppStore((s) => s.pendingRevealSidebarRow)
-  const setSidebarHostPageId = useAppStore((s) => s.setSidebarHostPageId)
+  const pendingRevealWorktree = useAppStoreKey('pendingRevealWorktree')
+  const pendingRevealSidebarRow = useAppStoreKey('pendingRevealSidebarRow')
+  const setSidebarHostPageId = appStoreActions.setSidebarHostPageId
   const revealPageId = useMemo(() => {
     const reveal = pendingRevealWorktree ?? pendingRevealSidebarRow
     if (!reveal) {
@@ -24,7 +28,7 @@ export function useSidebarHostPageReveal(
     return resolveSidebarRevealPageId(
       pages,
       activePageId,
-      getSidebarRevealTargetHostIds(useAppStore.getState(), reveal, defaultHostId)
+      getSidebarRevealTargetHostIds(getAppStoreState(), reveal, defaultHostId)
     )
   }, [activePageId, defaultHostId, pages, pendingRevealSidebarRow, pendingRevealWorktree])
   useEffect(() => {

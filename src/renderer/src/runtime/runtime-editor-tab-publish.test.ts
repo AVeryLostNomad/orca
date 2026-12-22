@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { OpenFile } from '@/store/slices/editor'
+import type { OpenFile } from '@/store/slices/editor/types/open-file'
 import type { AppState } from '@/store/types'
 const { callRuntimeRpc, closeWebRuntimeSessionTab, recordWebSessionCloseIntent } = vi.hoisted(
   () => ({
@@ -9,13 +9,17 @@ const { callRuntimeRpc, closeWebRuntimeSessionTab, recordWebSessionCloseIntent }
   })
 )
 
-vi.mock('@/lib/worktree-runtime-owner', () => ({
+vi.mock('@/lib/workspace/ownership/worktree-runtime-owner', () => ({
   runtimeEnvironmentIdOrLocalUnlessTwin: (_state: unknown, worktreeId: string) =>
     worktreeId === 'runtime-worktree' ? 'env-1' : null
 }))
-vi.mock('./runtime-rpc-client', () => ({ callRuntimeRpc }))
-vi.mock('./web-runtime-session-tab-lifecycle', () => ({ closeWebRuntimeSessionTab }))
-vi.mock('./web-session-close-intent', () => ({ recordWebSessionCloseIntent }))
+vi.mock('./rpc/calls/runtime-rpc-call', () => ({ callRuntimeRpc }))
+vi.mock('./web-session-tabs-sync/actions/web-runtime-session-tab-lifecycle', () => ({
+  closeWebRuntimeSessionTab
+}))
+vi.mock('./web-session-tabs-sync/closing/web-session-close-intent', () => ({
+  recordWebSessionCloseIntent
+}))
 
 import {
   adoptPublishedRuntimeEditorTab,

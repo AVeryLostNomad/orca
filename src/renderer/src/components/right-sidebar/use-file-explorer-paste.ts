@@ -1,14 +1,18 @@
 import { useCallback } from 'react'
 import { toast } from 'sonner'
-import { useAppStore } from '@/store'
+import { useAppStore } from '@/store/index'
 import { translate } from '@/i18n/i18n'
-import { extractIpcErrorMessage } from '@/lib/ipc-error'
+import { extractIpcErrorMessage } from '@/runtime/errors/ipc-error'
 import { getRelativePathInsideRoot } from '@/lib/path'
-import { importExternalPathsToRuntime } from '@/runtime/runtime-file-import-client'
-import { captureFileExplorerOperationGuard } from './file-explorer-operation-owner'
+import { importExternalPathsToRuntime } from '@/runtime/files/imports/runtime-file-import-client'
+import {
+  dropFileExplorerHistoryThrough,
+  getFileExplorerHistoryMark
+} from './file-explorer/mutations/fileExplorerUndoRedo'
+import { captureFileExplorerOperationGuard } from './file-explorer/navigation/file-explorer-operation-owner'
 import { toastFileExplorerImportProblems } from './file-explorer-import-result-toasts'
 import { resolveFileExplorerPasteDestination } from './file-explorer-paste-destination'
-import type { FileExplorerOperationOwner } from './file-explorer-types'
+import type { FileExplorerOperationOwner } from './file-explorer/tree/file-explorer-types'
 
 type UseFileExplorerPasteParams = {
   activeWorktreeId: string | null
@@ -37,7 +41,7 @@ export function useFileExplorerPaste({
       }
       const run = async (): Promise<void> => {
         try {
-          const sourcePaths = await window.api.ui.readClipboardFilePaths()
+          const { filePaths: sourcePaths } = await window.api.ui.readClipboardPasteContent()
           if (sourcePaths.length === 0) {
             toast.info(
               translate(
@@ -57,6 +61,7 @@ export function useFileExplorerPaste({
             )
             return
           }
+          const historyMark = getFileExplorerHistoryMark()
           const guard = captureFileExplorerOperationGuard(activeWorktreeId, operationOwner)
           const { results } = await importExternalPathsToRuntime(
             {
@@ -70,13 +75,16 @@ export function useFileExplorerPaste({
             },
             sourcePaths,
             destinationDir,
-            { assertCurrent: guard.assertCurrent }
+            { assertCurrent: guard.assertCurrent, wake: true }
           )
+          const firstPasted = results.find((result) => result.status === 'imported')
+          if (firstPasted) {
+            dropFileExplorerHistoryThrough(historyMark)
+          }
           // Refresh failures must not report an already-successful paste as failed.
           try {
             await refreshDir(destinationDir)
           } catch {}
-          const firstPasted = results.find((result) => result.status === 'imported')
           if (
             firstPasted &&
             useAppStore.getState().activeWorktreeId === activeWorktreeId &&

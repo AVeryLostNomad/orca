@@ -1,7 +1,7 @@
 import type React from 'react'
-import type { KeybindingActionId } from '../../../../shared/keybindings'
-import { useShortcutKeyComboDetails } from '@/hooks/useShortcutLabel'
-import { ShortcutKeyCombo } from '@/components/ShortcutKeyCombo'
+import type { KeybindingActionId } from '../../../../shared/keybindings/types'
+import { useShortcutKeyComboDetails } from '@/lib/keyboard/useShortcutLabel'
+import { ShortcutKeyCombo } from '@/components/ui/ShortcutKeyCombo'
 
 /** Right-aligned live chord label for a command-bar action row. */
 export function PaletteActionShortcutBadge({

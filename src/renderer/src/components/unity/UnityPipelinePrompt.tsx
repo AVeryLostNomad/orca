@@ -1,9 +1,11 @@
 import { useEffect } from 'react'
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { Button } from '@/components/ui/button'
-import { getRuntimePathBasename } from '../../../../shared/cross-platform-path'
+import { getRuntimePathBasename } from '../../../../shared/file-access/cross-platform-path'
 import { useActiveUnityProject } from './unity-workbench-store'
 import { installUnityPipeline } from './unity-editor-commands'
 
@@ -22,6 +24,7 @@ function dismissQuietly(projectRoot: string): void {
 }
 
 function PipelinePromptBody({ projectRoot }: { projectRoot: string }): React.JSX.Element {
+  const t = useTranslate()
   const install = (): void => {
     dismissQuietly(projectRoot)
     void installUnityPipeline(projectRoot, { upgrade: false })
@@ -45,7 +48,7 @@ function PipelinePromptBody({ projectRoot }: { projectRoot: string }): React.JSX
   return (
     <div className="flex w-full flex-col gap-3">
       <p className="text-sm leading-5 text-popover-foreground/80">
-        {translate(
+        {t(
           'auto.components.unity.UnityPipelinePrompt.description',
           'Installs the Unity Pipeline package ({{command}}).',
           { command: 'unity pipeline install' }
@@ -53,13 +56,13 @@ function PipelinePromptBody({ projectRoot }: { projectRoot: string }): React.JSX
       </p>
       <div className="flex flex-wrap justify-end gap-2">
         <Button size="sm" variant="ghost" onClick={dontAskAgain}>
-          {translate('auto.components.unity.UnityPipelinePrompt.dontAskAgain', 'Don’t ask again')}
+          {t('auto.components.unity.UnityPipelinePrompt.dontAskAgain', 'Don’t ask again')}
         </Button>
         <Button size="sm" variant="ghost" onClick={notNow}>
-          {translate('auto.components.unity.UnityPipelinePrompt.notNow', 'Not now')}
+          {t('auto.components.unity.UnityPipelinePrompt.notNow', 'Not now')}
         </Button>
         <Button size="sm" onClick={install}>
-          {translate('auto.components.unity.UnityPipelinePrompt.install', 'Install')}
+          {t('auto.components.unity.UnityPipelinePrompt.install', 'Install')}
         </Button>
       </div>
     </div>
@@ -69,7 +72,7 @@ function PipelinePromptBody({ projectRoot }: { projectRoot: string }): React.JSX
 /** Offers `unity pipeline install` once per session for the active Unity project lacking the package. */
 export function useUnityPipelinePrompt(): void {
   const project = useActiveUnityProject()
-  const dismissed = useAppStore((s) => s.settings?.unityPipelinePromptDismissed)
+  const dismissed = useAppStoreKey('settings', (settings) => settings?.unityPipelinePromptDismissed)
   const projectRoot = project?.projectRoot ?? null
   const eligible =
     project !== null &&

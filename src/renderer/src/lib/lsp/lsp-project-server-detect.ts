@@ -1,7 +1,7 @@
-import type { GlobalSettings } from '../../../../shared/global-settings-types'
+import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import type { LspServerId } from '../../../../shared/lsp-types'
 import { LSP_PROJECT_SERVER_OVERRIDES } from '../../../../shared/lsp-language-support'
-import { relativePathInsideRoot } from '../../../../shared/cross-platform-path'
+import { relativePathInsideRoot } from '../../../../shared/file-access/cross-platform-path'
 import { dirname } from '@/lib/path'
 
 // Matches main's Roslyn session gate (Unity roots at most two levels under the workspace).

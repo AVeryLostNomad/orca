@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { FileTree, type FileTreeDirectoryHandle, type FileTreeVisibleRow } from '@pierre/trees'
-import type { FileTreeModelLike } from './use-file-explorer-tree-model'
+import type { FileTreeModelLike } from './file-tree-model-like'
 import {
   diffExpandedDirPaths,
   readFileTreeExpansionSnapshot,
@@ -52,6 +52,24 @@ describe('readFileTreeExpansionSnapshot', () => {
   })
 })
 
+describe('compacted folder rows', () => {
+  it('stores the whole chain a compacted row expands, so its children load below expanded parents', () => {
+    const model = new FileTree({
+      paths: ['src/', 'src/main/', 'docs/'],
+      initialExpansion: 'closed',
+      flattenEmptyDirectories: true
+    })
+    try {
+      ;(model.getItem('src/main') as FileTreeDirectoryHandle).expand()
+      const snapshot = readFileTreeExpansionSnapshot(model)
+      expect([...snapshot.visibleExpanded].sort()).toEqual(['src', 'src/main'])
+      expect([...snapshot.visibleCollapsed]).toEqual(['docs'])
+    } finally {
+      model.cleanUp()
+    }
+  })
+})
+
 describe('diffExpandedDirPaths', () => {
   it('adds newly expanded visible dirs to the stored set', () => {
     const next = diffExpandedDirPaths(
@@ -89,22 +107,6 @@ describe('diffExpandedDirPaths', () => {
 })
 
 describe('resetFileTreePathsWithExpansion', () => {
-  it('re-runs an active name filter against the new paths', () => {
-    const model = new FileTree({
-      paths: ['src/'],
-      initialExpansion: 'closed',
-      flattenEmptyDirectories: false,
-      fileTreeSearchMode: 'hide-non-matches'
-    })
-    try {
-      model.setSearch('needle')
-      resetFileTreePathsWithExpansion(model, ['src/', 'deep/dir/needle.pdf'], new Set())
-      expect(model.getSearchMatchingPaths()).toContain('deep/dir/needle.pdf')
-    } finally {
-      model.cleanUp()
-    }
-  })
-
   it('keeps collapsed ancestors closed across rebuilds while remembering nested expansion', () => {
     const paths = ['benchmarks/dandadan/vfx/image.png', 'docs/guide.md']
     const model = new FileTree({

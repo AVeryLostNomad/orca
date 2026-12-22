@@ -2,10 +2,10 @@ import type {
   GitStatus as TreeGitStatus,
   GitStatusEntry as TreeGitStatusEntry
 } from '@pierre/trees'
-import type { GitFileStatus, GitStatusEntry } from '../../../../shared/git-status-types'
-import { normalizeRelativePath } from '@/lib/path'
-import { isDotfileRelativePath } from './file-explorer-entries'
-import { buildStatusMap, isPathIgnored } from './status-display'
+import type { GitFileStatus, GitStatusEntry } from '../../../../shared/git/status/git-status-types'
+import { normalizeTreeRelativePath } from './file-explorer-tree-relative-paths'
+import { isDotfileRelativePath } from './file-explorer/tree/file-explorer-entries'
+import { buildStatusMap, isPathIgnored } from '../../../../shared/git/status/git-path-decoration'
 import { isHiddenUnityMetaPath } from '@/components/unity/unity-meta-paths'
 
 export type FileExplorerTreeInputFilters = {
@@ -40,7 +40,7 @@ export function passesFileExplorerTreeFilters(
 
 /**
  * Filter the worktree's flat file list into @pierre/trees input paths
- * (POSIX-separated, worktree-relative), applying the explorer's dotfile and
+ * ('/'-separated, worktree-relative), applying the explorer's dotfile and
  * gitignore visibility toggles. Directory entries keep their trailing slash.
  */
 export function buildFileExplorerTreeInputPaths(
@@ -50,12 +50,11 @@ export function buildFileExplorerTreeInputPaths(
   const normalizedPaths: string[] = []
   const directoryPaths = new Set<string>()
   for (const rawPath of relativePaths) {
-    const normalized = normalizeRelativePath(rawPath)
-    const path = normalized.replace(/\/+$/, '')
+    const path = normalizeTreeRelativePath(rawPath)
     if (!path) {
       continue
     }
-    if (normalized.endsWith('/')) {
+    if (rawPath.endsWith('/')) {
       directoryPaths.add(path)
     }
     for (let slashIndex = path.lastIndexOf('/'); slashIndex !== -1;) {
@@ -103,7 +102,8 @@ export function buildFileExplorerTreeGitStatus(
     result.push({ path, status: TREE_STATUS_BY_GIT_STATUS[status] })
   }
   for (const rawPath of visibleIgnoredPaths) {
-    const path = normalizeRelativePath(rawPath)
+    // Why: a trailing slash tells the library an ignored path is a folder.
+    const path = rawPath.replace(/^\/+/, '')
     if (path && !statusByPath.has(path)) {
       result.push({ path, status: 'ignored' })
     }

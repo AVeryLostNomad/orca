@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { runVirtualizedScrollAnchorRestore } from './virtualized-scroll-anchor-restore'
+import { runVirtualizedScrollAnchorRestore } from '../lib/list-interaction/virtualized-scrolling/virtualized-scroll-anchor-restore'
 
 const VIEWPORT_HEIGHT = 1000
 const SLOT_SIZE = 4000

@@ -1,13 +1,19 @@
 import { useEffect, useState } from 'react'
 import { RotateCcw } from 'lucide-react'
-import type { ProjectGroup } from '../../../../shared/project-group-types'
-import type { RepoIcon } from '../../../../shared/repo-icon'
-import { translate } from '@/i18n/i18n'
+import type { ProjectGroup } from '../../../../shared/project/groups/project-group-types'
+import {
+  MAX_REPO_MONOGRAM_CHARACTERS,
+  sanitizeRepoMonogramText,
+  type RepoIcon
+} from '../../../../shared/repository/appearance/repo-icon'
+import { suggestRepoMonogram } from '../../../../shared/repository/appearance/repo-monogram'
+import { useTranslate } from '@/i18n/use-translate'
 import { RepoIconGlyph } from '@/components/repo/repo-icon'
 import { RepositoryIconColorSection } from '@/components/settings/repository/identity/RepositoryIconColorSection'
 import { RepositoryIconTabs } from '@/components/settings/repository/identity/RepositoryIconTabs'
-import { resolveRepoHeaderColor } from '@/components/sidebar/project-header-color'
+import { resolveRepoHeaderColor } from '@/components/sidebar/worktree-list/rows/project-header-color'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import {
   Dialog,
   DialogContent,
@@ -16,6 +22,36 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog'
+
+function GroupLettersField({
+  groupName,
+  value,
+  onChange
+}: {
+  groupName: string
+  value: string
+  onChange: (text: string) => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  // An emptied field stays empty while typing; the icon keeps its last valid letters.
+  const [draft, setDraft] = useState<string | null>(null)
+  return (
+    <Input
+      value={draft ?? value}
+      onChange={(event) => {
+        const text = sanitizeRepoMonogramText(event.target.value.toLocaleUpperCase())
+        setDraft(text ?? '')
+        if (text) {
+          onChange(text)
+        }
+      }}
+      onBlur={() => setDraft(null)}
+      maxLength={MAX_REPO_MONOGRAM_CHARACTERS * 2}
+      aria-label={t('auto.components.repo.ProjectPeek.lettersInput', 'Up to 2 letters')}
+      placeholder={suggestRepoMonogram(groupName, [])}
+    />
+  )
+}
 
 export function ProjectGroupIconDialog({
   group,
@@ -29,6 +65,7 @@ export function ProjectGroupIconDialog({
     appearance: { icon: RepoIcon | null; color: string | null }
   ) => Promise<boolean>
 }): React.JSX.Element {
+  const t = useTranslate()
   const [draftIcon, setDraftIcon] = useState<RepoIcon | null>(group?.icon ?? null)
   const [draftColor, setDraftColor] = useState<string | null>(group?.color ?? null)
   const [saving, setSaving] = useState(false)
@@ -39,8 +76,8 @@ export function ProjectGroupIconDialog({
   }, [group])
 
   const initialTab =
-    draftIcon?.type === 'emoji'
-      ? 'emoji'
+    draftIcon?.type === 'letters' || draftIcon?.type === 'emoji'
+      ? draftIcon.type
       : draftIcon?.type === 'lucide' || draftIcon?.type === 'fontawesome'
         ? 'icon'
         : 'avatar'
@@ -50,10 +87,10 @@ export function ProjectGroupIconDialog({
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>
-            {translate('auto.components.sidebar.ProjectGroupIconDialog.title', 'Customize Group')}
+            {t('auto.components.sidebar.ProjectGroupIconDialog.title', 'Customize Group')}
           </DialogTitle>
           <DialogDescription>
-            {translate(
+            {t(
               'auto.components.sidebar.ProjectGroupIconDialog.description',
               'Choose the icon and color shown for this group in the sidebar.'
             )}
@@ -77,13 +114,20 @@ export function ProjectGroupIconDialog({
             }}
           >
             <RotateCcw className="size-3.5" />
-            {translate('auto.components.sidebar.ProjectGroupIconDialog.reset', 'Reset')}
+            {t('auto.components.sidebar.ProjectGroupIconDialog.reset', 'Reset')}
           </Button>
         </div>
         <RepositoryIconColorSection badgeColor={draftColor} onBadgeColorChange={setDraftColor} />
         <RepositoryIconTabs
           key={`${group?.id ?? 'closed'}:${initialTab}`}
           initialTab={initialTab}
+          lettersPanel={
+            <GroupLettersField
+              groupName={group?.name ?? ''}
+              value={draftIcon?.type === 'letters' ? draftIcon.text : ''}
+              onChange={(text) => setDraftIcon({ type: 'letters', text })}
+            />
+          }
           selectedLucideName={draftIcon?.type === 'lucide' ? draftIcon.name : null}
           selectedFontAwesome={
             draftIcon?.type === 'fontawesome'
@@ -96,7 +140,7 @@ export function ProjectGroupIconDialog({
         />
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            {translate('auto.components.sidebar.ProjectGroupIconDialog.cancel', 'Cancel')}
+            {t('auto.components.sidebar.ProjectGroupIconDialog.cancel', 'Cancel')}
           </Button>
           <Button
             type="button"
@@ -115,8 +159,8 @@ export function ProjectGroupIconDialog({
             }}
           >
             {saving
-              ? translate('auto.components.sidebar.ProjectGroupIconDialog.saving', 'Saving…')
-              : translate('auto.components.sidebar.ProjectGroupIconDialog.save', 'Save')}
+              ? t('auto.components.sidebar.ProjectGroupIconDialog.saving', 'Saving…')
+              : t('auto.components.sidebar.ProjectGroupIconDialog.save', 'Save')}
           </Button>
         </DialogFooter>
       </DialogContent>

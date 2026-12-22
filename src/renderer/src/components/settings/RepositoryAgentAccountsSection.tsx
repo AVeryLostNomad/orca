@@ -1,11 +1,14 @@
-import { translate } from '@/i18n/i18n'
-import type { Repo } from '../../../../shared/repo-types'
-import { getRepoExecutionHostId, LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host'
+import { useTranslate } from '@/i18n/use-translate'
+import type { Repo } from '../../../../shared/repository/repo-types'
+import {
+  getRepoExecutionHostId,
+  LOCAL_EXECUTION_HOST_ID
+} from '../../../../shared/execution-host/execution-host'
 import { resolveGroupAccountPin } from '../../../../shared/project-account-pins'
 import { Label } from '../ui/label'
-import { useAppStore } from '../../store'
-import { SearchableSetting } from './SearchableSetting'
-import { searchKeywords } from './settings-search-keywords'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { SearchableSetting } from './section-layout/SearchableSetting'
+import { searchKeywords } from './search/settings-search-keywords'
 import { useProjectAccountOptions } from '../project-accounts/project-account-options'
 import {
   describeAccountPinFallback,
@@ -23,7 +26,8 @@ export function RepositoryAgentAccountsSection({
   updateRepo: (repoId: string, updates: Partial<Record<AgentAccountField, string | null>>) => void
   forceVisible?: boolean
 }): React.JSX.Element | null {
-  const projectGroups = useAppStore((state) => state.projectGroups)
+  const t = useTranslate()
+  const projectGroups = useAppStoreKey('projectGroups')
   const options = useProjectAccountOptions()
   const hostId = getRepoExecutionHostId(repo)
   // Why: managed agent accounts live on this machine; SSH/runtime projects use their host's login.
@@ -31,21 +35,15 @@ export function RepositoryAgentAccountsSection({
     return null
   }
 
-  const title = translate(
-    'auto.components.settings.RepositoryAgentAccountsSection.title',
-    'Agent Accounts'
-  )
+  const title = t('auto.components.settings.RepositoryAgentAccountsSection.title', 'Agent Accounts')
   const globalLabel = (account: string | null): string =>
     account
-      ? translate(
+      ? t(
           'auto.components.settings.RepositoryAgentAccountsSection.globalWithAccount',
           'Global selection ({{account}})',
           { account }
         )
-      : translate(
-          'auto.components.settings.RepositoryAgentAccountsSection.global',
-          'Global selection'
-        )
+      : t('auto.components.settings.RepositoryAgentAccountsSection.global', 'Global selection')
 
   const rows: {
     field: AgentAccountField
@@ -67,7 +65,7 @@ export function RepositoryAgentAccountsSection({
   return (
     <SearchableSetting
       title={title}
-      description={translate(
+      description={t(
         'auto.components.settings.RepositoryAgentAccountsSection.description',
         'Pin the Claude and Codex accounts agents use in this project.'
       )}
@@ -85,7 +83,7 @@ export function RepositoryAgentAccountsSection({
     >
       <Label className="text-sm font-semibold">{title}</Label>
       <p className="text-sm text-muted-foreground">
-        {translate(
+        {t(
           'auto.components.settings.RepositoryAgentAccountsSection.explainer',
           'Agents started in this project sign in as the pinned account, alongside agents on other accounts. Unset accounts inherit from the project group, then the global selection. Applies to newly started agents.'
         )}
@@ -104,7 +102,7 @@ export function RepositoryAgentAccountsSection({
                 globalLabel(globalAccount)
               )}
               onChange={(value) => updateRepo(repo.id, { [field]: value })}
-              ariaLabel={translate(
+              ariaLabel={t(
                 'auto.components.settings.RepositoryAgentAccountsSection.selectLabel',
                 '{{agent}} account',
                 { agent: label }

@@ -1,38 +1,55 @@
-import type { editor, IDisposable, Uri } from 'monaco-editor'
-import { monaco } from '@/lib/monaco-setup'
+import type { editor } from 'monaco-editor'
+import { monaco } from '@/lib/editor/monaco/monaco-setup'
 import { useAppStore } from '@/store'
-import type { WorkingDocumentId } from '@/store/slices/editor/working-document'
-import { syncTextModelContent } from './monaco-content-sync'
+import { subscribeAppStoreKeys } from '@/store/use-app-store-keys'
+import type { WorkingDocument, WorkingDocumentId } from '@/store/slices/editor/working-document'
+import { applyBufferLineEnding } from './model-lifetime/buffer-text/existing-file-line-ending'
+import { syncSharedModelContent } from './model-lifetime/buffer-text/monaco-content-sync'
+import { getModelText } from './model-lifetime/buffer-text/monaco-model-file-text'
 import {
   beginProgrammaticContentSync,
   endProgrammaticContentSync,
   isProgrammaticContentSyncInFlight
-} from './monaco-programmatic-sync'
+} from './model-lifetime/buffer-text/monaco-programmatic-sync'
 import {
   isWorkingDocumentSavePending,
   subscribeWorkingDocumentSaveSettled
-} from './editor-save-queue'
+} from './save/queue/editor-save-queue'
 import { getMonacoModelSnapshot } from '@/lib/monaco-model-snapshot'
-import { setWorkingDocumentModelUri } from './editor-large-paste-in-flight'
+import { takeRenamedDocumentLineEnding } from './model-lifetime/identity/editor-model-rename-handoff'
+import { workingDocumentModelUri } from './working-document-model-uri'
 
 type RetainedModel = {
   model: editor.ITextModel
   surfaces: Map<string, symbol>
-  subscription: IDisposable
   revision: number
+  /** The document's language last given to the model; a plugin may since have set a finer one. */
+  language: string
+  /** The clean file's own text when the model, which holds one line ending throughout, spells it differently. */
+  diskText?: { raw: string; modelText: string }
 }
 
 const models = new Map<WorkingDocumentId, RetainedModel>()
 let unsubscribeStore: (() => void) | undefined
 let unsubscribeSaves: (() => void) | undefined
 
-// Why: peek/reference UIs label models by URI path, so carry the file path; the id query keeps it unique.
-function workingDocumentModelUri(id: WorkingDocumentId, filePath: string): Uri {
-  return monaco.Uri.from({
-    scheme: 'orca-working-document',
-    path: monaco.Uri.file(filePath).path,
-    query: id
-  })
+function mixedEndingDiskText(
+  model: editor.ITextModel,
+  { content, isDirty }: WorkingDocument
+): RetainedModel['diskText'] {
+  if (isDirty || content === undefined || (!content.includes('\r') && model.getEOL() === '\n')) {
+    return undefined
+  }
+  const modelText = getModelText(model)
+  return modelText === content ? undefined : { raw: content, modelText }
+}
+
+/** The model's file text; back at a clean mixed-ending file it is that file's own text, so Undo leaves no edit. */
+function documentTextOf({ model, diskText }: RetainedModel): string {
+  const text = getModelText(model, getMonacoModelSnapshot(model).content)
+  return diskText?.modelText.length === text.length && diskText.modelText === text
+    ? diskText.raw
+    : text
 }
 
 function collectModel(id: WorkingDocumentId, entry: RetainedModel): void {
@@ -44,10 +61,11 @@ function collectModel(id: WorkingDocumentId, entry: RetainedModel): void {
   if (Object.values(state.workingDocumentIdsByTab).some((ids) => ids.includes(id))) {
     return
   }
-  entry.subscription.dispose()
   entry.model.dispose()
+}
+
+function forgetModel(id: WorkingDocumentId): void {
   models.delete(id)
-  setWorkingDocumentModelUri(id, null)
   if (!models.size) {
     unsubscribeStore?.()
     unsubscribeStore = undefined
@@ -66,14 +84,22 @@ function synchronizeModels(): void {
     }
     if (document && document.revision !== entry.revision && document.content !== undefined) {
       entry.revision = document.revision
-      beginProgrammaticContentSync(id)
+      const modelKey = entry.model.uri.toString()
+      beginProgrammaticContentSync(modelKey)
       try {
-        syncTextModelContent(entry.model, document.content)
-        if (entry.model.getLanguageId() !== document.target.language) {
+        const editors = monaco.editor
+          .getEditors()
+          .filter((shown) => shown.getModel() === entry.model)
+        syncSharedModelContent(entry.model, editors, document.content, {
+          diskText: !document.isDirty
+        })
+        entry.diskText = mixedEndingDiskText(entry.model, document)
+        if (entry.language !== document.target.language) {
+          entry.language = document.target.language
           monaco.editor.setModelLanguage(entry.model, document.target.language)
         }
       } finally {
-        endProgrammaticContentSync(id)
+        endProgrammaticContentSync(modelKey)
       }
     }
     collectModel(id, entry)
@@ -92,33 +118,44 @@ export function acquireWorkingDocumentModel(id: WorkingDocumentId): editor.IText
   const model = monaco.editor.createModel(
     document.content,
     document.target.language,
-    workingDocumentModelUri(id, document.target.filePath)
+    workingDocumentModelUri(monaco.Uri, id, document.target.filePath)
   )
+  const renamedLineEnding = takeRenamedDocumentLineEnding(id)
+  if (renamedLineEnding) {
+    applyBufferLineEnding(model, renamedLineEnding)
+  }
+  const modelKey = model.uri.toString()
   const entry: RetainedModel = {
     model,
     surfaces: new Map(),
     revision: document.revision,
-    subscription: model.onDidChangeContent(() => {
-      if (isProgrammaticContentSyncInFlight(id)) {
-        return
-      }
-      const state = useAppStore.getState()
-      const current = state.workingDocuments[id]
-      if (!current || !current.writable || current.loadState !== 'ready') {
-        return
-      }
-      const content = getMonacoModelSnapshot(model).content
-      if (content === current.content) {
-        return
-      }
-      entry.revision = current.revision + 1
-      state.setWorkingDocumentContent(id, content)
-    })
+    language: document.target.language,
+    diskText: mixedEndingDiskText(model, document)
   }
+  model.onDidChangeContent(() => {
+    if (isProgrammaticContentSyncInFlight(modelKey)) {
+      return
+    }
+    const state = useAppStore.getState()
+    const current = state.workingDocuments[id]
+    if (!current || !current.writable || current.loadState !== 'ready') {
+      return
+    }
+    const content = documentTextOf(entry)
+    if (content === current.content) {
+      return
+    }
+    entry.revision = current.revision + 1
+    state.setWorkingDocumentContent(id, content)
+  })
+  // Why: a parked editor's clean model is released without going through here.
+  model.onWillDispose(() => forgetModel(id))
   models.set(id, entry)
-  setWorkingDocumentModelUri(id, model.uri.toString())
   if (!unsubscribeStore) {
-    unsubscribeStore = useAppStore.subscribe(synchronizeModels)
+    unsubscribeStore = subscribeAppStoreKeys(
+      ['workingDocuments', 'workingDocumentIdsByTab'],
+      synchronizeModels
+    )
   }
   if (!unsubscribeSaves) {
     unsubscribeSaves = subscribeWorkingDocumentSaveSettled((savedId) => {

@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import type { PaneManager } from '@/lib/pane-manager/pane-manager'
-import type { PtyTransport } from './pty-transport-types'
-import type { TerminalPaneActiveInputState } from './terminal-pane-types'
+import type { PtyTransport } from './pty-transport/pty-transport-types'
+import type { TerminalPaneActiveInputState } from './controller/terminal-pane-types'
 
 type ActiveInputStateReader = () => TerminalPaneActiveInputState | null
 

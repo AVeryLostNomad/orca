@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useAppStore } from '@/store'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import type { AppState } from '@/store/types'
 import type { SidebarDrawerState } from '@/store/slices/ui/ui-slice-contract-core'
-import { hasVisibleOverlay } from '@/lib/visible-overlay'
+import { hasVisibleOverlay } from '@/lib/overlay-interaction/visible-overlay'
+import { selectRailPageHidesWorkspaceList } from '@/components/app-rail/app-rail-layout'
 import {
   setBottomBrowserDrawer,
   useBottomBrowserStore
@@ -28,15 +30,24 @@ const DRAWER_OWNED_PORTAL_SELECTOR =
 
 type Rect = { left: number; top: number; right: number; bottom: number }
 
+const DOCKED_KEYS = [
+  'sidebarOpen',
+  'rightSidebarOpen',
+  'activeView',
+  'settings',
+  'appRailIntroStage'
+] as const satisfies readonly (keyof AppState)[]
+
 type SideBinding = {
-  isDocked: (state: AppState) => boolean
+  isDocked: (state: Pick<AppState, (typeof DOCKED_KEYS)[number]>) => boolean
   getDrawer: (state: AppState) => SidebarDrawerState
   setDrawer: (drawer: SidebarDrawerState) => void
 }
 
 const SIDES: Record<SidebarDrawerSide, SideBinding> = {
   left: {
-    isDocked: (s) => s.sidebarOpen,
+    // A rail page keeps its list inert, so there is nothing to peek at.
+    isDocked: (s) => s.sidebarOpen || selectRailPageHidesWorkspaceList(s),
     getDrawer: (s) => s.sidebarDrawer,
     setDrawer: (drawer) => useAppStore.getState().setSidebarDrawer(drawer)
   },
@@ -75,7 +86,8 @@ export function sidebarDrawerClassName(side: SidebarDrawerSide, phase: SidebarDr
     side === 'left'
       ? 'inset-y-0 left-0 border-r border-border'
       : side === 'right'
-        ? 'inset-y-0 right-0 border-l border-border'
+        ? // Why a fill: the shell frame paints the docked sidebar's chrome, but nothing is behind a drawer.
+          'inset-y-0 right-0 border-l border-border bg-shell-frame'
         : 'inset-x-0 bottom-0 border-t border-border'
   const motion =
     phase === 'open'
@@ -212,8 +224,8 @@ export function useSidebarDrawerDismissal(
   sidebarAvailable: boolean
 ): void {
   const binding = SIDES[side]
-  const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
-  const docked = useAppStore(binding.isDocked)
+  const activeWorktreeId = useAppStoreKey('activeWorktreeId')
+  const docked = useAppStoreFields(DOCKED_KEYS, binding.isDocked)
 
   useEffect(() => {
     // Docking, or a view without this sidebar, retires any drawer state left behind.

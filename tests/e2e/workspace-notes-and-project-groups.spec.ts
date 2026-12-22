@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { test, expect } from './helpers/orca-app'
-import { waitForActiveWorktree, waitForSessionReady } from './helpers/store'
-import { execInTerminal, waitForActivePanePtyId, waitForTerminalOutput } from './helpers/terminal'
+import { expect } from '@stablyai/playwright-test'
+import { test } from './desktop/electron-fixtures/orca-app'
+import { waitForActiveWorktree, waitForSessionReady } from './desktop/renderer-probes/store'
+import { waitForActivePanePtyId } from './terminal/input/terminal'
+import { execInTerminal, waitForTerminalOutput } from './terminal/layout/terminal-pane-operations'
 import { projectGroupWorkspaceKey } from '../../src/shared/project-group-workspace'
 
 test('merge smoke: notes persist through floating workspace close and reopen', async ({

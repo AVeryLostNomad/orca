@@ -1,13 +1,15 @@
+import { editorViewPlacement } from '@/store/slices/editor/tabs/editor-view-placement'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useAppStore } from '@/store'
-import { createProgrammaticScrollMarks } from '@/hooks/programmatic-scroll-marks'
-import { useWorkspaceFileBrowserActionPredicate } from '@/lib/file-preview'
+import { useAppStoreEntry, useAppStoreKey } from '@/store/use-app-store-keys'
+import { createProgrammaticScrollMarks } from '@/lib/list-interaction/virtualized-scrolling/programmatic-scroll-marks'
+import { useWorkspaceFileBrowserActionPredicate } from '@/lib/browser/documents/file-preview'
 import { openReviewWorkingFile } from '@/lib/review-working-file'
 import { useVisibleWorktreeDiffComments } from '../../diff-comments/use-visible-worktree-diff-comments'
-import type { OpenFile } from '@/store/slices/editor'
-import '@/lib/monaco-setup'
-import { ORCA_EDITOR_REQUEST_CMD_SAVE_EVENT } from '../editor-autosave'
-import type { DiffSection } from '../diff-section-types'
+import type { OpenFile } from '@/store/slices/editor/types/open-file'
+import '@/lib/editor/monaco/monaco-setup'
+import { ORCA_EDITOR_REQUEST_CMD_SAVE_EVENT } from '../autosave/editor-autosave'
+import type { DiffSection } from '../diff/sections/diff-section-types'
 import {
   EMPTY_GIT_BRANCH_ENTRIES,
   EMPTY_GIT_STATUS_ENTRIES,
@@ -23,6 +25,7 @@ import { useCombinedDiffSectionRevalidation } from './load-sections/use-combined
 import { useCombinedDiffViewPersist } from './remember-view/use-combined-diff-view-persist'
 import { useCombinedDiffViewRestore } from './remember-view/use-combined-diff-view-restore'
 import { buildCombinedDiffViewTabSuccession } from './remember-view/combined-diff-view-tab-scope'
+import { readCombinedDiffViewSeed } from './remember-view/combined-diff-view-seed'
 import { useCombinedDiffDirectScrollInput } from './scroll-viewport/use-combined-diff-direct-scroll-input'
 import { useCombinedDiffScrollAnchors } from './scroll-viewport/use-combined-diff-scroll-anchors'
 import { useCombinedDiffScrollPersistence } from './scroll-viewport/use-combined-diff-scroll-persistence'
@@ -31,42 +34,55 @@ import { useCombinedDiffVirtualizer } from './scroll-viewport/use-combined-diff-
 import { CombinedDiffViewerContent } from './CombinedDiffViewerContent'
 import { useCombinedDiffTreeNavigation } from './browse-files/use-combined-diff-tree-navigation'
 import { CombinedDiffCommitHeader } from './review-controls/combined-diff-commit-header'
+import { CombinedDiffToolbar } from './review-controls/combined-diff-toolbar'
 import {
   CombinedDiffNoChangesEmptyState,
   CombinedDiffSkippedConflictsEmptyState
 } from './review-controls/combined-diff-skipped-conflicts'
-import { useCombinedDiffNotesActions } from './review-controls/use-combined-diff-notes-actions'
 import { useCombinedDiffSectionActions } from './review-controls/use-combined-diff-section-actions'
 import { useCombinedDiffViewPreferences } from './review-controls/use-combined-diff-view-preferences'
-import { useCombinedDiffWorkingDocuments } from './use-combined-diff-working-documents'
+import { appStoreActions } from '@/store/actions'
+import {
+  useCombinedDiffWorkingDocuments,
+  useUnsavedCombinedDiffPaths
+} from './use-combined-diff-working-documents'
 
 export default function CombinedDiffViewer({
   file,
+  isVisible = true,
   viewStateKey,
   tabId,
   viewStateScopeId
 }: {
   file: OpenFile
+  isVisible?: boolean
   viewStateKey: string
   tabId: string
   viewStateScopeId?: string
 }): React.JSX.Element {
-  const settings = useAppStore((s) => s.settings)
-  const gitStatusEntries = useAppStore(
-    (s) => s.gitStatusByWorktree[file.worktreeId] ?? EMPTY_GIT_STATUS_ENTRIES
+  const combinedDiffFileTreeVisibleByDefault = useAppStoreKey(
+    'settings',
+    (settings) => settings?.combinedDiffFileTreeVisibleByDefault
   )
-  const liveBranchEntries = useAppStore(
-    (s) => s.gitBranchChangesByWorktree[file.worktreeId] ?? EMPTY_GIT_BRANCH_ENTRIES
+  const diffDefaultView = useAppStoreKey('settings', (settings) => settings?.diffDefaultView)
+  const diffShowWhitespace = useAppStoreKey('settings', (settings) => settings?.diffShowWhitespace)
+  const diffWordWrap = useAppStoreKey('settings', (settings) => settings?.diffWordWrap)
+  const gitStatusEntries = useAppStoreEntry(
+    'gitStatusByWorktree',
+    file.worktreeId,
+    (entry) => entry ?? EMPTY_GIT_STATUS_ENTRIES
   )
-  const branchSummary = useAppStore((s) => s.gitBranchCompareSummaryByWorktree[file.worktreeId])
-  const openAllDiffs = useAppStore((s) => s.openAllDiffs)
-  const openConflictReview = useAppStore((s) => s.openConflictReview)
-  const openBranchAllDiffs = useAppStore((s) => s.openBranchAllDiffs)
-  const updateSettings = useAppStore((s) => s.updateSettings)
-  const clearDiffComments = useAppStore((s) => s.clearDiffComments)
-  const { comments: diffCommentsForWorktree, markdownReviewNotesEnabled } =
-    useVisibleWorktreeDiffComments(file.worktreeId)
-  const activeGroupId = useAppStore((s) => s.activeGroupIdByWorktree[file.worktreeId])
+  const liveBranchEntries = useAppStoreEntry(
+    'gitBranchChangesByWorktree',
+    file.worktreeId,
+    (entry) => entry ?? EMPTY_GIT_BRANCH_ENTRIES
+  )
+  const branchSummary = useAppStoreEntry('gitBranchCompareSummaryByWorktree', file.worktreeId)
+  const openConflictReview = appStoreActions.openConflictReview
+  const updateSettings = appStoreActions.updateSettings
+  // The notes of the copy this diff was read from (the file's server when it names one).
+  const notesView = useVisibleWorktreeDiffComments(file.worktreeId, file)
+  const activeGroupId = useAppStoreEntry('activeGroupIdByWorktree', file.worktreeId)
   const canOpenWorkspaceFileBrowserForPath = useWorkspaceFileBrowserActionPredicate(file.worktreeId)
 
   const [sections, setSections] = useState<DiffSection[]>([])
@@ -78,42 +94,45 @@ export default function CombinedDiffViewer({
   const scrollContainerRef = useRef<HTMLDivElement>(null)
 
   const registry = useCombinedDiffSectionLoadRegistry(sections)
+  const succession = buildCombinedDiffViewTabSuccession(file.id, viewStateScopeId)
+  // One read seeds both hooks from the same remembered view.
+  const [viewSeed] = useState(() =>
+    readCombinedDiffViewSeed(viewStateKey, file.worktreeId, succession)
+  )
+  const unsavedPaths = useUnsavedCombinedDiffPaths(file, tabId)
   const entrySet = useCombinedDiffEntrySet({
     file,
     gitStatusEntries,
     liveBranchEntries,
-    sectionsRef: registry.sectionsRef
-  })
-  const notes = useCombinedDiffNotesActions({
-    clearDiffComments,
-    diffCommentsForWorktree,
-    markdownReviewNotesEnabled,
-    worktreeId: file.worktreeId
+    sectionsRef: registry.sectionsRef,
+    unsavedPaths
   })
   const preferences = useCombinedDiffViewPreferences({
-    combinedDiffFileTreeVisibleByDefault: settings?.combinedDiffFileTreeVisibleByDefault,
-    diffDefaultView: settings?.diffDefaultView,
-    diffShowWhitespace: settings?.diffShowWhitespace,
-    diffWordWrap: settings?.diffWordWrap,
+    combinedDiffFileTreeVisibleByDefault,
+    diffDefaultView,
+    diffShowWhitespace,
+    diffWordWrap,
     registry,
     setSections,
     updateSettings
   })
   const restore = useCombinedDiffViewRestore({
     entrySet,
+    file,
     gitStatusEntries,
     registry,
     setGeneration,
     setSectionHeights,
     setSections,
-    setSideBySide: preferences.setSideBySide,
-    succession: buildCombinedDiffViewTabSuccession(file.id, viewStateScopeId),
-    viewStateKey,
-    worktreeId: file.worktreeId
+    succession,
+    viewSeed,
+    viewStateKey
   })
   const { loadSection, loadDeferredSection } = useCombinedDiffSectionLoader({
     entrySet,
     file,
+    isVisible,
+    generation,
     registry,
     sectionCount: sections.length,
     setSectionHeights,
@@ -127,16 +146,20 @@ export default function CombinedDiffViewer({
   })
 
   const workingDocumentIdsBySectionKey = useCombinedDiffWorkingDocuments({ file, sections, tabId })
-  // Why: one incremental scan of `sections` feeds the virtualizer keys, the restore signal and the
-  // toolbar collapse state, instead of three independent full passes per loaded section.
+  // Share one incremental scan across virtualizer keys, restore signals and toolbar collapse state.
   const sectionRowKeys = useCombinedDiffSectionRowKeys({ generation, sections })
   const sectionIndexByKey = useCombinedDiffSectionIndexMap({
     entrySignature: entrySet.entrySignature,
     sections
   })
   const { hasDirectScrollInput, markDirectScrollInput } = useCombinedDiffDirectScrollInput()
-  const { cleanupActiveScrollbarDrag, handleScrollbarPointerDown, scrollThumb, updateScrollbar } =
-    useCombinedDiffScrollbar({ markDirectScrollInput, scrollContainerRef })
+  const {
+    cleanupActiveScrollbarDrag,
+    handleScrollbarPointerDown,
+    scrollbarTrackRef,
+    scrollbarThumbRef,
+    updateScrollbar
+  } = useCombinedDiffScrollbar({ markDirectScrollInput, scrollContainerRef })
   const virtualizer = useCombinedDiffVirtualizer({
     generation,
     programmaticScrollMarks,
@@ -200,23 +223,23 @@ export default function CombinedDiffViewer({
   const openTreeWorkingFile = useCallback(
     (entry: CombinedDiffFileTreeEntry) => {
       const state = useAppStore.getState()
-      const targetGroupId =
-        (state.unifiedTabsByWorktree[file.worktreeId] ?? []).find((tab) => tab.id === tabId)
-          ?.groupId ?? state.activeGroupIdByWorktree[file.worktreeId]
       void openReviewWorkingFile({
         worktreeId: file.worktreeId,
         worktreePath: file.filePath,
         relativePath: entry.path,
-        targetGroupId,
+        targetGroupId:
+          editorViewPlacement(state, file, viewStateScopeId).targetGroupId ??
+          state.activeGroupIdByWorktree[file.worktreeId],
         preview: false
       })
     },
-    [file.filePath, file.worktreeId, tabId]
+    [file, viewStateScopeId]
   )
 
   const combinedGitStatusSignature = useCombinedDiffSectionRevalidation({
     file,
     gitStatusEntries,
+    hasUncommittedEntriesSnapshot: entrySet.hasUncommittedEntriesSnapshot,
     registry,
     requestSectionReload,
     sectionIndexByKeyRef: treeNavigation.sectionIndexByKeyRef,
@@ -226,6 +249,8 @@ export default function CombinedDiffViewer({
   })
   const sectionActions = useCombinedDiffSectionActions({
     activeGroupId,
+    viewStateScopeId,
+    branchSummary,
     branchCompare: entrySet.branchCompare,
     canOpenWorkspaceFileBrowserForPath,
     commitCompare: entrySet.commitCompare,
@@ -234,8 +259,7 @@ export default function CombinedDiffViewer({
     isBranchMode: entrySet.isBranchMode,
     isCommitMode: entrySet.isCommitMode,
     sectionsRef: registry.sectionsRef,
-    tabId,
-    workingDocumentIdsBySectionKey
+    tabId
   })
   const { saveDirtyDocuments } = sectionActions
   useEffect(() => {
@@ -258,7 +282,6 @@ export default function CombinedDiffViewer({
     scrollContainerRef,
     sectionHeights,
     sections,
-    sideBySide: preferences.sideBySide,
     viewStateKey
   })
   useCombinedDiffScrollPersistence({
@@ -279,35 +302,16 @@ export default function CombinedDiffViewer({
     viewStateKey
   })
 
-  const openAlternateDiff = useCallback(() => {
-    if (!file.combinedAlternate) {
-      return
-    }
-
-    if (file.combinedAlternate.source === 'combined-all') {
-      openAllDiffs(file.worktreeId, file.filePath)
-      return
-    }
-
-    if (branchSummary && branchSummary.status === 'ready') {
-      openBranchAllDiffs(file.worktreeId, file.filePath, branchSummary, {
-        source: 'combined-all'
-      })
-    }
-  }, [branchSummary, file, openAllDiffs, openBranchAllDiffs])
-
-  const { setScrollSurfaceMounted } = notes
   const setScrollContainerRef = useCallback(
     (node: HTMLDivElement | null) => {
       scrollContainerRef.current = node
-      setScrollSurfaceMounted(node !== null)
       if (node === null) {
         cleanupActiveScrollbarDrag()
         return
       }
       window.requestAnimationFrame(updateScrollbar)
     },
-    [cleanupActiveScrollbarDrag, setScrollSurfaceMounted, updateScrollbar]
+    [cleanupActiveScrollbarDrag, updateScrollbar]
   )
 
   const skippedConflicts = file.skippedConflicts
@@ -319,57 +323,86 @@ export default function CombinedDiffViewer({
         path: entry.path,
         conflictKind: entry.conflictKind
       })),
-      'combined-diff-exclusion'
+      'combined-diff-exclusion',
+      editorViewPlacement(useAppStore.getState(), file, viewStateScopeId)
     )
-  }, [file.filePath, file.worktreeId, openConflictReview, skippedConflicts])
+  }, [file, viewStateScopeId, openConflictReview, skippedConflicts])
 
   const commitHeader =
     entrySet.isCommitMode && entrySet.commitCompare ? (
       <CombinedDiffCommitHeader commitCompare={entrySet.commitCompare} />
     ) : null
 
-  if (sections.length === 0 && (skippedConflicts?.length ?? 0) > 0) {
-    return (
-      <CombinedDiffSkippedConflictsEmptyState
-        commitHeader={commitHeader}
-        onReviewConflicts={reviewSkippedConflicts}
-        skippedConflicts={skippedConflicts!}
-      />
-    )
-  }
+  const toolbar = (
+    <CombinedDiffToolbar
+      activeGroupId={activeGroupId}
+      allSectionsCollapsed={sectionRowKeys.allSectionsCollapsed}
+      branchCompare={entrySet.branchCompare}
+      commitCompare={entrySet.commitCompare}
+      commentOwner={notesView.owner}
+      diffCommentsForWorktree={notesView.comments}
+      diffShowWhitespace={diffShowWhitespace}
+      diffWordWrap={diffWordWrap}
+      file={file}
+      viewStateScopeId={viewStateScopeId}
+      fileTreeCollapsed={preferences.fileTreeCollapsed}
+      isAllMode={entrySet.isAllMode}
+      isBranchMode={entrySet.isBranchMode}
+      isCommitMode={entrySet.isCommitMode}
+      onOpenAlternateDiff={sectionActions.openAlternateDiff}
+      onShowFileTree={() => preferences.setFileTreeCollapsed(false)}
+      sectionCount={sections.length}
+      setAllSectionsCollapsed={preferences.setAllSectionsCollapsed}
+      sideBySide={preferences.sideBySide}
+      toggleDiffShowWhitespace={preferences.toggleDiffShowWhitespace}
+      toggleDiffWordWrap={preferences.toggleDiffWordWrap}
+      toggleSideBySide={preferences.toggleSideBySide}
+    />
+  )
 
   if (sections.length === 0) {
-    return <CombinedDiffNoChangesEmptyState commitHeader={commitHeader} />
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        {toolbar}
+        {skippedConflicts?.length ? (
+          <CombinedDiffSkippedConflictsEmptyState
+            commitHeader={commitHeader}
+            onReviewConflicts={reviewSkippedConflicts}
+            skippedConflicts={skippedConflicts}
+          />
+        ) : (
+          <CombinedDiffNoChangesEmptyState commitHeader={commitHeader} />
+        )}
+      </div>
+    )
   }
 
   return (
     <CombinedDiffViewerContent
       activeGroupId={activeGroupId}
       canOpenWorkspaceFileBrowserForPath={canOpenWorkspaceFileBrowserForPath}
+      commentOwner={notesView.owner}
       commitHeader={commitHeader}
-      diffCommentsForWorktree={diffCommentsForWorktree}
+      diffCommentsForWorktree={notesView.comments}
       entrySet={entrySet}
       file={file}
       loadSection={loadSection}
       loadDeferredSection={loadDeferredSection}
       markDirectScrollInput={markDirectScrollInput}
-      notes={notes}
-      onOpenAlternateDiff={openAlternateDiff}
       openTreeWorkingFile={openTreeWorkingFile}
       preferences={preferences}
       retrySection={retrySection}
+      reviewSkippedConflicts={reviewSkippedConflicts}
+      scrollbar={{ handleScrollbarPointerDown, scrollbarTrackRef, scrollbarThumbRef }}
       sectionActions={sectionActions}
-      sectionRowKeys={sectionRowKeys}
       sections={sections}
       setScrollContainerRef={setScrollContainerRef}
-      settings={settings}
       skippedConflicts={skippedConflicts}
-      treeNavigation={treeNavigation}
       toggleSection={toggleSection}
+      toolbar={toolbar}
+      treeNavigation={treeNavigation}
       virtualizer={virtualizer}
       workingDocumentIdsBySectionKey={workingDocumentIdsBySectionKey}
-      scrollbar={{ handleScrollbarPointerDown, scrollThumb }}
-      reviewSkippedConflicts={reviewSkippedConflicts}
     />
   )
 }

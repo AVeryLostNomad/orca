@@ -1,17 +1,33 @@
-import { getRepoExecutionHostId, LOCAL_EXECUTION_HOST_ID } from './execution-host'
-import type { FolderWorkspace } from './folder-workspace-types'
-import type { ProjectGroup } from './project-group-types'
+import { getRepoExecutionHostId, LOCAL_EXECUTION_HOST_ID } from './execution-host/execution-host'
+import type { FolderWorkspace } from './folder-workspaces/folder-workspace-types'
+import type { FolderHostGroup } from './folder-workspaces/folder-host-group-index'
 import {
   buildProjectGroupChildIndex,
   collectProjectGroupSubtreeIds,
-  getProjectGroupExecutionHostId,
   type ProjectGroupChildIndex
-} from './project-groups'
-import type { Repo } from './repo-types'
-import { getDeepestCommonRuntimePath, getRuntimePathParent } from './cross-platform-path'
-import { folderWorkspaceKey } from './workspace-scope'
+} from './project/groups/project-groups'
+import { getProjectGroupExecutionHostId } from './project/groups/project-group-host-identity'
+import {
+  getDeepestCommonRuntimePath,
+  getRuntimePathParent
+} from './file-access/runtime-path-ancestors'
+import { folderWorkspaceKey } from './workspace/identity/workspace-scope'
 
 const PROJECT_GROUP_WORKSPACE_ID_PREFIX = 'project-group:'
+
+/** The fields derivation reads, so a catalog read over the wire derives the same row. */
+type GroupWorkspaceRepo = {
+  path?: string
+  projectGroupId?: string | null
+  connectionId?: string | null
+  executionHostId?: string | null
+}
+
+type GroupWorkspaceCatalog = {
+  projectGroups: readonly FolderHostGroup[]
+  repos: readonly GroupWorkspaceRepo[]
+  childGroupIndex?: ProjectGroupChildIndex
+}
 
 export function projectGroupWorkspaceFolderId(projectGroupId: string): string {
   return `${PROJECT_GROUP_WORKSPACE_ID_PREFIX}${projectGroupId}`
@@ -29,16 +45,13 @@ export function getProjectGroupIdFromWorkspaceFolderId(folderWorkspaceId: string
   return projectGroupId || null
 }
 
-function groupOwnsRepo(group: ProjectGroup, repo: Repo): boolean {
+function groupOwnsRepo(group: FolderHostGroup, repo: GroupWorkspaceRepo): boolean {
   return getRepoExecutionHostId(repo) === getProjectGroupExecutionHostId(group)
 }
 
-export function deriveProjectGroupWorkspacePath(args: {
-  group: ProjectGroup
-  projectGroups: readonly ProjectGroup[]
-  repos: readonly Repo[]
-  childGroupIndex?: ProjectGroupChildIndex
-}): string | null {
+export function deriveProjectGroupWorkspacePath(
+  args: GroupWorkspaceCatalog & { group: FolderHostGroup }
+): string | null {
   if (args.group.parentPath) {
     return args.group.parentPath
   }
@@ -47,26 +60,23 @@ export function deriveProjectGroupWorkspacePath(args: {
     args.group.id,
     getProjectGroupExecutionHostId(args.group)
   )
-  const paths = args.repos
-    .filter(
-      (repo) =>
-        typeof repo.projectGroupId === 'string' &&
-        subtreeIds.has(repo.projectGroupId) &&
-        groupOwnsRepo(args.group, repo)
-    )
-    .map((repo) => repo.path)
+  const paths = args.repos.flatMap((repo) =>
+    repo.path &&
+    typeof repo.projectGroupId === 'string' &&
+    subtreeIds.has(repo.projectGroupId) &&
+    groupOwnsRepo(args.group, repo)
+      ? [repo.path]
+      : []
+  )
   if (paths.length === 0) {
     return null
   }
   return paths.length === 1 ? getRuntimePathParent(paths[0]) : getDeepestCommonRuntimePath(paths)
 }
 
-export function projectGroupToFolderWorkspace(args: {
-  group: ProjectGroup
-  projectGroups: readonly ProjectGroup[]
-  repos: readonly Repo[]
-  childGroupIndex?: ProjectGroupChildIndex
-}): FolderWorkspace | null {
+export function projectGroupToFolderWorkspace(
+  args: GroupWorkspaceCatalog & { group: FolderHostGroup }
+): FolderWorkspace | null {
   const folderPath = deriveProjectGroupWorkspacePath(args)
   if (!folderPath) {
     return null
@@ -86,19 +96,33 @@ export function projectGroupToFolderWorkspace(args: {
     isUnread: false,
     isPinned: false,
     sortOrder: 0,
-    lastActivityAt: args.group.updatedAt,
-    createdAt: args.group.createdAt,
-    updatedAt: args.group.updatedAt
+    lastActivityAt: args.group.updatedAt ?? 0,
+    createdAt: args.group.createdAt ?? 0,
+    updatedAt: args.group.updatedAt ?? 0
   }
+}
+
+/** One Group Wide row per host copy of the named group; empty for any stored folder's id. */
+export function findProjectGroupWorkspaceFolders(
+  folderWorkspaceId: string,
+  projectGroups: readonly FolderHostGroup[],
+  repos: readonly GroupWorkspaceRepo[]
+): FolderWorkspace[] {
+  const projectGroupId = getProjectGroupIdFromWorkspaceFolderId(folderWorkspaceId)
+  if (!projectGroupId) {
+    return []
+  }
+  return projectGroups.flatMap((group) =>
+    group.id === projectGroupId
+      ? (projectGroupToFolderWorkspace({ group, projectGroups, repos }) ?? [])
+      : []
+  )
 }
 
 export function findProjectGroupWorkspaceFolder(
   folderWorkspaceId: string,
-  projectGroups: readonly ProjectGroup[],
-  repos: readonly Repo[]
+  projectGroups: readonly FolderHostGroup[],
+  repos: readonly GroupWorkspaceRepo[]
 ): FolderWorkspace | null {
-  const group = projectGroups.find(
-    (entry) => folderWorkspaceId === projectGroupWorkspaceFolderId(entry.id)
-  )
-  return group ? projectGroupToFolderWorkspace({ group, projectGroups, repos }) : null
+  return findProjectGroupWorkspaceFolders(folderWorkspaceId, projectGroups, repos)[0] ?? null
 }

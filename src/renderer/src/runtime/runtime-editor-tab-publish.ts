@@ -1,10 +1,11 @@
-import { FILE_OPEN_BACKGROUND_RUNTIME_CAPABILITY } from '../../../shared/protocol-version'
+import { FILE_OPEN_BACKGROUND_RUNTIME_CAPABILITY } from '../../../shared/file-access/files-runtime-capabilities'
 import { isSafeWorktreeRelativePath } from '../../../shared/worktree-relative-path-safety'
-import type { OpenFile } from '@/store/slices/editor'
+import type { OpenFile } from '@/store/slices/editor/types/open-file'
 import type { AppState } from '@/store/types'
-import { runtimeEnvironmentIdOrLocalUnlessTwin } from '@/lib/worktree-runtime-owner'
-import { toRuntimeWorktreeSelector } from './runtime-worktree-selector'
-import { recordWebSessionCloseIntent } from './web-session-close-intent'
+import { runtimeEnvironmentIdOrLocalUnlessTwin } from '@/lib/workspace/ownership/worktree-runtime-owner'
+import { toRuntimeWorktreeSelector } from './rpc/targets/runtime-worktree-selector'
+import { isRemoteClientLayoutWorkspace } from './workspace-layout/server/server-layout-apply-routes'
+import { recordWebSessionCloseIntent } from './web-session-tabs-sync/closing/web-session-close-intent'
 
 type PendingEditorPublish = {
   closed: boolean
@@ -43,7 +44,8 @@ function runtimeEditorPublishEnvironment(state: AppState, file: OpenFile): strin
 
 function canPublishRuntimeEditorTab(state: AppState, file: OpenFile): string | null {
   const environmentId = runtimeEditorPublishEnvironment(state, file)
-  if (!environmentId) {
+  // A server that owns the layout already took this tab with the open itself.
+  if (!environmentId || isRemoteClientLayoutWorkspace(environmentId, file.worktreeId)) {
     return null
   }
   // Partial stores (tests, the space window) may not carry runtime statuses.
@@ -74,7 +76,7 @@ export function publishRuntimeEditorTab(state: AppState, fileId: string): void {
   const method = file.mode === 'diff' ? 'files.openDiff' : 'files.open'
   const requestParams =
     file.mode === 'diff' ? { ...params, staged: file.diffSource === 'staged' } : params
-  void import('./runtime-rpc-client')
+  void import('./rpc/calls/runtime-rpc-call')
     .then(({ callRuntimeRpc }) =>
       callRuntimeRpc({ kind: 'environment', environmentId }, method, requestParams, {
         timeoutMs: 15_000
@@ -120,13 +122,14 @@ export function adoptPublishedRuntimeEditorTab(
     return false
   }
   recordWebSessionCloseIntent({ environmentId }, file.worktreeId, hostTabId, Date.now())
-  void import('./web-runtime-session-tab-lifecycle').then(({ closeWebRuntimeSessionTab }) =>
-    closeWebRuntimeSessionTab({
-      worktreeId: file.worktreeId,
-      tabId: hostTabId,
-      environmentId,
-      reason: 'user'
-    })
+  void import('./web-session-tabs-sync/actions/web-runtime-session-tab-lifecycle').then(
+    ({ closeWebRuntimeSessionTab }) =>
+      closeWebRuntimeSessionTab({
+        worktreeId: file.worktreeId,
+        tabId: hostTabId,
+        environmentId,
+        reason: 'user'
+      })
   )
   return true
 }

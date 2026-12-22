@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import type { DirEntry } from '../../../../shared/filesystem-entry-types'
+import type { DirEntry } from '../../../../shared/file-listing/directory-entry'
 import {
   applyDirReadsToLoadedListing,
   applyMutationsToLoadedListing,
   assembleLoadedListing,
-  mergeDirListing,
   selectDirsToAutoLoad,
   withScopeRootExpanded
 } from './file-explorer-loaded-listing'
+import { mergeDirListing } from './file-explorer-dir-listing-merge'
 
 const file = (name: string): DirEntry => ({ name, isDirectory: false, isSymlink: false })
 const dir = (name: string): DirEntry => ({ name, isDirectory: true, isSymlink: false })

@@ -1,32 +1,45 @@
-import { spawn, type ChildProcess, type SpawnOptions } from 'node:child_process'
+import type { ChildProcess, SpawnOptions } from 'node:child_process'
+import { spawnNativeProcess } from '@orca/process-host/native-process-spawn'
 import { recordSubprocessSpawn } from '../../diagnostics/main-thread-churn-probe'
 import { startGitSpan } from '../../observability/instrumentation'
-import { createAbortError } from './abort-error'
-import { resolveGitCommand } from './git-command-resolution'
-import { pendingWslDriveCheckoutGitRouting } from '../wsl-drive-checkout-git-routing'
-import { untranslatedGitOutputEnv } from './git-process-env'
+import { createAbortError } from './process-capture/abort-error'
+import { resolveGitCommand, resolveGitCommandAsync } from './host-routing/git-command-resolution'
+import type { ResolvedCommand } from './host-routing/wsl-command-resolution'
+import { pendingWslDriveCheckoutGitRouting } from './host-routing/wsl-drive-checkout-git-routing'
+import { baseGitProcessEnv } from './git-environment/git-process-env'
+import { prepareWindowsHostGitEnvironment } from './host-routing/windows-host-git-environment'
+import type { GitAdmissionTier } from '../../../shared/rpc-contract/source-control/git-admission-tier-params'
+import { acquireGitAdmission } from './admission/git-subprocess-admission'
+import { classifyGitCommand } from '../../../shared/git/commands/git-command-classification'
+import { buildNetworkSshPolicyEnv } from './git-environment/git-ssh-policy-env'
 import {
-  applyGitAccountEnv,
-  isGitAuthFailure,
-  invalidateGitAccountTokenForAuthFailure,
-  resolveGitAccountForCommand
+  admitWslGit,
+  isLocalGitRuntimeRouterInstalled,
+  noteWslGitFailure,
+  routeLocalGitOptions
+} from './host-routing/local-git-runtime-route'
+import { predictLocalGitRunsIn } from './host-routing/git-runs-in'
+import { throwIfWslStopTripped } from '../../wsl/filesystem/wsl-stop-tripwire-scope'
+import {
+  invalidateGitAccountOnAuthFailure,
+  resolveGitAccountForCommand,
+  withGitAccountEnv,
+  type ResolvedGitAccount
 } from './github-account-env'
-import { prepareWindowsHostGitEnvironment } from './windows-host-git-environment'
-import type { GitAdmissionTier } from './git-exec-options'
-import { acquireGitAdmission } from './git-subprocess-admission'
-import { classifyGitCommand } from '../../../shared/git-command-classification'
-import { buildNetworkSshPolicyEnv } from './git-ssh-policy-env'
 
 export type GitSpawnOptions = SpawnOptions & {
   cwd: string
   wslDistro?: string
+  /** Runs the host's Git even in a WSL-runtime project (local-git-runtime-route.ts); say why. */
+  hostGit?: true
   admissionTier?: GitAdmissionTier
 }
 
 export async function gitSpawnAfterWindowsEnvironmentReady(
   args: string[],
-  options: GitSpawnOptions
+  callerOptions: GitSpawnOptions
 ): Promise<ChildProcess> {
+  const options = routeLocalGitOptions(callerOptions)
   if (options.signal?.aborted) {
     throw createAbortError()
   }
@@ -34,7 +47,7 @@ export async function gitSpawnAfterWindowsEnvironmentReady(
   if (lineEndingsReady) {
     await lineEndingsReady
   }
-  const resolved = resolveGitCommand(args, {
+  const resolved = await resolveGitCommandAsync(args, {
     cwd: options.cwd,
     ...(options.wslDistro ? { wslDistro: options.wslDistro } : {}),
     ...(options.env ? { env: options.env } : {})
@@ -49,29 +62,57 @@ export async function gitSpawnAfterWindowsEnvironmentReady(
       ? (await buildNetworkSshPolicyEnv({ ...options, env }, args)).env
       : env
   const account = await resolveGitAccountForCommand(args, options.cwd, policyEnv)
-  const spawnEnv =
-    account.credential || account.identity
-      ? applyGitAccountEnv(policyEnv ?? process.env, account)
-      : policyEnv
-  return withGitAdmission(
-    args,
-    spawnEnv === options.env ? options : { ...options, env: spawnEnv }
-  ).catch((error: unknown) => {
-    if (isGitAuthFailure(error)) {
-      invalidateGitAccountTokenForAuthFailure(account)
-    }
-    throw error
+  const { env: finalEnv } = withGitAccountEnv({ env: policyEnv }, account)
+  const finalOptions = finalEnv === options.env ? options : { ...options, env: finalEnv }
+  const finalResolved = await resolveGitCommandAsync(args, {
+    cwd: finalOptions.cwd,
+    ...(finalOptions.wslDistro ? { wslDistro: finalOptions.wslDistro } : {}),
+    ...(finalOptions.admissionTier ? { admissionTier: finalOptions.admissionTier } : {}),
+    ...(finalOptions.env ? { env: finalOptions.env } : {})
   })
+  const child = await withGitAdmission(args, finalOptions, () =>
+    spawnResolvedGit(finalResolved, finalOptions)
+  )
+  if (account.credential?.token) {
+    observeAuthFailure(child, account)
+  }
+  return child
+}
+
+function observeAuthFailure(child: ChildProcess, account: ResolvedGitAccount): void {
+  let stderrTail = ''
+  child.stderr?.on('data', (chunk: Buffer | string) => {
+    stderrTail = `${stderrTail}${String(chunk)}`.slice(-2_048)
+  })
+  child.once('close', () => invalidateGitAccountOnAuthFailure({ stderr: stderrTail }, account))
 }
 
 export async function withGitAdmission(
   args: string[],
-  options: GitSpawnOptions,
-  spawnChild: () => ChildProcess = () => gitSpawn(args, options)
+  callerOptions: GitSpawnOptions,
+  spawnChild?: () => ChildProcess
 ): Promise<ChildProcess> {
-  const span = startGitSpan({ args, cwd: options.cwd })
+  const options = routeLocalGitOptions(callerOptions)
+  const admission = admitWslGit(options)
+  if (admission) {
+    await admission
+  }
+  const span = startGitSpan({ args, cwd: options.cwd, admissionTier: options.admissionTier })
   let grant: Awaited<ReturnType<typeof acquireGitAdmission>> | null = null
   try {
+    let runSpawn = spawnChild
+    if (!runSpawn) {
+      const resolved = await resolveGitCommandAsync(args, {
+        cwd: options.cwd,
+        ...(options.wslDistro ? { wslDistro: options.wslDistro } : {}),
+        ...(options.admissionTier ? { admissionTier: options.admissionTier } : {}),
+        ...(options.env ? { env: options.env } : {})
+      })
+      runSpawn = () => spawnResolvedGit(resolved, options)
+    }
+    if (options.signal?.aborted) {
+      throw createAbortError()
+    }
     grant = await acquireGitAdmission({
       args,
       cwd: options.cwd,
@@ -80,19 +121,37 @@ export async function withGitAdmission(
       signal: options.signal
     })
     span.setAttribute('git.queue_wait_ms', grant.queueWaitMs)
+    if (isLocalGitRuntimeRouterInstalled()) {
+      span.setAttribute('git.runs_in', predictLocalGitRunsIn(options.cwd, options.wslDistro))
+    }
     if (options.signal?.aborted) {
-      grant.release()
-      span.fail(createAbortError())
       throw createAbortError()
     }
-    const child = spawnChild()
+    // A WSL read whose distro may have stopped since it began starts no wsl.exe.
+    throwIfWslStopTripped()
+    const child = runSpawn()
     let finalized = false
     let liveError: Error | null = null
+    // wsl.exe says a distro is missing on stderr; keep a tail so the failure can name it.
+    let stderrTail = ''
+    const keepStderr = (chunk: Buffer | string): void => {
+      stderrTail = `${stderrTail}${String(chunk)}`.slice(-2_048)
+    }
+    if (options.wslDistro && isLocalGitRuntimeRouterInstalled()) {
+      child.stderr?.on('data', keepStderr)
+    }
     const finalize = (error?: Error): void => {
       if (finalized) {
         return
       }
       finalized = true
+      child.stderr?.off('data', keepStderr)
+      if (error) {
+        noteWslGitFailure(
+          options,
+          stderrTail ? new Error(`${error.message}\n${stderrTail}`) : error
+        )
+      }
       child.off('error', handleError)
       child.off('close', handleClose)
       grant?.release()
@@ -123,38 +182,39 @@ export async function withGitAdmission(
   } catch (error) {
     grant?.release()
     span.fail(error instanceof Error ? error : new Error(String(error)))
+    noteWslGitFailure(options, error)
     throw error
   }
 }
 
-/** Host argv/env for one git child, shared by inline and worker-thread spawns. */
-export function resolveGitSpawnTarget(
-  args: string[],
-  options: Pick<GitSpawnOptions, 'cwd' | 'env' | 'wslDistro'>
-): { binary: string; args: string[]; cwd: string | undefined; env: NodeJS.ProcessEnv } {
+function spawnResolvedGit(resolved: ResolvedCommand, options: GitSpawnOptions): ChildProcess {
+  const {
+    wslDistro: _wslDistro,
+    admissionTier: _admissionTier,
+    hostGit: _hostGit,
+    ...spawnOptions
+  } = options
+  return spawnNativeProcess(
+    resolved.binary,
+    resolved.args,
+    {
+      ...spawnOptions,
+      env: baseGitProcessEnv(spawnOptions.env ?? process.env),
+      windowsHide: true,
+      cwd: resolved.cwd
+    },
+    undefined,
+    recordSubprocessSpawn
+  )
+}
+
+export function gitSpawn(args: string[], callerOptions: GitSpawnOptions): ChildProcess {
+  const options = routeLocalGitOptions(callerOptions)
   const resolved = resolveGitCommand(args, {
     cwd: options.cwd,
     ...(options.wslDistro ? { wslDistro: options.wslDistro } : {}),
+    ...(options.admissionTier ? { admissionTier: options.admissionTier } : {}),
     ...(options.env ? { env: options.env } : {})
   })
-  return {
-    binary: resolved.binary,
-    args: resolved.args,
-    cwd: resolved.cwd,
-    env: untranslatedGitOutputEnv(options.env ?? process.env)
-  }
-}
-
-export function gitSpawn(args: string[], options: GitSpawnOptions): ChildProcess {
-  const { wslDistro: _wslDistro, admissionTier: _admissionTier, ...spawnOptions } = options
-  const target = resolveGitSpawnTarget(args, options)
-  const spawnStartedAt = performance.now()
-  const child = spawn(target.binary, target.args, {
-    ...spawnOptions,
-    env: target.env,
-    windowsHide: true,
-    cwd: target.cwd
-  })
-  recordSubprocessSpawn(target.binary, target.args, performance.now() - spawnStartedAt)
-  return child
+  return spawnResolvedGit(resolved, options)
 }

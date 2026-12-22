@@ -1,13 +1,13 @@
 import { mkdir, readdir, realpath } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import type { Store } from '../persistence'
-import type { Repo } from '../../shared/repo-types'
-import { getRepoRoutingConnectionId } from '../../shared/execution-host'
+import type { Store } from '../persistence/loading-store/store'
+import type { Repo } from '../../shared/repository/repo-types'
+import { getRepoRoutingConnectionId } from '../../shared/execution-host/execution-host'
 import {
   isPathInsideOrEqual,
   normalizeRuntimePathForComparison
-} from '../../shared/cross-platform-path'
+} from '../../shared/file-access/cross-platform-path'
 
 const PROTOTYPE_DIR_PREFIX = 'prototype-'
 

@@ -1,20 +1,20 @@
 import { readFileSync, realpathSync } from 'node:fs'
 import path from 'node:path'
-import type { Locator, Page } from '@stablyai/playwright-test'
-import { test, expect } from './helpers/orca-app'
+import { expect, type Locator, type Page } from '@stablyai/playwright-test'
+import { test } from './desktop/electron-fixtures/orca-app'
 import {
   cleanupGoldenWorktree,
   createGoldenWorktree,
   openGoldenSourceControl
-} from './helpers/golden-source-control'
-import { waitForSessionReady } from './helpers/store'
+} from './golden-journeys/golden-source-control'
+import { waitForSessionReady } from './desktop/renderer-probes/store'
 import {
   LIVE_GUTTER_BASELINE,
   LIVE_GUTTER_CHANGED,
   LIVE_GUTTER_PATH,
   seedLiveDiffGutterFixtures
-} from './helpers/editor-live-diff-fixtures'
-import { readWorkingDocument } from './helpers/editor-live-diff-lifetime'
+} from './editor/live-diff/editor-live-diff-fixtures'
+import { readWorkingDocument } from './editor/live-diff/editor-live-diff-lifetime'
 
 const peek = (page: Page): Locator => page.locator('.orca-git-hunk-peek')
 

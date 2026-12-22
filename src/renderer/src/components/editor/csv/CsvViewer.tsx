@@ -1,17 +1,33 @@
-import { useCallback, useMemo, useState } from 'react'
-import type { WorkingDocumentId } from '@/store/slices/editor/working-document'
-import { detectCsvDelimiter } from './csv-parse'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  type EditorTabViewStateOwner,
+  EditorViewStateCache,
+  setWithLRU
+} from '../model-lifetime/retention/editor-view-state-cache'
+import { detectCsvDelimiter } from './document/csv-delimiter-detection'
 import { CsvDelimiterPicker, type CsvDelimiterChoice } from './csv-delimiter-picker'
-import { CsvGrid } from './CsvGrid'
-import { translate } from '@/i18n/i18n'
+import { CsvGrid } from './grid/CsvGrid'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { openCsvHttpLink } from './csv-link-routing'
-import { parseCsvTextDocument } from './csv-text-document'
-import { csvInspectionRows, csvSourceRow, type CsvInspectionSort } from './csv-inspection'
-import { useCsvTableEditor } from './useCsvTableEditor'
-import { CsvTableToolbar } from './CsvTableToolbar'
-import { remapCsvColumnWidths } from './csv-column-width-preferences'
-import { useCsvColumnWidths } from './useCsvColumnWidths'
-import { buildFileViewPreferenceKey } from '../file-view-preference-storage'
+import { parseCsvTextDocument } from './document/csv-text-document'
+import { csvInspectionRows, csvSourceRow, type CsvInspectionSort } from './editing/csv-inspection'
+import { useCsvTableEditor } from './editing/useCsvTableEditor'
+import { CsvTableToolbar } from './editing/CsvTableToolbar'
+import { remapCsvColumnWidths } from './grid/columns/csv-column-width-preferences'
+import { useCsvColumnWidths } from './grid/columns/useCsvColumnWidths'
+import { buildFileViewPreferenceKey } from '../view-mode/file-view-preference-storage'
+import { formatCsvPreviewError } from './csv-preview-error-message'
+import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
+import type { WorkingDocumentId } from '@/store/slices/editor/working-document'
+
+type CsvViewState = {
+  delimiterChoice: CsvDelimiterChoice
+  filter: string
+  sort: CsvInspectionSort | null
+}
+
+// Preserve CSV filter/sort/delimiter across hidden worktree parking remounts.
+const csvViewStateCache = new EditorViewStateCache<CsvViewState>()
 
 export default function CsvViewer({
   content,
@@ -19,9 +35,10 @@ export default function CsvViewer({
   worktreeId,
   runtimeEnvironmentId,
   preferenceKey,
+  viewStateKey: viewStateKeyProp,
   onContentChange,
   onSave,
-  fileId,
+  viewStateOwner,
   workingDocumentId,
   documentRevision,
   isDirty,
@@ -32,7 +49,9 @@ export default function CsvViewer({
   worktreeId?: string
   runtimeEnvironmentId?: string | null
   preferenceKey?: string
-  fileId?: string
+  /** Per-view key so split panes of the same CSV keep independent filter/sort/delimiter state. */
+  viewStateKey?: string
+  viewStateOwner?: EditorTabViewStateOwner
   workingDocumentId?: WorkingDocumentId
   documentRevision?: number
   isDirty?: boolean
@@ -40,7 +59,22 @@ export default function CsvViewer({
   onContentChange?: (content: string) => void
   onSave?: (content: string) => Promise<boolean>
 }): React.JSX.Element {
-  const [delimiterChoice, setDelimiterChoice] = useState<CsvDelimiterChoice>('auto')
+  const t = useTranslate()
+  const intlLocale = useIntlLocale()
+  const languageRevision = useUiLanguageRevision()
+  const fileId = viewStateOwner?.fileId
+  const viewStateKey =
+    viewStateKeyProp ??
+    fileId ??
+    preferenceKey ??
+    buildFileViewPreferenceKey({
+      worktreeId: worktreeId ?? '',
+      runtimeEnvironmentId,
+      filePath
+    })
+  const [delimiterChoice, setDelimiterChoice] = useState<CsvDelimiterChoice>(
+    () => csvViewStateCache.get(viewStateKey)?.delimiterChoice ?? 'auto'
+  )
   const detectedDelimiter = useMemo(
     () => detectCsvDelimiter(filePath, content),
     [filePath, content]
@@ -53,11 +87,26 @@ export default function CsvViewer({
         error: null
       }
     } catch (error) {
-      return { parsed: null, error: error instanceof Error ? error.message : String(error) }
+      return { parsed: null, error }
     }
   }, [content, delimiter])
-  const [filter, setFilter] = useState('')
-  const [sort, setSort] = useState<CsvInspectionSort | null>(null)
+  const [filter, setFilter] = useState(() => csvViewStateCache.get(viewStateKey)?.filter ?? '')
+  const [sort, setSort] = useState<CsvInspectionSort | null>(
+    () => csvViewStateCache.get(viewStateKey)?.sort ?? null
+  )
+  useEffect(() => {
+    if (delimiterChoice === 'auto' && filter === '' && sort === null) {
+      csvViewStateCache.delete(viewStateKey)
+    } else {
+      setWithLRU(
+        csvViewStateCache,
+        viewStateKey,
+        { delimiterChoice, filter, sort },
+        undefined,
+        viewStateOwner
+      )
+    }
+  }, [delimiterChoice, filter, sort, viewStateKey, viewStateOwner])
   const storedKey = JSON.stringify([
     preferenceKey ??
       buildFileViewPreferenceKey({
@@ -71,8 +120,9 @@ export default function CsvViewer({
   const document = result.parsed
   const effectiveSort = sort && sort.column < (document?.columnCount ?? 0) ? sort : null
   const inspectionRows = useMemo(
-    () => (document ? csvInspectionRows(document.rows, filter, effectiveSort) : null),
-    [document, filter, effectiveSort]
+    () => (document ? csvInspectionRows(document.rows, filter, effectiveSort, intlLocale) : null),
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- sorting collates in the UI language.
+    [document, filter, effectiveSort, languageRevision, intlLocale]
   )
   const editor = useCsvTableEditor({
     document,
@@ -112,6 +162,7 @@ export default function CsvViewer({
     <div ref={editor.setRootRef} className="flex h-full min-h-0 flex-col">
       {onContentChange && (
         <CsvTableToolbar
+          header={header}
           selection={editor.selection}
           getSelectedRows={editor.selectedRows}
           sourceRow={csvSourceRow(editor.selection?.focus.row ?? 0, inspectionRows)}
@@ -120,7 +171,7 @@ export default function CsvViewer({
           filter={filter}
           sort={effectiveSort}
           saving={editor.saving}
-          canEdit={!result.error}
+          canEdit={result.parsed !== null}
           canSave={Boolean(onSave)}
           onFilter={(next) => {
             if (editor.interaction?.commit() !== false) {
@@ -146,12 +197,12 @@ export default function CsvViewer({
           {editor.error}
         </div>
       )}
-      {result.error ? (
+      {result.parsed === null ? (
         <div
           role="alert"
           className="flex flex-1 items-center justify-center px-4 text-sm text-muted-foreground"
         >
-          {result.error}
+          {formatCsvPreviewError(result.error, t)}
         </div>
       ) : result.parsed?.rows.length ? (
         <CsvGrid
@@ -170,7 +221,7 @@ export default function CsvViewer({
         />
       ) : (
         <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-          {translate('auto.components.editor.CsvViewer.a233d55b77', 'Empty file')}
+          {t('auto.components.editor.CsvViewer.a233d55b77', 'Empty file')}
         </div>
       )}
       <CsvFooter
@@ -211,15 +262,23 @@ export function CsvFooter({
   detectedDelimiter: string
   onDelimiterChange: (choice: CsvDelimiterChoice) => void
 }): React.JSX.Element {
+  const t = useTranslate()
+  const intlLocale = useIntlLocale()
   return (
     <div className="flex flex-wrap items-center gap-4 border-t border-border/60 px-3 py-1 text-xs text-muted-foreground">
       <span>
-        {rowCount.toLocaleString()}{' '}
-        {translate('auto.components.editor.CsvViewer.ac31d2cd60', 'rows')}
+        {t('auto.components.editor.CsvViewer.rowCount', '{{formatted}} rows', {
+          count: rowCount,
+          formatted: rowCount.toLocaleString(intlLocale),
+          defaultValue_one: '{{formatted}} row'
+        })}
       </span>
       <span>
-        {columnCount.toLocaleString()}{' '}
-        {translate('auto.components.editor.CsvViewer.eedd0d37a7', 'columns')}
+        {t('auto.components.editor.CsvViewer.columnCount', '{{formatted}} columns', {
+          count: columnCount,
+          formatted: columnCount.toLocaleString(intlLocale),
+          defaultValue_one: '{{formatted}} column'
+        })}
       </span>
       <CsvDelimiterPicker
         value={delimiterChoice}

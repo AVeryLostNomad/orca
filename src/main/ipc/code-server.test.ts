@@ -1,19 +1,26 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { handleMock, serviceMock, webContentsFromIdMock, registerGuestMock, unregisterGuestMock } =
-  vi.hoisted(() => ({
-    handleMock: vi.fn(),
-    serviceMock: {
-      acquire: vi.fn(),
-      retry: vi.fn(),
-      release: vi.fn(),
-      getStatus: vi.fn(() => ({ status: 'stopped', port: null })),
-      onStatusChanged: vi.fn(() => () => {})
-    },
-    webContentsFromIdMock: vi.fn(),
-    registerGuestMock: vi.fn(),
-    unregisterGuestMock: vi.fn()
-  }))
+const {
+  handleMock,
+  serviceMock,
+  webContentsFromIdMock,
+  registerGuestMock,
+  unregisterGuestMock,
+  admitPartitionMock
+} = vi.hoisted(() => ({
+  handleMock: vi.fn(),
+  serviceMock: {
+    acquire: vi.fn(),
+    retry: vi.fn(),
+    release: vi.fn(),
+    getStatus: vi.fn(() => ({ status: 'stopped', port: null })),
+    onStatusChanged: vi.fn(() => () => {})
+  },
+  webContentsFromIdMock: vi.fn(),
+  registerGuestMock: vi.fn(),
+  unregisterGuestMock: vi.fn(),
+  admitPartitionMock: vi.fn(async () => {})
+}))
 
 vi.mock('electron', () => ({
   ipcMain: { handle: handleMock },
@@ -21,12 +28,15 @@ vi.mock('electron', () => ({
   webContents: { fromId: webContentsFromIdMock }
 }))
 vi.mock('../code-server/code-server-service', () => ({ getCodeServerService: () => serviceMock }))
-vi.mock('../code-server/code-server-guest-shortcut-registry', () => ({
-  registerCodeServerGuest: registerGuestMock,
-  unregisterCodeServerGuest: unregisterGuestMock
+vi.mock('../browser/hub/browser-hub-loader', () => ({
+  getLoadedBrowserHub: () => ({
+    registerCodeServerGuest: registerGuestMock,
+    unregisterCodeServerGuest: unregisterGuestMock,
+    browserManager: { shouldForwardDictationShortcutToGuests: () => false }
+  })
 }))
-vi.mock('../browser/browser-manager', () => ({
-  browserManager: { shouldForwardDictationShortcutToGuests: () => false }
+vi.mock('../window/security/embedded-workbench-partitions', () => ({
+  admitEmbeddedWorkbenchPartition: admitPartitionMock
 }))
 
 import { registerCodeServerHandlers } from './code-server'
@@ -51,6 +61,13 @@ describe('registerCodeServerHandlers', () => {
     serviceMock.acquire.mockResolvedValue({ port: 5555 })
     const result = await getHandler('codeServer:ensureRunning')({})
     expect(result).toEqual({ port: 5555 })
+  })
+
+  it('takes no server ref when the webview partition cannot be hardened', async () => {
+    admitPartitionMock.mockRejectedValueOnce(new Error('policy failed'))
+    const result = await getHandler('codeServer:ensureRunning')({})
+    expect(result).toEqual({ error: 'policy failed' })
+    expect(serviceMock.acquire).not.toHaveBeenCalled()
   })
 
   it('returns a structured error when acquire throws', async () => {

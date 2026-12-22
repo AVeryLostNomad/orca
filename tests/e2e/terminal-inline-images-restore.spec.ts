@@ -1,19 +1,19 @@
-import type { Page } from '@stablyai/playwright-test'
-import { expect, test } from './helpers/orca-app'
-import { ensureTerminalVisible, waitForSessionReady } from './helpers/store'
+import { expect, type Page } from '@stablyai/playwright-test'
+import { test } from './desktop/electron-fixtures/orca-app'
+import { ensureTerminalVisible, waitForSessionReady } from './desktop/renderer-probes/store'
+import { waitForActivePanePtyId } from './terminal/input/terminal'
 import {
   execInTerminal,
-  waitForActivePanePtyId,
   waitForActiveTerminalManager,
   waitForTerminalOutput
-} from './helpers/terminal'
+} from './terminal/layout/terminal-pane-operations'
 import {
   assertInlineImagePixels,
   enableInlineImages,
   inlineImagePayload,
   readInlineImageState
-} from './helpers/terminal-inline-image-proof'
-import { nodeTerminalCommand } from './terminal-node-command'
+} from './terminal/input/terminal-inline-image-proof'
+import { nodeTerminalCommand } from './terminal/input/terminal-node-command'
 
 // Paints the three protocol images after `delayMs`, then keeps writing so a hidden pane accrues
 // output that its reveal must restore from main's snapshot.
@@ -101,6 +101,9 @@ async function showTab(page: Page, tabId: string): Promise<void> {
 }
 
 test.describe('inline images across snapshot restores', () => {
+  // The pixel proof compares sRGB colors; a wide-gamut display would otherwise shift the screenshot.
+  test.use({ orcaAppExtraArgs: ['--force-color-profile=srgb'] })
+
   test('images painted before the pane hid survive its reveal restore', async ({
     orcaPage
   }, testInfo) => {
@@ -110,6 +113,7 @@ test.describe('inline images across snapshot restores', () => {
 
     await showOtherTab(orcaPage, worktreeId)
     // Hidden output (the ticks) makes the reveal repaint from main's snapshot.
+    // ast-grep-ignore: test-no-real-time-wait -- output must arrive while the pane is hidden; a hidden pane exposes nothing to poll.
     await orcaPage.waitForTimeout(3_000)
     await showTab(orcaPage, tabId)
     await waitForTerminalOutput(orcaPage, 'TICKS_DONE', 30_000)
@@ -121,6 +125,7 @@ test.describe('inline images across snapshot restores', () => {
   }, testInfo) => {
     const { worktreeId, tabId } = await startImageScript(orcaPage, imageThenTicksScript(3_000))
     await showOtherTab(orcaPage, worktreeId)
+    // ast-grep-ignore: test-no-real-time-wait -- the images must paint while the pane is hidden; a hidden pane exposes nothing to poll.
     await orcaPage.waitForTimeout(6_000)
     await showTab(orcaPage, tabId)
     await waitForTerminalOutput(orcaPage, 'IMAGES_PAINTED', 30_000)
@@ -169,6 +174,7 @@ test.describe('inline images across snapshot restores', () => {
     await expect.poll(() => readImageCount(orcaPage), { timeout: 30_000 }).toBe(12)
 
     await showOtherTab(orcaPage, worktreeId)
+    // ast-grep-ignore: test-no-real-time-wait -- output must arrive while the pane is hidden; a hidden pane exposes nothing to poll.
     await orcaPage.waitForTimeout(3_000)
     await showTab(orcaPage, tabId)
     await waitForTerminalOutput(orcaPage, 'TICKS_DONE', 30_000)

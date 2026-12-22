@@ -1,8 +1,9 @@
 import { existsSync, rmSync, statSync } from 'node:fs'
 import path from 'node:path'
-import { test, expect } from './helpers/orca-app'
-import { fileExplorerRow, openFileExplorer } from './helpers/file-explorer'
-import { waitForActiveWorktree, waitForSessionReady } from './helpers/store'
+import { expect } from '@stablyai/playwright-test'
+import { test } from './desktop/electron-fixtures/orca-app'
+import { fileExplorerRow, openFileExplorer } from './editor/file-explorer/file-explorer'
+import { waitForActiveWorktree, waitForSessionReady } from './desktop/renderer-probes/store'
 
 test('creates a file and a folder through the background menu inline rename', async ({
   orcaPage

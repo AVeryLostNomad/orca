@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import type React from 'react'
-import type { DiffSection } from '../../diff-section-types'
-import { removeDiffSectionMeasuredHeight } from '../../diff-section-height-cache'
+import type { DiffSection } from '../../diff/sections/diff-section-types'
+import { removeDiffSectionMeasuredHeight } from '../../diff/sections/diff-section-height-cache'
 import { shouldRequestCombinedDiffSectionLoad } from './combined-diff-section-load-state'
 import {
   COMBINED_DIFF_SECTION_RELOAD_COALESCE_MS,
@@ -10,7 +10,7 @@ import {
 
 export type CombinedDiffSectionRetryActions = {
   ensureSectionLoaded: (index: number) => void
-  requestSectionReload: (index: number) => void
+  requestSectionReload: (index: number, pinnedIndexOid?: string) => void
   retrySection: (index: number) => void
 }
 
@@ -29,6 +29,7 @@ export function useCombinedDiffSectionRetry({
     loadSchedulerRef,
     loadedIndicesRef,
     loadingIndicesRef,
+    pendingIndexOidReloadsRef,
     reloadTimersRef,
     renderedIndicesRef,
     requestSectionReloadRef,
@@ -42,6 +43,7 @@ export function useCombinedDiffSectionRetry({
       const collapsed = sectionsRef.current[index]?.collapsed ?? false
       loadedIndicesRef.current.delete(index)
       loadingIndicesRef.current.delete(index)
+      pendingIndexOidReloadsRef.current.delete(index)
       invalidateViewStateCache()
       // Use per-section tokens: global generation is in virtualizer keys and would remount every visible Monaco editor.
       sectionLoadTokensRef.current.set(index, (sectionLoadTokensRef.current.get(index) ?? 0) + 1)
@@ -58,9 +60,6 @@ export function useCombinedDiffSectionRetry({
                 ...section,
                 loading: !collapsed,
                 error: undefined,
-                // Retry explicitly refetches disk and discards edits retained after a refused save.
-                dirty: false,
-                saveConflict: undefined,
                 diffResult: null,
                 originalContent: '',
                 modifiedContent: '',
@@ -80,6 +79,7 @@ export function useCombinedDiffSectionRetry({
       loadSchedulerRef,
       loadedIndicesRef,
       loadingIndicesRef,
+      pendingIndexOidReloadsRef,
       reloadTimersRef,
       sectionLoadTokensRef,
       sectionsRef,
@@ -89,12 +89,17 @@ export function useCombinedDiffSectionRetry({
   )
   retrySectionRef.current = retrySection
 
-  // Revalidate in place; clearing content first rebuilds Monaco even for identical refetches and stalls rebases.
+  // Revalidate in place, edited sections included: their text lives in the working document, not here.
   const requestSectionReload = useCallback(
-    (index: number): void => {
+    (index: number, pinnedIndexOid?: string): void => {
       const section = sectionsRef.current[index]
       if (!section) {
         return
+      }
+      if (pinnedIndexOid === undefined) {
+        pendingIndexOidReloadsRef.current.delete(index)
+      } else {
+        pendingIndexOidReloadsRef.current.set(index, pinnedIndexOid)
       }
       loadedIndicesRef.current.delete(index)
       invalidateViewStateCache()
@@ -115,7 +120,7 @@ export function useCombinedDiffSectionRetry({
         index,
         window.setTimeout(() => {
           reloadTimersRef.current.delete(index)
-          loadSchedulerRef.current.rerequest(index)
+          loadSchedulerRef.current.rerequest(index, { viewportOnly: true })
         }, COMBINED_DIFF_SECTION_RELOAD_COALESCE_MS)
       )
     },
@@ -124,6 +129,7 @@ export function useCombinedDiffSectionRetry({
       loadSchedulerRef,
       loadedIndicesRef,
       loadingIndicesRef,
+      pendingIndexOidReloadsRef,
       reloadTimersRef,
       renderedIndicesRef,
       sectionLoadTokensRef,

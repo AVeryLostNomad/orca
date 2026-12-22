@@ -1,5 +1,8 @@
-import type { AppState } from '@/store'
-import { buildOwnedEditorFileId, resolveEditorFileIdForOwner } from '@/store/slices/editor'
+import type { AppState } from '@/store/types'
+import {
+  buildOwnedEditorFileId,
+  resolveEditorFileIdForOwner
+} from '@/store/slices/editor/file-ids/editor-file-ids'
 
 type RemappedEditorFile = {
   worktreeId: string

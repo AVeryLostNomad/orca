@@ -1,26 +1,30 @@
 import { useCallback } from 'react'
 import type { FileTreeDropResult } from '@pierre/trees'
 import { toast } from 'sonner'
-import { basename } from '@/lib/path'
-import { extractIpcErrorMessage } from '@/lib/rename-file'
-import { executeOpenEditorPathMove } from '@/lib/execute-open-editor-path-move'
-import { commitFileExplorerOp } from './fileExplorerUndoRedo'
-import { captureFileExplorerOperationGuard } from './file-explorer-operation-owner'
+import { translate } from '@/i18n/i18n'
+import { extractIpcErrorMessage } from '@/lib/editor/file-operations/rename-file'
+import { executeOpenEditorPathMove } from '@/lib/editor/file-operations/execute-open-editor-path-move'
+import {
+  commitFileExplorerOp,
+  getFileExplorerHistoryMark
+} from './file-explorer/mutations/fileExplorerUndoRedo'
+import { captureFileExplorerOperationGuard } from './file-explorer/navigation/file-explorer-operation-owner'
 import {
   normalizeTreeRelativePath,
   toWorktreeRelativePath,
+  treePathBasename,
   treePathToAbsolute
 } from './file-explorer-tree-relative-paths'
 import type { FileExplorerTreeFileMutation } from './file-explorer-tree-watch-mutations'
-import type { FileExplorerOperationOwner } from './file-explorer-types'
-import type { FileTreeModelLike } from './use-file-explorer-tree-model'
+import type { FileExplorerOperationOwner } from './file-explorer/tree/file-explorer-types'
+import type { FileTreeModelLike } from './file-tree-model-like'
 
 type UseFileTreeDropParams = {
   model: FileTreeModelLike | null
   activeWorktreeId: string | null
   worktreePath: string | null
-  /** Directory tree paths are relative to; defaults to the worktree. */
-  treeRootPath?: string | null
+  /** Directory tree paths are relative to (the worktree, or its display scope). */
+  treeRootPath: string | null
   operationOwner: FileExplorerOperationOwner | undefined
   refreshFileList: () => void
   applyExternalFileMutations: (mutations: readonly FileExplorerTreeFileMutation[]) => void
@@ -34,7 +38,7 @@ export function useFileTreeDrop({
   model,
   activeWorktreeId,
   worktreePath,
-  treeRootPath = worktreePath,
+  treeRootPath,
   operationOwner,
   refreshFileList,
   applyExternalFileMutations
@@ -50,7 +54,7 @@ export function useFileTreeDrop({
       void (async () => {
         for (const draggedPath of event.draggedPaths) {
           const fromRelative = normalizeTreeRelativePath(draggedPath)
-          const name = basename(fromRelative)
+          const name = treePathBasename(fromRelative)
           const toRelative = destinationRelativeDir ? `${destinationRelativeDir}/${name}` : name
           // Why: the model moved the row already, so directory-ness reads from the destination.
           const isDirectory =
@@ -60,6 +64,7 @@ export function useFileTreeDrop({
           }
           const fromPath = treePathToAbsolute(treeRootPath, fromRelative)
           const toPath = treePathToAbsolute(treeRootPath, toRelative)
+          const historyMark = getFileExplorerHistoryMark()
           try {
             const operationGuard = captureFileExplorerOperationGuard(
               activeWorktreeId,
@@ -83,7 +88,7 @@ export function useFileTreeDrop({
               worktreeId: activeWorktreeId,
               worktreePath
             })
-            commitFileExplorerOp({
+            commitFileExplorerOp(historyMark, {
               undo: async () => {
                 operationGuard.assertCurrent()
                 await executeOpenEditorPathMove({
@@ -118,7 +123,18 @@ export function useFileTreeDrop({
               }
             ])
           } catch (err) {
-            toast.error(extractIpcErrorMessage(err, `Failed to move '${name}'.`))
+            toast.error(
+              extractIpcErrorMessage(
+                err,
+                translate(
+                  'components.toastFallbacks.fileMoveFailed',
+                  "Failed to move '{{name}}'.",
+                  {
+                    name
+                  }
+                )
+              )
+            )
             // Why: revert the visual move the library applied before the drop callback.
             try {
               model.move(

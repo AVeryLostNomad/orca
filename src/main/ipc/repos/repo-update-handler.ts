@@ -1,33 +1,42 @@
 import type { BrowserWindow } from 'electron'
-import { ipcMain } from 'electron'
-import type { Store } from '../../persistence'
-import type { Repo } from '../../../shared/repo-types'
-import type { RepoHostTarget } from '../../../shared/repo-host-identity'
-import { isFolderRepo } from '../../../shared/repo-kind'
-import type { ExecutionHostId } from '../../../shared/execution-host'
-import { getRepoExecutionHostId, normalizeExecutionHostId } from '../../../shared/execution-host'
-import { normalizeRepoBadgeColor } from '../../../shared/repo-badge-color'
-import { sanitizeRepoIcon } from '../../../shared/repo-icon'
-import { normalizeGhAccountBinding } from '../../../shared/github/account-binding'
-import type { GhAccountBinding } from '../../../shared/github/account-binding'
-import { normalizeRepoSourceControlAiOverrides } from '../../../shared/source-control-ai'
-import { isValidGithubAccountRefString } from '../../../shared/github/github-account-ref'
-import { prewarmGithubAccountTokens } from '../../github/github-account-env'
+import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import type { Store } from '../../persistence/loading-store/store'
+import type { Repo } from '../../../shared/repository/repo-types'
+import type { RepoHostTarget } from '../../../shared/repository/repo-host-identity'
+import { isFolderRepo } from '../../../shared/repository/repo-kind'
+
+import {
+  type ExecutionHostId,
+  getRepoExecutionHostId,
+  normalizeExecutionHostId
+} from '../../../shared/execution-host/execution-host'
+import { normalizeRepoBadgeColor } from '../../../shared/repository/appearance/repo-badge-color'
+import { sanitizeRepoIcon } from '../../../shared/repository/appearance/repo-icon'
+import type { GhAccountBinding } from '../../../shared/github/accounts/account-binding'
+
+import { normalizeRepoSourceControlAiOverrides } from '../../../shared/source-control/ai/settings/source-control-ai-repo-settings'
 import {
   normalizeCustomWorktreeVisibilitySources,
   normalizeWorktreeVisibilitySourcePreferences
-} from '../../../shared/worktree/visibility-sources'
-import { prepareLocalWorktreeRootForRepo } from '../../worktree-root-preparation'
-import { commitProvenRepoKindChange } from '../../folder-repo-git-conversion'
-import { invalidateAuthorizedRootsCache } from '../registered-worktree-roots-cache'
+} from '../../../shared/worktree/visibility/visibility-sources'
+import { prepareLocalWorktreeRootForRepo } from '../../workspaces/creation/worktree-root-preparation'
+import { commitProvenRepoKindChange } from '../../workspaces/catalog/folder-repo-git-conversion'
+import { normalizeDictationTerms } from '../../../shared/speech/dictation/dictation-dictionary'
+import { invalidateAuthorizedRootsCache } from '../worktrees/removal/registered-worktree-roots-cache'
+import { normalizeRepoAccountUpdates } from './repo-account-updates'
 import { notifyReposChanged } from './repos-changed-notification'
 import {
   assertWslMoveProjectWritable,
   isWslMoveSourceHost
-} from '../../persistence/moving-wsl-projects/wsl-move-scope-guard'
+} from '../../persistence/moving-wsl-projects/quiescence/wsl-move-scope-guard'
+import { prewarmGithubAccountTokens } from '../../github/github-account-env'
 
-export function registerRepoUpdateHandler(mainWindow: BrowserWindow, store: Store): void {
-  ipcMain.handle(
+export function registerRepoUpdateHandler(
+  mainWindow: BrowserWindow | null,
+  store: Store,
+  ipc: IpcHandleRegistrar
+): void {
+  ipc.handle(
     'repos:update',
     async (
       _event,
@@ -42,31 +51,39 @@ export function registerRepoUpdateHandler(mainWindow: BrowserWindow, store: Stor
             | 'repoIcon'
             | 'upstream'
             | 'hookSettings'
+            | 'editorFormatter'
             | 'worktreeBaseRef'
             | 'worktreeBasePath'
             | 'kind'
             | 'symlinkPaths'
+            | 'dictationTerms'
             | 'issueSourcePreference'
             | 'forkSyncMode'
+            | 'agentWorkspaceTrust'
             | 'externalWorktreeVisibilityPromptDismissedAt'
             | 'externalWorktreeInboxBaselinePaths'
             | 'importedExternalWorktreePaths'
             | 'customWorktreeVisibilitySources'
             | 'worktreeVisibilitySourcePreferences'
             | 'projectGroupId'
-            | 'projectGroupOrder'
             | 'githubAccountRef'
             | 'claudeAccountId'
             | 'codexAccountId'
           >
         > & {
+          projectGroupOrder?: number | null
           externalWorktreeVisibility?: Repo['externalWorktreeVisibility'] | null
           agentWorktreeVisibility?: Repo['agentWorktreeVisibility'] | null
           sourceControlAi?: Repo['sourceControlAi'] | null
+          workspaceCleanupPolicy?: Repo['workspaceCleanupPolicy'] | null
           externalWorktreeDiscoverySuppressedAt?:
             | Repo['externalWorktreeDiscoverySuppressedAt']
             | null
+          hiddenAt?: Repo['hiddenAt'] | null
           ghAccount?: GhAccountBinding | null
+          browserProfileId?: string | null
+          importedExternalWorktreePathsBase?: string[]
+          forgottenWorktreePathsRestore?: string[]
         }
       }
     ): Promise<Repo | null> => {
@@ -93,43 +110,20 @@ export function registerRepoUpdateHandler(mainWindow: BrowserWindow, store: Stor
       ) {
         delete updates.forkSyncMode
       }
-      if ('githubAccountRef' in updates) {
-        const value = updates.githubAccountRef
-        if (value === null) {
-          updates.githubAccountRef = undefined
-        } else if (value !== undefined && !isValidGithubAccountRefString(value)) {
-          delete updates.githubAccountRef
-        }
-      }
-      for (const field of ['claudeAccountId', 'codexAccountId'] as const) {
-        if (!(field in updates)) {
-          continue
-        }
-        const value = updates[field] as unknown
-        if (value === null || (typeof value === 'string' && !value.trim())) {
-          updates[field] = undefined
-        } else if (typeof value !== 'string' || value.length > 200) {
-          delete updates[field]
-        }
-      }
-      // Null clears the binding; malformed values must not become account selections.
-      if ('ghAccount' in updates) {
-        if (updates.ghAccount == null) {
-          updates.ghAccount = null
-        } else {
-          const normalized = normalizeGhAccountBinding(updates.ghAccount)
-          if (!normalized) {
-            delete updates.ghAccount
-          } else {
-            updates.ghAccount = normalized
-          }
-        }
-      }
+      normalizeRepoAccountUpdates(updates)
       // Worktree materialization trims each path; reject malformed arrays at the IPC boundary.
       if ('symlinkPaths' in updates && updates.symlinkPaths !== undefined) {
         const v = updates.symlinkPaths as unknown
         if (!Array.isArray(v) || !v.every((e) => typeof e === 'string')) {
           delete updates.symlinkPaths
+        }
+      }
+      if ('dictationTerms' in updates) {
+        const terms = normalizeDictationTerms(updates.dictationTerms)
+        if (terms) {
+          updates.dictationTerms = terms
+        } else {
+          delete updates.dictationTerms
         }
       }
       if ('worktreeBasePath' in updates && updates.worktreeBasePath !== undefined) {
@@ -217,6 +211,15 @@ export function registerRepoUpdateHandler(mainWindow: BrowserWindow, store: Stor
       ) {
         delete updates.externalWorktreeDiscoverySuppressedAt
       }
+      if ('hiddenAt' in updates && updates.hiddenAt === null) {
+        updates.hiddenAt = undefined
+      } else if (
+        'hiddenAt' in updates &&
+        updates.hiddenAt !== undefined &&
+        (typeof updates.hiddenAt !== 'number' || !Number.isFinite(updates.hiddenAt))
+      ) {
+        delete updates.hiddenAt
+      }
       if (
         'externalWorktreeInboxBaselinePaths' in updates &&
         updates.externalWorktreeInboxBaselinePaths !== undefined
@@ -226,13 +229,17 @@ export function registerRepoUpdateHandler(mainWindow: BrowserWindow, store: Stor
           delete updates.externalWorktreeInboxBaselinePaths
         }
       }
-      if (
-        'importedExternalWorktreePaths' in updates &&
-        updates.importedExternalWorktreePaths !== undefined
-      ) {
-        const value = updates.importedExternalWorktreePaths as unknown
-        if (!Array.isArray(value) || !value.every((entry) => typeof entry === 'string')) {
-          delete updates.importedExternalWorktreePaths
+      for (const key of [
+        'importedExternalWorktreePaths',
+        'importedExternalWorktreePathsBase',
+        'forgottenWorktreePathsRestore'
+      ] as const) {
+        const value: unknown = updates[key]
+        if (
+          value !== undefined &&
+          (!Array.isArray(value) || !value.every((entry) => typeof entry === 'string'))
+        ) {
+          delete updates[key]
         }
       }
       // Null clears Source Control AI; retain the field as undefined for the store update.

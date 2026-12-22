@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
-import type { GlobalSettings } from '../../../../shared/global-settings-types'
+import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import {
   MAX_BOTTOM_BROWSER_TABS,
   normalizeBottomBrowserTabUrl,
@@ -9,8 +9,8 @@ import {
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 import { Label } from '../ui/label'
-import { SearchableSetting } from './SearchableSetting'
-import { translate } from '@/i18n/i18n'
+import { SearchableSetting } from './section-layout/SearchableSetting'
+import { useTranslate } from '@/i18n/use-translate'
 import {
   getBottomBrowserTabsSearchEntry,
   getBottomBrowserTabsSettingDescription,
@@ -26,6 +26,7 @@ export function BottomBrowserTabsSetting({
   settings,
   updateSettings
 }: BottomBrowserTabsSettingProps): React.JSX.Element {
+  const t = useTranslate()
   const tabs = settings.bottomBrowserTabs ?? []
   const [title, setTitle] = useState('')
   const [url, setUrl] = useState('')
@@ -59,7 +60,7 @@ export function BottomBrowserTabsSetting({
                 size="icon"
                 variant="ghost"
                 className="size-7"
-                aria-label={translate('settings.browser.bottomBrowserTabs.remove', 'Remove')}
+                aria-label={t('settings.browser.bottomBrowserTabs.remove', 'Remove')}
                 onClick={() =>
                   updateSettings({
                     bottomBrowserTabs: tabs.filter((candidate) => candidate.url !== tab.url)
@@ -89,13 +90,13 @@ export function BottomBrowserTabsSetting({
         <Input
           value={title}
           onChange={(event) => setTitle(event.target.value)}
-          placeholder={translate('settings.browser.bottomBrowserTabs.namePlaceholder', 'Name')}
+          placeholder={t('settings.browser.bottomBrowserTabs.namePlaceholder', 'Name')}
           className="w-40"
         />
         <Input
           value={url}
           onChange={(event) => setUrl(event.target.value)}
-          placeholder={translate(
+          placeholder={t(
             'settings.browser.bottomBrowserTabs.urlPlaceholder',
             'https://dev.azure.com/…'
           )}
@@ -106,7 +107,7 @@ export function BottomBrowserTabsSetting({
         />
         <Button type="submit" size="sm" variant="outline" disabled={!canAdd}>
           <Plus className="size-3.5" />
-          {translate('settings.browser.bottomBrowserTabs.add', 'Add')}
+          {t('settings.browser.bottomBrowserTabs.add', 'Add')}
         </Button>
       </form>
     </SearchableSetting>

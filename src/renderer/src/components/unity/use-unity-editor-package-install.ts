@@ -1,8 +1,8 @@
 import { useEffect } from 'react'
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
-import { useAppStore } from '@/store'
-import { getRuntimePathBasename } from '../../../../shared/cross-platform-path'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { getRuntimePathBasename } from '../../../../shared/file-access/cross-platform-path'
 import { useUnityWorkspaceProjectRoots } from './unity-workbench-store'
 
 // Main is idempotent, but one copy check per project per app session is enough.
@@ -10,8 +10,11 @@ const ensuredThisSession = new Set<string>()
 
 /** Installs or updates Orca's Unity editor package in the active local workspace's Unity projects. */
 export function useUnityEditorPackageInstall(): void {
-  const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
-  const enabled = useAppStore((s) => s.settings?.unityAutoInstallEditorPackage !== false)
+  const activeWorktreeId = useAppStoreKey('activeWorktreeId')
+  const enabled = useAppStoreKey(
+    'settings',
+    (settings) => settings?.unityAutoInstallEditorPackage !== false
+  )
   const roots = useUnityWorkspaceProjectRoots(activeWorktreeId)
 
   useEffect(() => {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { GhAuthAccount } from '../../../../shared/github/auth-types'
+import type { GhAuthAccount } from '../../../../shared/github/accounts/auth-types'
 import { formatGithubAccountRef } from '../../../../shared/github/github-account-ref'
 
 export function useCreateProjectGithubAccount(): {

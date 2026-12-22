@@ -5,10 +5,10 @@ export function useClipboardHasCopiedFiles(): boolean {
   const [hasCopiedFiles, setHasCopiedFiles] = useState(false)
   useEffect(() => {
     let mounted = true
-    window.api.ui.readClipboardFilePaths().then(
-      (paths) => {
+    window.api.ui.readClipboardPasteContent().then(
+      ({ filePaths }) => {
         if (mounted) {
-          setHasCopiedFiles(paths.length > 0)
+          setHasCopiedFiles(filePaths.length > 0)
         }
       },
       // An unreadable clipboard leaves Paste disabled, which is the honest state.

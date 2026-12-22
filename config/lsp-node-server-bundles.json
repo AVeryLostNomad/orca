@@ -18,9 +18,6 @@
       "asset": "vscode-langservers-4.10.0.tar.gz",
       "sha256": "9c430d62b8142b15469547b89cd2405e236d7cdcb5502c3d85670460c74c41de",
       "servers": {
-        "json": {
-          "entryRelativePath": "node_modules/vscode-langservers-extracted/bin/vscode-json-language-server"
-        },
         "css": {
           "entryRelativePath": "node_modules/vscode-langservers-extracted/bin/vscode-css-language-server"
         },

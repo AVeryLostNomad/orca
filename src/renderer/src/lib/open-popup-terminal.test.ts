@@ -16,7 +16,9 @@ const mocks = vi.hoisted(() => ({
   }
 }))
 
-vi.mock('@/lib/browser-uuid', () => ({ createBrowserUuid: mocks.createBrowserUuid }))
+vi.mock('../../../shared/identifiers/non-secure-context-uuid', () => ({
+  createNonSecureContextUuid: mocks.createBrowserUuid
+}))
 vi.mock('@/store', () => ({
   useAppStore: { getState: () => mocks.state }
 }))

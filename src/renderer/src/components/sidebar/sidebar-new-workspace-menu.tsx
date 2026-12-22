@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react'
 import { FlaskConical, GitBranchPlus, Plus } from 'lucide-react'
 import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -10,10 +11,10 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { useOptionalShortcutLabel } from '@/hooks/useShortcutLabel'
-import { translate } from '@/i18n/i18n'
-import { isPairedWebClientWindow } from '@/lib/desktop-window-chrome'
-import { defaultCreationHost } from '@/lib/default-creation-host'
+import { useOptionalShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
+import { useTranslate } from '@/i18n/use-translate'
+import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
+import { defaultCreationHost } from '@/runtime/hosts/selection/default-creation-host'
 import { openWorkspaceCreationComposerWithTourHandoff } from '../contextual-tours/workspace-creation-tour-handoff'
 import { createPrototypeAndOpen } from './prototype-actions'
 
@@ -30,11 +31,13 @@ export function SidebarNewWorkspaceMenu({
 }: {
   preserveWorkspaceBoardOpen?: boolean
 }): React.JSX.Element {
+  const t = useTranslate()
   const [open, setOpen] = useState(false)
   const newWorktreeShortcutLabel = useOptionalShortcutLabel('workspace.create')
   // Why: prototypes are provisioned on this machine's disk, so hide them when new projects default to a remote runtime.
-  const canCreatePrototype = useAppStore(
-    (s) => !isPairedWebClientWindow() && defaultCreationHost(s.settings).kind === 'local'
+  const canCreatePrototype = useAppStoreKey(
+    'settings',
+    (settings) => !isPairedWebClientWindow() && defaultCreationHost(settings).kind === 'local'
   )
 
   const handleOpenChange = useCallback((next: boolean) => {
@@ -46,7 +49,7 @@ export function SidebarNewWorkspaceMenu({
     setOpen(next)
   }, [])
 
-  const label = translate('auto.components.sidebar.SidebarHeader.92154beb7e', 'New workspace')
+  const label = t('auto.components.sidebar.SidebarHeader.92154beb7e', 'New workspace')
 
   return (
     <DropdownMenu modal={false} open={open} onOpenChange={handleOpenChange}>
@@ -54,10 +57,9 @@ export function SidebarNewWorkspaceMenu({
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
             <Button
-              variant="ghost"
+              variant="ghost-muted"
               size="icon-xs"
               type="button"
-              className="text-muted-foreground"
               aria-label={label}
               data-workspace-board-preserve-open={preserveWorkspaceBoardOpen ? '' : undefined}
               data-contextual-tour-target="workspace-create-control"
@@ -73,7 +75,7 @@ export function SidebarNewWorkspaceMenu({
       <DropdownMenuContent side="bottom" align="end" sideOffset={6} className="min-w-48">
         <DropdownMenuItem onSelect={openWorkspaceCreationComposerWithTourHandoff}>
           <GitBranchPlus className="size-3.5" />
-          {translate('auto.components.sidebar.SidebarHeader.newWorktree', 'New Worktree')}
+          {t('auto.components.sidebar.SidebarHeader.newWorktree', 'New Worktree')}
           {newWorktreeShortcutLabel ? (
             <DropdownMenuShortcut>{newWorktreeShortcutLabel}</DropdownMenuShortcut>
           ) : null}
@@ -81,7 +83,7 @@ export function SidebarNewWorkspaceMenu({
         {canCreatePrototype ? (
           <DropdownMenuItem onSelect={() => void createPrototypeAndOpen()}>
             <FlaskConical className="size-3.5" />
-            {translate('auto.components.sidebar.SidebarHeader.newPrototype', 'New Prototype')}
+            {t('auto.components.sidebar.SidebarHeader.newPrototype', 'New Prototype')}
           </DropdownMenuItem>
         ) : null}
       </DropdownMenuContent>

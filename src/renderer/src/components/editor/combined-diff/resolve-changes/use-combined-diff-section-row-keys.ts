@@ -1,11 +1,11 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
-import type { DiffSection } from '../../diff-section-types'
+import type { DiffSection } from '../../diff/sections/diff-section-types'
 
 export type CombinedDiffSectionRowKeys = {
   allSectionsCollapsed: boolean
   /** Virtualizer item key per section index, pre-built so `getItemKey` is an array read. */
   rowKeys: readonly string[]
-  /** Constant-size restore token that changes only with row keys, avoiding full key joins per load. */
+  /** Constant-size restore token that changes with row keys or refreshed content, avoiding full key joins per load. */
   structureRevision: number
 }
 
@@ -17,8 +17,7 @@ type CombinedDiffSectionRowKeyCache = {
 }
 
 export function buildCombinedDiffSectionRowKey(section: DiffSection, generation: number): string {
-  // Per-section content generations remount only the row whose content changed.
-  return `${section.key}:${section.collapsed ? 'collapsed' : 'expanded'}:${generation}:${section.contentGeneration ?? 0}`
+  return `${section.key}:${section.collapsed ? 'collapsed' : 'expanded'}:${generation}`
 }
 
 const EMPTY_ROW_KEYS: CombinedDiffSectionRowKeys = {
@@ -46,14 +45,11 @@ function scanCombinedDiffSectionRowKeys(
     previous.generation === generation &&
     previous.value.rowKeys.length === sections.length
   const previousCache = patchable ? previous! : null
-  const previousRowKeys = previousCache?.value.rowKeys ?? null
-  const rowKeys: string[] = Array.from({ length: sections.length })
+  let rowKeys: string[] | undefined
   let collapsedCount = previousCache?.collapsedCount ?? 0
-  let changed = previousCache === null
   for (let index = 0; index < sections.length; index += 1) {
     const section = sections[index]!
     if (previousCache !== null && previousCache.sections[index] === section) {
-      rowKeys[index] = previousRowKeys![index]!
       continue
     }
     if (previousCache?.sections[index]?.collapsed === true) {
@@ -62,14 +58,23 @@ function scanCombinedDiffSectionRowKeys(
     if (section.collapsed) {
       collapsedCount += 1
     }
+    if (!previousCache) {
+      continue
+    }
     const rowKey = buildCombinedDiffSectionRowKey(section, generation)
-    rowKeys[index] = rowKey
-    if (rowKey !== previousRowKeys?.[index]) {
-      changed = true
+    if (
+      rowKey !== previousCache.value.rowKeys[index] ||
+      section.contentGeneration !== previousCache.sections[index]?.contentGeneration
+    ) {
+      // Content-only loads usually leave every key intact.
+      rowKeys ??= previousCache.value.rowKeys.slice()
+      rowKeys[index] = rowKey
     }
   }
 
-  if (!changed && previousCache !== null) {
+  if (!previousCache) {
+    rowKeys = sections.map((section) => buildCombinedDiffSectionRowKey(section, generation))
+  } else if (!rowKeys) {
     return { collapsedCount, generation, sections, value: previousCache.value }
   }
   return {

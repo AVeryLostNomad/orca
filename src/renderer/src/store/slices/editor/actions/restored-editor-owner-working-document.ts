@@ -1,5 +1,5 @@
 import type { AppState } from '../../../types'
-import type { EditorFileOperationProvenance } from '@/lib/editor-file-operation-owner'
+import type { EditorFileOperationProvenance } from '@/lib/editor/file-operations/editor-file-operation-provenance'
 import type { OpenFile } from '../types/open-file'
 import {
   getWorkingDocumentId,

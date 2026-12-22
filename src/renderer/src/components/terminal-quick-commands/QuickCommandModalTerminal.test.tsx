@@ -51,10 +51,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/store', () => ({
   useAppStore: Object.assign(
     (selector: (state: typeof mocks.state) => unknown) => selector(mocks.state),
-    { getState: () => mocks.state }
+    { getState: () => mocks.state, subscribe: () => () => {} }
   )
 }))
-vi.mock('@/components/terminal/pty-running-work-probe', () => ({
+vi.mock('@/components/terminal/tab-lifecycle/pty-running-work-probe', () => ({
   probePtyRunningWork: mocks.probePtyRunningWork
 }))
 vi.mock('@/components/terminal-pane/terminal-pane-active-input-state', () => ({
@@ -70,6 +70,12 @@ vi.mock('@/components/terminal-pane/TerminalPane', () => ({
 import { QuickCommandModalTerminal } from './QuickCommandModalTerminal'
 
 afterEach(cleanup)
+
+async function renderPopup(): Promise<ReturnType<typeof render>> {
+  const view = render(<QuickCommandModalTerminal />)
+  await screen.findByTestId('terminal-pane')
+  return view
+}
 
 beforeEach(() => {
   mocks.state.quickCommandModal = {
@@ -102,8 +108,8 @@ function pressEscapeInTerminal(): void {
 }
 
 describe('QuickCommandModalTerminal', () => {
-  it('opens a blank terminal without creating a workspace tab or startup command', () => {
-    render(<QuickCommandModalTerminal />)
+  it('opens a blank terminal without creating a workspace tab or startup command', async () => {
+    await renderPopup()
 
     expect(screen.getByText('Popup Terminal')).toBeInTheDocument()
     expect(screen.getByTestId('terminal-pane')).toBeInTheDocument()
@@ -116,8 +122,8 @@ describe('QuickCommandModalTerminal', () => {
     expect(mocks.state.queueTabStartupCommand).not.toHaveBeenCalled()
   })
 
-  it('dismisses the popup from its X button', () => {
-    render(<QuickCommandModalTerminal />)
+  it('dismisses the popup from its X button', async () => {
+    await renderPopup()
 
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(mocks.state.closeQuickCommandModal).toHaveBeenCalledOnce()
@@ -125,7 +131,7 @@ describe('QuickCommandModalTerminal', () => {
 
   it('closes on Escape in xterm once the shell has no foreground program', async () => {
     mocks.probePtyRunningWork.mockResolvedValue([{ ptyId: 'pty-1', verdict: 'exited' }])
-    render(<QuickCommandModalTerminal />)
+    await renderPopup()
 
     pressEscapeInTerminal()
 
@@ -135,7 +141,7 @@ describe('QuickCommandModalTerminal', () => {
 
   it.each(['live', 'unverifiable'])('keeps Escape for a %s foreground program', async (verdict) => {
     mocks.probePtyRunningWork.mockResolvedValue([{ ptyId: 'pty-1', verdict }])
-    render(<QuickCommandModalTerminal />)
+    await renderPopup()
 
     pressEscapeInTerminal()
 
@@ -144,9 +150,9 @@ describe('QuickCommandModalTerminal', () => {
     expect(mocks.state.closeQuickCommandModal).not.toHaveBeenCalled()
   })
 
-  it('keeps Escape for a full-screen TUI without probing', () => {
+  it('keeps Escape for a full-screen TUI without probing', async () => {
     mocks.inputState = { ptyId: 'pty-1', isAlternateScreen: true }
-    render(<QuickCommandModalTerminal />)
+    await renderPopup()
 
     pressEscapeInTerminal()
 
@@ -157,7 +163,7 @@ describe('QuickCommandModalTerminal', () => {
   it('does not close a newer popup when a stale Escape probe resolves', async () => {
     let resolveProbe: (value: unknown) => void = () => {}
     mocks.probePtyRunningWork.mockReturnValue(new Promise((resolve) => (resolveProbe = resolve)))
-    render(<QuickCommandModalTerminal />)
+    await renderPopup()
 
     pressEscapeInTerminal()
     mocks.state.quickCommandModal = { requestId: 'popup-2', worktreeId: 'workspace-1', cwd: null }
@@ -167,22 +173,24 @@ describe('QuickCommandModalTerminal', () => {
     expect(mocks.state.closeQuickCommandModal).not.toHaveBeenCalled()
   })
 
-  it('runs a task with its exit-terminated startup command', () => {
+  it('runs a task with its exit-terminated startup command', async () => {
     openBuildTask()
-    render(<QuickCommandModalTerminal />)
+    await renderPopup()
 
     expect(mocks.state.queueTabStartupCommand).toHaveBeenCalledWith('popup-tab-1', {
       command: 'pnpm build; exit'
     })
   })
 
-  it('waits for any key after a task exits, keeping its output mounted', () => {
+  it('waits for any key after a task exits, keeping its output mounted', async () => {
     openBuildTask()
     mocks.state.ptyIdsByTabId = { 'popup-tab-1': ['pty-1'] }
-    const view = render(<QuickCommandModalTerminal />)
+    const view = await renderPopup()
     expect(screen.queryByText('Task finished. Press any key to close.')).not.toBeInTheDocument()
 
     mocks.state.ptyIdsByTabId = { 'popup-tab-1': [] }
+    // The mocked store has no subscriptions; a new request object re-renders the content.
+    mocks.state.quickCommandModal = { ...mocks.state.quickCommandModal! }
     view.rerender(<QuickCommandModalTerminal />)
 
     expect(screen.getByText('Task finished. Press any key to close.')).toBeInTheDocument()
@@ -197,9 +205,9 @@ describe('QuickCommandModalTerminal', () => {
     expect(mocks.state.closeQuickCommandModal).toHaveBeenCalledOnce()
   })
 
-  it('reports a failed task exit in place of the pane overlay', () => {
+  it('reports a failed task exit in place of the pane overlay', async () => {
     openBuildTask()
-    render(<QuickCommandModalTerminal />)
+    await renderPopup()
 
     act(() => mocks.paneProps?.onProcessFailed?.(2))
 
@@ -208,9 +216,9 @@ describe('QuickCommandModalTerminal', () => {
     expect(mocks.state.closeQuickCommandModal).not.toHaveBeenCalled()
   })
 
-  it('closes on Escape after a task finishes without probing', () => {
+  it('closes on Escape after a task finishes without probing', async () => {
     openBuildTask()
-    render(<QuickCommandModalTerminal />)
+    await renderPopup()
     act(() => mocks.paneProps?.onPtyExit?.('pty-1', 0))
 
     pressEscapeInTerminal()
@@ -219,8 +227,8 @@ describe('QuickCommandModalTerminal', () => {
     expect(mocks.state.closeQuickCommandModal).toHaveBeenCalled()
   })
 
-  it('closes the interactive popup when its shell exits', () => {
-    render(<QuickCommandModalTerminal />)
+  it('closes the interactive popup when its shell exits', async () => {
+    await renderPopup()
 
     act(() => mocks.paneProps?.onPtyExit?.('pty-1', 0))
 

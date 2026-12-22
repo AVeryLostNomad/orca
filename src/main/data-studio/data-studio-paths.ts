@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { mkdirSync, writeFileSync, existsSync } from 'node:fs'
 import { app } from 'electron'
-import { ORCA_DATASTUDIO_PARTITION_PREFIX } from '../../shared/constants'
+import { ORCA_DATASTUDIO_PARTITION_PREFIX } from '../../shared/browser/browser-session-partition'
 
 // On-disk layout (all under <userData>/data-studio):
 //   profiles/<hash16>/user-data   — per-repo --user-data-dir: connection settings

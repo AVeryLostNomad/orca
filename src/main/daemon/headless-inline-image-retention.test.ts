@@ -1,7 +1,7 @@
 import { inflateRawSync } from 'node:zlib'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Terminal } from '@xterm/headless'
-import { HeadlessEmulator } from './headless-emulator'
+import { HeadlessEmulator } from './emulation/headless-emulator'
 import { HeadlessInlineImageRetention } from './headless-inline-image-retention'
 import {
   INLINE_IMAGE_RESTORE_OSC,

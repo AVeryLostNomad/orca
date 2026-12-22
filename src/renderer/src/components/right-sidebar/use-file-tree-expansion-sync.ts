@@ -1,8 +1,8 @@
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import type { FileTreeDirectoryHandle } from '@pierre/trees'
-import { useAppStore } from '@/store'
+import { useAppStore } from '@/store/index'
 import { getRelativePathInsideRoot } from '@/lib/path'
-import type { FileTreeModelLike } from './use-file-explorer-tree-model'
+import type { FileTreeModelLike } from './file-tree-model-like'
 import {
   getRelativeAncestorDirs,
   normalizeTreeRelativePath,
@@ -26,6 +26,10 @@ export function readFileTreeExpansionSnapshot(model: FileTreeModelLike): FileTre
     const path = normalizeTreeRelativePath(row.path)
     if (row.isExpanded) {
       visibleExpanded.add(path)
+      // Why: a compacted row stands for its whole chain, and folders load only below expanded parents.
+      for (const segment of row.flattenedSegments ?? []) {
+        visibleExpanded.add(normalizeTreeRelativePath(segment.path))
+      }
     } else {
       visibleCollapsed.add(path)
     }
@@ -57,7 +61,6 @@ export function resetFileTreePathsWithExpansion(
   paths: string[],
   expandedDirs: ReadonlySet<string>
 ): void {
-  const activeSearch = model.getSearchValue()
   model.resetPaths(paths, { initialExpandedPaths: [...expandedDirs] })
   // Initial expansion opens ancestors too; restore explicit collapses without forgetting children.
   const collapsedAncestors = new Set<string>()
@@ -73,12 +76,6 @@ export function resetFileTreePathsWithExpansion(
     if (handle?.isDirectory()) {
       ;(handle as FileTreeDirectoryHandle).collapse()
     }
-  }
-  // Why: the library keeps stale matches across resetPaths and ignores an unchanged query,
-  // so name-filter results that arrive after typing would never show.
-  if (activeSearch) {
-    model.setSearch(null)
-    model.setSearch(activeSearch)
   }
 }
 
@@ -99,20 +96,14 @@ type UseFileTreeExpansionSyncParams = {
   activeWorktreeId: string | null
   /** Directory tree paths are relative to (the worktree, or its Unity scope folder). */
   treeRootPath: string | null
-  /** True while the name filter drives model search; its auto-expansion is ephemeral. */
-  suspended: boolean
 }
 
 /** Persists the tree's expansion state into the store's expandedDirs (absolute paths). */
 export function useFileTreeExpansionSync({
   model,
   activeWorktreeId,
-  treeRootPath,
-  suspended
+  treeRootPath
 }: UseFileTreeExpansionSyncParams): void {
-  const suspendedRef = useRef(suspended)
-  suspendedRef.current = suspended
-
   useEffect(() => {
     if (!model || !activeWorktreeId || !treeRootPath) {
       return
@@ -120,9 +111,6 @@ export function useFileTreeExpansionSync({
     let frame: number | null = null
     const sync = (): void => {
       frame = null
-      if (suspendedRef.current) {
-        return
-      }
       const state = useAppStore.getState()
       const storedAbsolute = state.expandedDirs[activeWorktreeId] ?? new Set<string>()
       const storedRelative = toWorktreeRelativeDirSet(storedAbsolute, treeRootPath)

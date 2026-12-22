@@ -1,33 +1,36 @@
-import type { FolderWorkspace } from '../../../../../../shared/folder-workspace-types'
-import type { ProjectGroup } from '../../../../../../shared/project-group-types'
+import type { FolderWorkspace } from '../../../../../../shared/folder-workspaces/folder-workspace-types'
+import type { ProjectGroup } from '../../../../../../shared/project/groups/project-group-types'
 import type { WorkspaceStatusDefinition, Worktree } from '../../../../../../shared/worktree/types'
 import {
   folderWorkspaceToWorktree,
   getFolderWorkspaceHostIdentity
-} from '../../../../../../shared/folder-workspace-worktree'
+} from '../../../../../../shared/folder-workspaces/folder-workspace-worktree'
 import {
   normalizeWorkspaceSessionKeyToWorkspaceId,
   parseWorkspaceKey
-} from '../../../../../../shared/workspace-scope'
+} from '../../../../../../shared/workspace/identity/workspace-scope'
 import {
   composeWorktreeHostIdentity,
   getExecutionHostIdFromWorktreeHostIdentity
 } from '../../../../../../shared/worktree/host-qualified-identity'
-import { getProjectGroupHeaderKey } from '../../../../../../shared/sidebar-list/group-keys'
+import {
+  getProjectGroupHeaderKey,
+  PINNED_GROUP_KEY
+} from '../../../../../../shared/sidebar-list/sections/group-keys'
 import {
   LOCAL_EXECUTION_HOST_ID,
   normalizeExecutionHostId,
   toSshExecutionHostId,
   type ExecutionHostId
-} from '../../../../../../shared/execution-host'
-import {
-  getProjectGroupExecutionHostId,
-  getProjectGroupHostIdentity
-} from '../../../../../../shared/project-groups'
-import { getFolderWorkspaceLaneKey } from '../../../../../../shared/sidebar-list/folder-workspace-lanes'
-import type { WorktreeGroupBy } from '../../../../../../shared/sidebar-list/row-types'
-import { getFolderWorkspaceHostId } from '../../../../../../shared/sidebar-list/folder-workspace-host-id'
-import { getHostSectionCollapseKey } from '../../../../../../shared/sidebar-list/host-section-collapse'
+} from '../../../../../../shared/execution-host/execution-host'
+import { getProjectGroupPath } from '../../../../../../shared/sidebar-list/sections/project-group-membership'
+import { getFolderWorkspaceLaneKey } from '../../../../../../shared/sidebar-list/folders/folder-workspace-lanes'
+import type {
+  PinnedWorktreeDisplayPolicy,
+  WorktreeGroupBy
+} from '../../../../../../shared/sidebar-list/row-types'
+import { getFolderWorkspaceHostId } from '../../../../../../shared/sidebar-list/hosts/folder-workspace-host-id'
+import { getHostSectionCollapseKey } from '../../../../../../shared/sidebar-list/hosts/host-section-collapse'
 
 function findFolderWorkspaceByKey(
   worktreeId: string,
@@ -94,6 +97,7 @@ export function getFolderWorkspaceRevealGroupKeys(
   projectGroups: readonly ProjectGroup[],
   options?: {
     groupBy?: WorktreeGroupBy
+    pinnedDisplayPolicy?: PinnedWorktreeDisplayPolicy
     workspaceStatuses?: readonly WorkspaceStatusDefinition[]
     defaultHostId?: ExecutionHostId
     hostScopedGroups?: boolean
@@ -110,48 +114,30 @@ export function getFolderWorkspaceRevealGroupKeys(
   }
 
   const defaultHostId = options?.defaultHostId ?? LOCAL_EXECUTION_HOST_ID
-  const groupsByIdentity = new Map(
-    projectGroups.map((group) => [getProjectGroupHostIdentity(group), group])
-  )
   const folderHostId =
     normalizeExecutionHostId(folderWorkspace.executionHostId) ??
     (folderWorkspace.connectionId
       ? toSshExecutionHostId(folderWorkspace.connectionId)
       : defaultHostId)
-  const keys: string[] = []
-  const seen = new Set<string>()
-  const matchingGroups = projectGroups.filter(
-    (group) => group.id === folderWorkspace.projectGroupId
-  )
-  const owningGroup =
-    groupsByIdentity.get(
-      getProjectGroupHostIdentity({
-        id: folderWorkspace.projectGroupId,
-        connectionId: null,
-        executionHostId: folderHostId
-      })
-    ) ??
-    matchingGroups.find((group) => getProjectGroupExecutionHostId(group) === 'local') ??
-    matchingGroups[0]
-  let group: ProjectGroup | undefined = owningGroup
-  while (group) {
-    const identity = getProjectGroupHostIdentity(group)
-    if (seen.has(identity)) {
-      break
+  const groupPath = getProjectGroupPath(projectGroups, folderWorkspace.projectGroupId, folderHostId)
+  const owningGroup = groupPath.at(-1)
+  if (
+    folderWorkspace.isPinned &&
+    options?.pinnedDisplayPolicy === 'single-location' &&
+    owningGroup
+  ) {
+    if (!options.defaultHostId) {
+      return [PINNED_GROUP_KEY]
     }
-    seen.add(identity)
-    keys.unshift(getProjectGroupHeaderKey(group))
-    const parentGroupId = group.parentGroupId
-    group = parentGroupId
-      ? groupsByIdentity.get(
-          getProjectGroupHostIdentity({
-            id: parentGroupId,
-            connectionId: null,
-            executionHostId: folderHostId
-          })
-        )
-      : undefined
+    const hostId = getFolderWorkspaceHostId(folderWorkspace, owningGroup, options.defaultHostId)
+    return [
+      options.hostScopedGroups
+        ? getHostSectionCollapseKey(PINNED_GROUP_KEY, hostId)
+        : PINNED_GROUP_KEY,
+      `host:${hostId}`
+    ]
   }
+  const keys = groupPath.map(getProjectGroupHeaderKey)
 
   // Non-repo modes hide folders behind lane/host headers; derive their reveal keys from the grouping function.
   if (options?.groupBy && options.groupBy !== 'repo' && owningGroup) {

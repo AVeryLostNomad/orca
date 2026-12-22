@@ -6,7 +6,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import * as path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { bulkDiscardChanges, discardChanges } from './status'
+import { bulkDiscardChanges, discardChanges } from './source-control/mutations/discard-changes'
 
 let repo = ''
 

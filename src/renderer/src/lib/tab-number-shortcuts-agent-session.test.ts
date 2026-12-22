@@ -9,8 +9,8 @@ vi.mock('@/lib/agent-session/structured-agent-session-tab-activation', () => ({
 }))
 
 import { useAppStore } from '@/store'
-import type { Tab, TabGroup } from '../../../shared/tab-types'
-import { activateTabNumberShortcut } from './tab-number-shortcuts'
+import type { TabGroup, Tab } from '../../../shared/workspace-layout/tab-groups/tab-types'
+import { activateTabNumberShortcut } from './keyboard/tab-number-shortcuts'
 
 const WORKTREE_ID = 'wt-1'
 const GROUP_ID = 'group-a'

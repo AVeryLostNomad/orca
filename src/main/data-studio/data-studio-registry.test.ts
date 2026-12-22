@@ -10,12 +10,8 @@ import type * as AdsDesktopImportModule from './ads-desktop-import'
 const {
   userDataHolder,
   fakeManagers,
-  registerCheckerMock,
-  installPoliciesMock,
-  clearPoliciesMock,
-  sessionFromPartitionMock,
-  clearStorageDataMock,
-  clearCacheMock,
+  admitPartitionMock,
+  retirePartitionMock,
   allocatePortMock,
   releasePortMock,
   machineSettingsMock,
@@ -33,12 +29,8 @@ const {
     shutdownCalled: boolean
     released: number
   }[],
-  registerCheckerMock: vi.fn(),
-  installPoliciesMock: vi.fn(),
-  clearPoliciesMock: vi.fn(),
-  sessionFromPartitionMock: vi.fn(),
-  clearStorageDataMock: vi.fn(() => Promise.resolve()),
-  clearCacheMock: vi.fn(() => Promise.resolve()),
+  admitPartitionMock: vi.fn(() => Promise.resolve()),
+  retirePartitionMock: vi.fn(() => Promise.resolve()),
   allocatePortMock: vi.fn(() => Promise.resolve(45001)),
   releasePortMock: vi.fn(() => Promise.resolve()),
   machineSettingsMock: vi.fn(() => Promise.resolve()),
@@ -50,8 +42,7 @@ const {
 }))
 
 vi.mock('electron', () => ({
-  app: { getPath: () => userDataHolder.path },
-  session: { fromPartition: sessionFromPartitionMock }
+  app: { getPath: () => userDataHolder.path }
 }))
 
 vi.mock('../code-server/code-server-manager', () => {
@@ -92,12 +83,9 @@ vi.mock('../code-server/code-server-manager', () => {
   return { CodeServerManager: FakeCodeServerManager }
 })
 
-vi.mock('../browser/browser-session-registry', () => ({
-  browserSessionRegistry: { registerExtraAllowedPartitionChecker: registerCheckerMock }
-}))
-vi.mock('../browser/browser-session-partition-policies', () => ({
-  installBrowserSessionPartitionPolicies: installPoliciesMock,
-  clearBrowserSessionPartitionPolicies: clearPoliciesMock
+vi.mock('../window/security/embedded-workbench-partitions', () => ({
+  admitEmbeddedWorkbenchPartition: admitPartitionMock,
+  retireEmbeddedWorkbenchPartition: retirePartitionMock
 }))
 vi.mock('./data-studio-ports', () => ({
   allocateStablePort: allocatePortMock,
@@ -121,7 +109,7 @@ vi.mock('./ads-server', async (importOriginal) => {
     buildAdsServerSpawn: buildAdsSpawnMock
   }
 })
-vi.mock('../host-tree-removal', () => ({ removeHostTree: removeHostTreeMock }))
+vi.mock('../filesystem/host-tree-removal', () => ({ removeHostTree: removeHostTreeMock }))
 
 import { getDataStudioPartition, getDataStudioProfileDir, hashRepoId } from './data-studio-paths'
 
@@ -138,19 +126,9 @@ describe('data-studio-registry', () => {
   beforeEach(() => {
     userDataHolder.path = mkdtempSync(join(tmpdir(), 'orca-ds-registry-'))
     fakeManagers.length = 0
-    for (const mock of [
-      registerCheckerMock,
-      installPoliciesMock,
-      clearPoliciesMock,
-      sessionFromPartitionMock,
-      removeHostTreeMock
-    ]) {
+    for (const mock of [admitPartitionMock, retirePartitionMock, removeHostTreeMock]) {
       mock.mockClear()
     }
-    sessionFromPartitionMock.mockReturnValue({
-      clearStorageData: clearStorageDataMock,
-      clearCache: clearCacheMock
-    })
   })
 
   afterEach(() => {
@@ -180,20 +158,13 @@ describe('data-studio-registry', () => {
     expect(events).toEqual([{ status: 'ready', port: 45001, repoId: REPO_A }])
   })
 
-  it('allowlists partitions fail-closed: only after the instance was created', async () => {
+  it('starts no server for a repo whose partition cannot be hardened', async () => {
     const registry = await loadRegistry()
-    const partition = getDataStudioPartition(REPO_A)
-    expect(registry.isDataStudioPartition(partition)).toBe(false)
-    await registry.acquire(REPO_A, null)
-    expect(registry.isDataStudioPartition(partition)).toBe(true)
-    // A plausible-looking but never-created partition stays rejected.
-    expect(registry.isDataStudioPartition('persist:orca-datastudio-0000000000000000')).toBe(false)
-    // The same checker is registered with the browser-session allowlist.
-    expect(registerCheckerMock).toHaveBeenCalledTimes(1)
-    const checker = registerCheckerMock.mock.calls[0][0] as (p: string) => boolean
-    expect(checker(partition)).toBe(true)
-    expect(installPoliciesMock).toHaveBeenCalledWith(
-      expect.objectContaining({ partition, scope: 'isolated' })
+    admitPartitionMock.mockRejectedValueOnce(new Error('policy failed'))
+    await expect(registry.acquire(REPO_A, null)).rejects.toThrow('policy failed')
+    expect(fakeManagers).toHaveLength(0)
+    expect(admitPartitionMock).toHaveBeenCalledWith(
+      expect.objectContaining({ partition: getDataStudioPartition(REPO_A) })
     )
   })
 
@@ -217,10 +188,7 @@ describe('data-studio-registry', () => {
     expect(releasePortMock).toHaveBeenCalledWith(REPO_A)
     expect(existsSync(profileDir)).toBe(false)
     expect(removeHostTreeMock).toHaveBeenCalled()
-    const partition = getDataStudioPartition(REPO_A)
-    expect(sessionFromPartitionMock).toHaveBeenCalledWith(partition)
-    expect(clearStorageDataMock).toHaveBeenCalled()
-    expect(registry.isDataStudioPartition(partition)).toBe(false)
+    expect(retirePartitionMock).toHaveBeenCalledWith(getDataStudioPartition(REPO_A))
   })
 
   it('reapAllDataStudioOrphans SIGTERMs every profile pidfile and drains pending deletes', async () => {

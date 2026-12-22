@@ -1,9 +1,11 @@
+import type { DaemonPtyPhysicalOwner } from './subprocess-handle'
 import type * as pty from 'node-pty'
-import { killConptyNow, terminatePtyJob } from '../../windows/windows-pty-job'
+import { CONPTY_DA1_RESPONSE } from '../../../shared/terminal/protocol/queries/conpty-device-attributes'
 
 // Bundled ConPTY queries DA1 (or CPR when inheriting the cursor) right after it starts reading
 // input, and before relaying any client output. A pane without it never reads keyboard input.
-const INPUT_READER_ANNOUNCEMENTS = ['\x1b[c', '\x1b[6n'] as const
+const STARTUP_DA1_QUERY = '\x1b[c'
+const INPUT_READER_ANNOUNCEMENTS = [STARTUP_DA1_QUERY, '\x1b[6n'] as const
 // The pseudo-window thread can report window visibility ahead of the announcement.
 const WINDOW_VISIBILITY_REPORTS = ['\x1b[1t', '\x1b[2t'] as const
 
@@ -17,13 +19,7 @@ export const CONPTY_STARTUP_DECISION_LIMIT_MS = 5_000
 export const CONPTY_NO_INPUT_READER_NOTICE =
   '\r\n\x1b[31m[Orca] Windows could not start keyboard input for this terminal. Close it and open a new one.\x1b[0m\r\n'
 
-const STARTUP_DA1_QUERY = '\x1b[c'
-// Why answer here: ConPTY holds the shell ~3s on its startup DA1 until a reply arrives, and the
-// query lands before any client attaches, so no renderer can answer in time. Same reply Orca's
-// renderer and runtime give a native ConPTY.
-export const CONPTY_STARTUP_DA1_RESPONSE = '\x1b[?61;4c'
-
-function skipWindowVisibilityReports(output: string): number {
+function announcementOffset(output: string): number {
   let offset = 0
   for (;;) {
     const report = WINDOW_VISIBILITY_REPORTS.find((candidate) =>
@@ -37,7 +33,7 @@ function skipWindowVisibilityReports(output: string): number {
 }
 
 export function classifyConptyStartupOutput(output: string): ConptyStartupVerdict {
-  const rest = output.slice(skipWindowVisibilityReports(output))
+  const rest = output.slice(announcementOffset(output))
   if (INPUT_READER_ANNOUNCEMENTS.some((announcement) => rest.startsWith(announcement))) {
     return 'input-reader'
   }
@@ -54,53 +50,21 @@ export type ConptyStartupEvents = {
 export type ConptyStartupWatch = {
   /** Settles on the first output that decides, or on exit before any did. */
   verdict: Promise<ConptyStartupOutcome>
-  /** Hands buffered output and exit to the caller and stops buffering. */
+  /** Hands buffered output to the caller and stops buffering. */
   claim(): ConptyStartupEvents
-}
-
-/** Drop `length` chars at `start` of the joined chunks; a query can straddle chunk boundaries. */
-function removeAcrossChunks(chunks: string[], start: number, length: number): string[] {
-  const result: string[] = []
-  let position = 0
-  for (const chunk of chunks) {
-    const chunkStart = position
-    position += chunk.length
-    const cutFrom = Math.max(start - chunkStart, 0)
-    const cutTo = Math.min(start + length - chunkStart, chunk.length)
-    const kept = cutFrom < cutTo ? chunk.slice(0, cutFrom) + chunk.slice(cutTo) : chunk
-    if (kept.length > 0) {
-      result.push(kept)
-    }
-  }
-  return result
-}
-
-/**
- * Answer ConPTY's startup DA1 so the shell starts without waiting out its timeout, and drop the
- * answered query from replayed output so no later responder types a second reply into the shell.
- */
-function answerStartupDeviceAttributes(
-  proc: pty.IPty,
-  events: ConptyStartupEvents,
-  output: string
-): void {
-  const queryStart = skipWindowVisibilityReports(output)
-  if (!output.startsWith(STARTUP_DA1_QUERY, queryStart)) {
-    // CPR (cursor inheritance) is not Orca's spawn shape; leave it to the normal responders.
-    return
-  }
-  try {
-    proc.write(CONPTY_STARTUP_DA1_RESPONSE)
-  } catch {
-    // An unanswered query only costs ConPTY's timeout; keep it visible for the other responders.
-    return
-  }
-  events.data = removeAcrossChunks(events.data, queryStart, STARTUP_DA1_QUERY.length)
+  exited: Promise<void>
 }
 
 /** Buffers a fresh ConPTY's output until its owner claims it, so no startup byte is lost. */
-export function watchConptyStartup(proc: pty.IPty): ConptyStartupWatch {
+export function watchConptyStartup(
+  proc: pty.IPty,
+  exitSource: Pick<pty.IPty, 'onExit'> = proc
+): ConptyStartupWatch {
   const events: ConptyStartupEvents = { data: [], exit: null }
+  let ended!: () => void
+  const exited = new Promise<void>((resolve) => {
+    ended = resolve
+  })
   let output = ''
   let settle: (outcome: ConptyStartupOutcome) => void = () => {}
   const verdict = new Promise<ConptyStartupOutcome>((resolve) => {
@@ -116,19 +80,27 @@ export function watchConptyStartup(proc: pty.IPty): ConptyStartupWatch {
     const classified = classifyConptyStartupOutput(output)
     if (classified !== 'pending') {
       decided = true
-      if (classified === 'input-reader') {
-        answerStartupDeviceAttributes(proc, events, output)
+      const offset = announcementOffset(output)
+      if (classified === 'input-reader' && output.startsWith(STARTUP_DA1_QUERY, offset)) {
+        // ConPTY 1.23 stalls 3s for this reply; Session drains it before any client could answer.
+        const rest = output.slice(0, offset) + output.slice(offset + STARTUP_DA1_QUERY.length)
+        events.data = rest ? [rest] : []
+        try {
+          proc.write(CONPTY_DA1_RESPONSE)
+        } catch {}
       }
       settle(classified)
     }
   })
-  const exitSubscription = proc.onExit(({ exitCode, signal }) => {
+  const exitSubscription = exitSource.onExit(({ exitCode, signal }) => {
     events.exit = { exitCode, ...(signal !== undefined ? { signal } : {}) }
+    ended()
     decided = true
     settle('exited')
   })
   return {
     verdict,
+    exited,
     claim: () => {
       dataSubscription.dispose()
       exitSubscription.dispose()
@@ -139,9 +111,14 @@ export function watchConptyStartup(proc: pty.IPty): ConptyStartupWatch {
 
 async function decideConptyStartup(
   proc: pty.IPty,
-  signal: AbortSignal | undefined
-): Promise<{ outcome: ConptyStartupOutcome; claim: () => ConptyStartupEvents }> {
-  const watch = watchConptyStartup(proc)
+  signal: AbortSignal | undefined,
+  physicalOwner: DaemonPtyPhysicalOwner
+): Promise<{
+  outcome: ConptyStartupOutcome
+  claim: () => ConptyStartupEvents
+  exited: Promise<void>
+}> {
+  const watch = watchConptyStartup(proc, physicalOwner)
   let limit: ReturnType<typeof setTimeout> | undefined
   let onAbort = (): void => {}
   try {
@@ -153,10 +130,10 @@ async function decideConptyStartup(
       limit.unref?.()
       void watch.verdict.then(resolve)
     })
-    return { outcome, claim: watch.claim }
+    return { outcome, claim: watch.claim, exited: watch.exited }
   } catch (error) {
     // A canceled spawn must not leave the half-started shell running.
-    discardConpty(proc, watch)
+    discardConpty(physicalOwner, watch)
     throw error
   } finally {
     clearTimeout(limit)
@@ -164,12 +141,12 @@ async function decideConptyStartup(
   }
 }
 
-function discardConpty(proc: pty.IPty, watch: Pick<ConptyStartupWatch, 'claim'>): void {
+function discardConpty(
+  physicalOwner: DaemonPtyPhysicalOwner,
+  watch: Pick<ConptyStartupWatch, 'claim'>
+): void {
   watch.claim()
-  // Handle-based only: a pid may already be recycled if the shell exited during startup.
-  terminatePtyJob(proc)
-  killConptyNow(proc)
-  proc.kill()
+  physicalOwner.forceKill()
 }
 
 // Why process-wide: the announcement is a fact of the bundled ConPTY build. Until one pane shows
@@ -179,11 +156,28 @@ let announcementUntrusted = false
 // Logged with each respawn so a misfiring check shows up as a climbing count in the daemon log.
 let respawnCount = 0
 
-/** Test seam: reset the process-wide trust in the announcement. */
-export function _resetConptyStartupTrustForTest(): void {
-  announcementObserved = false
-  announcementUntrusted = false
-  respawnCount = 0
+type NodePtyWindowsPane = pty.IPty & {
+  _agent?: { _useConpty?: boolean; _useConptyDll?: boolean }
+  usesSystemConpty?: boolean
+}
+
+// node-pty falls back to WinPTY below Windows build 18309, which never announces an input reader.
+export function runsOnWinpty(proc: pty.IPty): boolean {
+  const pane: NodePtyWindowsPane = proc
+  return pane._agent?._useConpty === false
+}
+
+// The announcement is a bundled-build fact; the system ConPTY fallback (#47506) and Rust PTY host need not send it.
+export function runsOnSystemConpty(proc: pty.IPty): boolean {
+  const pane: NodePtyWindowsPane = proc
+  return (
+    pane.usesSystemConpty === true ||
+    (pane._agent?._useConpty === true && pane._agent._useConptyDll === false)
+  )
+}
+
+function skipsStartupCheck(proc: pty.IPty): boolean {
+  return runsOnWinpty(proc) || runsOnSystemConpty(proc)
 }
 
 function withNotice(claim: () => ConptyStartupEvents): () => ConptyStartupEvents {
@@ -195,50 +189,78 @@ function withNotice(claim: () => ConptyStartupEvents): () => ConptyStartupEvents
 
 // Verify ConPTY input before exposing the pane, so respawning cannot repeat user input.
 export async function spawnConptyWithInputReader(
-  spawn: () => Promise<pty.IPty>,
+  spawn: () => Promise<{ proc: pty.IPty; physicalOwner: DaemonPtyPhysicalOwner }>,
   opts: {
     label: string
     signal?: AbortSignal
     // Only Orca's default interactive argv is safe to respawn; custom argv may repeat a command.
     respawnSafe: boolean
   }
-): Promise<{ proc: pty.IPty; claimStartupEvents: () => ConptyStartupEvents }> {
-  const first = await spawn()
-  if (announcementUntrusted) {
-    return { proc: first, claimStartupEvents: () => ({ data: [], exit: null }) }
+): Promise<{
+  proc: pty.IPty
+  physicalOwner: DaemonPtyPhysicalOwner
+  claimStartupEvents: () => ConptyStartupEvents
+}> {
+  const firstSpawn = await spawn()
+  const { proc: first, physicalOwner: firstOwner } = firstSpawn
+  if (announcementUntrusted || skipsStartupCheck(first)) {
+    return { ...firstSpawn, claimStartupEvents: () => ({ data: [], exit: null }) }
   }
-  const firstStartup = await decideConptyStartup(first, opts.signal)
+  const firstStartup = await decideConptyStartup(first, opts.signal, firstOwner)
   if (firstStartup.outcome === 'input-reader') {
     announcementObserved = true
   }
   if (firstStartup.outcome !== 'no-input-reader') {
-    return { proc: first, claimStartupEvents: firstStartup.claim }
+    return { ...firstSpawn, claimStartupEvents: firstStartup.claim }
   }
   if (!opts.respawnSafe) {
     console.warn(`[daemon/pty] ConPTY for "${opts.label}" started without an input reader`)
     const claim = firstStartup.claim
-    return { proc: first, claimStartupEvents: announcementObserved ? withNotice(claim) : claim }
+    return { ...firstSpawn, claimStartupEvents: announcementObserved ? withNotice(claim) : claim }
   }
   respawnCount += 1
   console.warn(
     `[daemon/pty] ConPTY for "${opts.label}" started without an input reader; respawning (${respawnCount})`
   )
-  discardConpty(first, firstStartup)
-  const retry = await spawn()
-  const retryStartup = await decideConptyStartup(retry, opts.signal)
+  let limit: ReturnType<typeof setTimeout> | undefined
+  try {
+    firstOwner.forceKill()
+    const exited = await Promise.race([
+      firstOwner.completion.then(() => true),
+      new Promise<false>((resolve) => {
+        limit = setTimeout(() => resolve(false), CONPTY_STARTUP_DECISION_LIMIT_MS)
+        limit.unref?.()
+      })
+    ])
+    if (!exited) {
+      return { ...firstSpawn, claimStartupEvents: withNotice(firstStartup.claim) }
+    }
+    firstStartup.claim()
+  } catch {
+    return { ...firstSpawn, claimStartupEvents: withNotice(firstStartup.claim) }
+  } finally {
+    clearTimeout(limit)
+  }
+  const retrySpawn = await spawn()
+  const { proc: retry, physicalOwner: retryOwner } = retrySpawn
+  // The respawn can land on the system ConPTY if the bundled one failed meanwhile.
+  if (skipsStartupCheck(retry)) {
+    return { ...retrySpawn, claimStartupEvents: () => ({ data: [], exit: null }) }
+  }
+  const retryStartup = await decideConptyStartup(retry, opts.signal, retryOwner)
   if (retryStartup.outcome === 'input-reader') {
     announcementObserved = true
   }
   if (retryStartup.outcome !== 'no-input-reader') {
-    return { proc: retry, claimStartupEvents: retryStartup.claim }
+    return { ...retrySpawn, claimStartupEvents: retryStartup.claim }
   }
   if (!announcementObserved) {
     // Two misses and no pane ever announced: distrust the check rather than respawn every pane.
     announcementUntrusted = true
     console.warn('[daemon/pty] ConPTY never announced an input reader; disabling the startup check')
-    return { proc: retry, claimStartupEvents: retryStartup.claim }
+    return { ...retrySpawn, claimStartupEvents: retryStartup.claim }
   }
   console.warn(`[daemon/pty] ConPTY for "${opts.label}" again started without an input reader`)
   // After one respawn, show the failure on screen instead of silently ignoring keystrokes.
-  return { proc: retry, claimStartupEvents: withNotice(retryStartup.claim) }
+  return { ...retrySpawn, claimStartupEvents: withNotice(retryStartup.claim) }
 }

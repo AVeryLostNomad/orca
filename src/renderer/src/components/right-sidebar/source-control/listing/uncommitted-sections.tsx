@@ -1,18 +1,20 @@
 import React from 'react'
 import { Archive, FolderInput, Minus, Plus, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { translate } from '@/i18n/i18n'
-import type { GitStatusEntry } from '../../../../../../shared/git-status-types'
-import type { SourceControlViewMode } from '../../../../../../shared/ui-chrome-types'
+import { useTranslate } from '@/i18n/use-translate'
+import type { GitStatusEntry } from '../../../../../../shared/git/status/git-status-types'
+import type { ConflictResolution } from '../../../../../../shared/source-control/listing/source-control-entry-actions'
+import type { SourceControlViewMode } from '../../../../../../shared/ui-chrome/ui-chrome-types'
 import {
   getDiscardAllPaths,
   getUnstageAllPaths,
   isStageableStatusEntry,
   type DiscardAllArea
-} from '../../../../../../shared/source-control-discard-all-sequence'
+} from '../../../../../../shared/source-control/listing/source-control-discard-all-sequence'
 import { ActionButton } from './action-button'
 import { SectionHeader } from './section-header'
 import { SourceControlSectionFileList } from './section-file-list'
+import { useIsSourceControlCard } from '../panel/worktree-scope'
 import {
   getSourceControlSectionViewAction,
   type SourceControlDisplaySection,
@@ -20,7 +22,7 @@ import {
   type SourceControlDisplaySectionArea,
   type SourceControlSectionArea,
   type SourceControlSectionViewAction
-} from '../../../../../../shared/source-control-section-order'
+} from '../../../../../../shared/source-control/listing/source-control-section-order'
 import type {
   RenderableSourceControlNode,
   RenderableSubmoduleListItem
@@ -30,7 +32,7 @@ import type { SourceControlRowOpenEvent } from './split-open'
 const SECTION_LABELS: Record<SourceControlDisplaySectionArea, { key: string; fallback: string }> = {
   staged: {
     key: 'auto.components.right.sidebar.SourceControl.48a003c1b1',
-    fallback: 'Staged Changes'
+    fallback: 'Staged'
   },
   unstaged: {
     key: 'auto.components.right.sidebar.SourceControl.d4ef4bafc5',
@@ -88,10 +90,14 @@ export function SourceControlUncommittedSections(props: {
   activeConnectionId: string | null
   handleOpenDiff: (entry: GitStatusEntry, event?: SourceControlRowOpenEvent) => void
   handleStage: (path: string) => Promise<void>
+  handleResolveConflict: (entry: GitStatusEntry, resolution: ConflictResolution) => Promise<void>
   handleUnstage: (path: string, oldPath?: string) => Promise<void>
   requestDiscardEntry: (entry: GitStatusEntry) => void
-  diffCommentCountByPath: Map<string, number>
+  getDiffCommentCount: (path: string) => number
+  workingTreeAbsentPaths: ReadonlySet<string>
 }): React.JSX.Element {
+  const embedded = useIsSourceControlCard()
+  const t = useTranslate()
   return (
     <>
       {props.displaySections.map((section, sectionIndex) => {
@@ -116,9 +122,14 @@ export function SourceControlUncommittedSections(props: {
         return (
           <div key={id}>
             <SectionHeader
-              label={translate(sectionLabel.key, sectionLabel.fallback)}
+              label={t(sectionLabel.key, sectionLabel.fallback)}
               count={items.length}
-              conflictCount={items.filter((entry) => entry.conflictStatus === 'unresolved').length}
+              // The Conflicts section's own count already says it; repeating it reads as a duplicate.
+              conflictCount={
+                id === 'conflicts'
+                  ? 0
+                  : items.filter((entry) => entry.conflictStatus === 'unresolved').length
+              }
               isCollapsed={isCollapsed}
               onToggle={() => props.toggleSection(id)}
               actions={
@@ -126,7 +137,7 @@ export function SourceControlUncommittedSections(props: {
                   {canMoveAll && (
                     <ActionButton
                       icon={FolderInput}
-                      title={translate(
+                      title={t(
                         'auto.components.right.sidebar.SourceControl.moveChangesAction',
                         'Move changes to another worktree'
                       )}
@@ -140,7 +151,7 @@ export function SourceControlUncommittedSections(props: {
                   {canStashArea && (
                     <ActionButton
                       icon={Archive}
-                      title={translate(
+                      title={t(
                         'auto.components.right.sidebar.SourceControl.stashAreaAction',
                         'Stash changes'
                       )}
@@ -154,7 +165,7 @@ export function SourceControlUncommittedSections(props: {
                   {canRevertAll && (
                     <ActionButton
                       icon={Undo2}
-                      title={translate(
+                      title={t(
                         'auto.components.right.sidebar.SourceControl.ce41708855',
                         'Discard all'
                       )}
@@ -168,7 +179,7 @@ export function SourceControlUncommittedSections(props: {
                   {canStageAll && (
                     <ActionButton
                       icon={Plus}
-                      title={translate(
+                      title={t(
                         'auto.components.right.sidebar.SourceControl.24d2598eff',
                         'Stage all'
                       )}
@@ -182,7 +193,7 @@ export function SourceControlUncommittedSections(props: {
                   {canUnstageAll && (
                     <ActionButton
                       icon={Minus}
-                      title={translate(
+                      title={t(
                         'auto.components.right.sidebar.SourceControl.9339382454',
                         'Unstage all'
                       )}
@@ -204,44 +215,45 @@ export function SourceControlUncommittedSections(props: {
                         props.onViewSection(sectionViewAction)
                       }}
                     >
-                      {translate(
-                        'auto.components.right.sidebar.SourceControl.48db37cca9',
-                        'View all'
-                      )}
+                      {t('auto.components.right.sidebar.SourceControl.48db37cca9', 'View all')}
                     </Button>
                   ) : null}
                 </div>
               }
             />
             {!isCollapsed && (
-              <SourceControlSectionFileList
-                treeRows={props.visibleTreeRowsBySection[id] ?? []}
-                listRows={props.visibleListRowsBySection[id] ?? []}
-                sourceControlViewMode={props.sourceControlViewMode}
-                fileListScrollElement={props.fileListScrollElement}
-                normalizedFilter={props.normalizedFilter}
-                isExecutingBulk={props.isExecutingBulk}
-                collapsedTreeDirs={props.collapsedTreeDirs}
-                toggleTreeDir={props.toggleTreeDir}
-                requestDiscardPaths={props.requestDiscardPaths}
-                handleStageAllPaths={props.handleStageAllPaths}
-                handleUnstagePaths={props.handleUnstagePaths}
-                expandedSubmoduleKeys={props.expandedSubmoduleKeys}
-                toggleSubmodule={props.toggleSubmodule}
-                currentWorktreeId={props.currentWorktreeId}
-                worktreePath={props.worktreePath}
-                selectedKeySet={props.selectedKeySet}
-                activeOpenRowKeys={props.activeOpenRowKeys}
-                handleSelect={props.handleSelect}
-                handleContextMenu={props.handleContextMenu}
-                revealInExplorer={props.revealInExplorer}
-                activeConnectionId={props.activeConnectionId}
-                handleOpenDiff={props.handleOpenDiff}
-                handleStage={props.handleStage}
-                handleUnstage={props.handleUnstage}
-                requestDiscardEntry={props.requestDiscardEntry}
-                diffCommentCountByPath={props.diffCommentCountByPath}
-              />
+              <div className={embedded ? 'py-px' : undefined}>
+                <SourceControlSectionFileList
+                  treeRows={props.visibleTreeRowsBySection[id] ?? []}
+                  listRows={props.visibleListRowsBySection[id] ?? []}
+                  sourceControlViewMode={props.sourceControlViewMode}
+                  fileListScrollElement={props.fileListScrollElement}
+                  normalizedFilter={props.normalizedFilter}
+                  isExecutingBulk={props.isExecutingBulk}
+                  collapsedTreeDirs={props.collapsedTreeDirs}
+                  toggleTreeDir={props.toggleTreeDir}
+                  requestDiscardPaths={props.requestDiscardPaths}
+                  handleStageAllPaths={props.handleStageAllPaths}
+                  handleUnstagePaths={props.handleUnstagePaths}
+                  expandedSubmoduleKeys={props.expandedSubmoduleKeys}
+                  toggleSubmodule={props.toggleSubmodule}
+                  currentWorktreeId={props.currentWorktreeId}
+                  worktreePath={props.worktreePath}
+                  selectedKeySet={props.selectedKeySet}
+                  activeOpenRowKeys={props.activeOpenRowKeys}
+                  handleSelect={props.handleSelect}
+                  handleContextMenu={props.handleContextMenu}
+                  revealInExplorer={props.revealInExplorer}
+                  activeConnectionId={props.activeConnectionId}
+                  handleOpenDiff={props.handleOpenDiff}
+                  handleStage={props.handleStage}
+                  handleResolveConflict={props.handleResolveConflict}
+                  handleUnstage={props.handleUnstage}
+                  requestDiscardEntry={props.requestDiscardEntry}
+                  getDiffCommentCount={props.getDiffCommentCount}
+                  workingTreeAbsentPaths={props.workingTreeAbsentPaths}
+                />
+              </div>
             )}
           </div>
         )

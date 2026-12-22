@@ -3,7 +3,7 @@ import { StandaloneServices } from 'monaco-editor/esm/vs/editor/standalone/brows
 import { ICommandService } from 'monaco-editor/esm/vs/platform/commands/common/commands.js'
 import type { UnityAssetUsage } from '../../../../shared/unity-types'
 import { useAppStore } from '@/store'
-import { detectLanguage } from '@/lib/language-detect'
+import { detectLanguage } from '../../../../shared/editor-language/editor-language-detect'
 import { getRelativePathInsideRoot } from '@/lib/path'
 import { lspEditorForModel } from '@/lib/lsp/lsp-client-commands'
 import { getLspBindingForModel } from '@/lib/lsp/lsp-document-binding'
@@ -81,8 +81,7 @@ function openAssetFromUnityModel(
     selectionOrPosition && 'startLineNumber' in selectionOrPosition
       ? selectionOrPosition.startLineNumber
       : (selectionOrPosition?.lineNumber ?? 1)
-  const store = useAppStore.getState()
-  const fileId = store.openFile(
+  const opened = useAppStore.getState().openFile(
     {
       filePath: targetPath,
       relativePath,
@@ -92,7 +91,11 @@ function openAssetFromUnityModel(
     },
     { preview: true, focusEditor: true }
   )
-  scheduleEditorLineReveal(useAppStore.getState, targetPath, line, 1, fileId)
+  void Promise.resolve(opened).then((fileId) => {
+    if (fileId !== undefined) {
+      scheduleEditorLineReveal(useAppStore.getState, targetPath, line, 1, fileId)
+    }
+  })
   return true
 }
 

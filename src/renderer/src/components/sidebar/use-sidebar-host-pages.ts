@@ -1,13 +1,12 @@
 import { useMemo } from 'react'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import {
   getSettingsFocusedExecutionHostId,
   type ExecutionHostId
-} from '../../../../shared/execution-host'
+} from '../../../../shared/execution-host/execution-host'
 import { EMPTY_PROJECT_GROUPS } from './worktree-list/viewport/viewport-props'
-import { getVisibleSidebarHostIdSet } from '../../../../shared/sidebar-list/host-filtering'
-import { selectFolderWorkspaces, selectWorktreesByRepo } from '@/store/workspace-record-selectors'
-import { useSidebarHostScopeOptions } from './use-sidebar-host-scope-options'
+import { getVisibleSidebarHostIdSet } from '../../../../shared/sidebar-list/hosts/host-filtering'
+import { useSidebarHostScopeOptions } from './worktree-list/controls/use-sidebar-host-scope-options'
 import {
   buildSidebarHostPages,
   collectSidebarContentHostIds,
@@ -22,15 +21,15 @@ export function useSidebarHostPages(): {
   defaultHostId: ExecutionHostId
 } {
   const { hostOptions } = useSidebarHostScopeOptions()
-  const workspaceHostOrder = useAppStore((s) => s.workspaceHostOrder)
-  const repos = useAppStore((s) => s.repos)
-  const projectGroups = useAppStore((s) => s.projectGroups ?? EMPTY_PROJECT_GROUPS)
-  const folderWorkspaces = useAppStore((s) => selectFolderWorkspaces(s))
-  const worktreesByRepo = useAppStore((s) => selectWorktreesByRepo(s))
-  const defaultHostId = useAppStore((s) => getSettingsFocusedExecutionHostId(s.settings))
-  const visibleWorkspaceHostIds = useAppStore((s) => s.visibleWorkspaceHostIds)
-  const workspaceHostScope = useAppStore((s) => s.workspaceHostScope)
-  const requestedHostId = useAppStore((s) => s.sidebarHostPageId)
+  const workspaceHostOrder = useAppStoreKey('workspaceHostOrder')
+  const repos = useAppStoreKey('repos')
+  const projectGroups = useAppStoreKey('projectGroups', (groups) => groups ?? EMPTY_PROJECT_GROUPS)
+  const folderWorkspaces = useAppStoreKey('folderWorkspaces')
+  const worktreesByRepo = useAppStoreKey('worktreesByRepo')
+  const defaultHostId = useAppStoreKey('settings', getSettingsFocusedExecutionHostId)
+  const visibleWorkspaceHostIds = useAppStoreKey('visibleWorkspaceHostIds')
+  const workspaceHostScope = useAppStoreKey('workspaceHostScope')
+  const requestedHostId = useAppStoreKey('sidebarHostPageId')
 
   // Why a joined key: worktree churn rebuilds the set, but pages only move when a host gains/loses rows.
   const contentHostKey = useMemo(

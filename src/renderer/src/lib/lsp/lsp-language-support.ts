@@ -1,12 +1,7 @@
 // Why top-level imports: monaco 0.55 moved the language-service namespaces off
 // `monaco.languages.*` (now deprecated stubs) onto module exports.
-import {
-  css as monacoCss,
-  html as monacoHtml,
-  json as monacoJson,
-  typescript as monacoTypescript
-} from 'monaco-editor'
-import type { GlobalSettings } from '../../../../shared/global-settings-types'
+import { css as monacoCss, html as monacoHtml, typescript as monacoTypescript } from 'monaco-editor'
+import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import type { LspServerId } from '../../../../shared/lsp-types'
 import { lspServerIdForLanguage } from '../../../../shared/lsp-language-support'
 
@@ -58,21 +53,6 @@ export function disableBuiltInFeaturesForLspServer(serverId: LspServerId): void 
     }
     monacoTypescript.typescriptDefaults.setModeConfiguration(modeConfiguration)
     monacoTypescript.javascriptDefaults.setModeConfiguration(modeConfiguration)
-    return
-  }
-  if (serverId === 'json') {
-    monacoJson.jsonDefaults.setModeConfiguration({
-      documentFormattingEdits: false,
-      documentRangeFormattingEdits: false,
-      completionItems: false,
-      hovers: false,
-      documentSymbols: false,
-      tokens: true,
-      colors: true,
-      foldingRanges: false,
-      diagnostics: false,
-      selectionRanges: true
-    })
     return
   }
   if (serverId === 'css') {

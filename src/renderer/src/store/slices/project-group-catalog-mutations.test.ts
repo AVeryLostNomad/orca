@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ProjectGroup } from '../../../../shared/project-group-types'
+import type { ProjectGroup } from '../../../../shared/project/groups/project-group-types'
 import {
   createCompatibleRuntimeStatusResponseIfNeeded,
   type RuntimeEnvironmentCallRequest
-} from '../../runtime/runtime-compatibility-test-fixture'
-import { clearRuntimeCompatibilityCacheForTests } from '../../runtime/runtime-rpc-client'
-import { createTestStore } from './store-test-helpers'
+} from '../../runtime/rpc/testing/runtime-compatibility-test-fixture'
+import { clearRuntimeCompatibilityCache } from '../../runtime/rpc/compatibility/runtime-compatibility-cache'
+import { createTestStore } from '../testing/app-store-test-fixture'
 
 const projectGroupsList = vi.fn()
 const projectGroupsCreate = vi.fn()
@@ -43,7 +43,7 @@ function runtimeResponse(result: unknown) {
 }
 
 beforeEach(() => {
-  clearRuntimeCompatibilityCacheForTests()
+  clearRuntimeCompatibilityCache()
   projectGroupsList.mockReset()
   projectGroupsCreate.mockReset()
   projectGroupsUpdate.mockReset()
@@ -193,6 +193,17 @@ describe('project group catalog mutation ordering', () => {
     expect(store.getState().projectGroups).toEqual([
       { ...group, name: 'Renamed', color: '#abcdef', updatedAt: 3 }
     ])
+  })
+
+  it('clears a field the saved group no longer carries', async () => {
+    const group = makeGroup({ executionHostId: 'local', claudeAccountId: 'account-1' })
+    projectGroupsUpdate.mockResolvedValue(makeGroup({ updatedAt: 2 }))
+    const store = createTestStore()
+    store.setState({ projectGroups: [group] })
+
+    await store.getState().updateProjectGroup(group.id, { claudeAccountId: null })
+
+    expect(store.getState().projectGroups[0].claudeAccountId).toBeUndefined()
   })
 
   it('keeps an independent runtime refresh while a local mutation is in flight', async () => {

@@ -1,6 +1,7 @@
-import { useEffect, useRef, type MutableRefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, type MutableRefObject } from 'react'
 import type { FileTree, FileTreeDirectoryHandle, FileTreeItemHandle } from '@pierre/trees'
-import { useAppStore } from '@/store'
+import { useAppStore } from '@/store/index'
+import { useAppStoreEntry } from '@/store/use-app-store-keys'
 import { buildFileExplorerTreeGitStatus } from './file-explorer-tree-input'
 import { getParentRelativeDir } from './file-explorer-loaded-dir-scope'
 import { toWorktreeRelativeDirSet } from './file-explorer-tree-relative-paths'
@@ -23,13 +24,15 @@ export function useFileTreeContentReset({
   model: FileTree | null
   activeWorktreeId: string | null
   treeRootPath: string | null
-  /** New identity whenever the listing, name-filter matches or visibility filters change. */
+  /** New identity whenever the listing or visibility filters change. */
   contentVersion: object
   buildInputPaths: () => string[]
   lastResetSignatureRef: MutableRefObject<string | null>
 }): void {
   const buildInputPathsRef = useRef(buildInputPaths)
-  buildInputPathsRef.current = buildInputPaths
+  useLayoutEffect(() => {
+    buildInputPathsRef.current = buildInputPaths
+  })
   // Why: a scope change recreates the model while this effect still sees the old one in that
   // commit; the signature it records must not let the new, empty model skip its first reset.
   const lastResetModelRef = useRef<FileTree | null>(null)
@@ -88,7 +91,8 @@ export function useFileTreeGitStatus({
   activeRepoSupportsGit,
   showGitIgnoredFiles,
   ignoredSet,
-  scopePrefix
+  scopePrefix,
+  dirStatusVersion
 }: {
   model: FileTree | null
   activeWorktreeId: string | null
@@ -96,10 +100,10 @@ export function useFileTreeGitStatus({
   showGitIgnoredFiles: boolean
   ignoredSet: Set<string>
   scopePrefix: string
+  /** Setting the status re-renders the rows, which also redraws their load marks. */
+  dirStatusVersion: number
 }): void {
-  const gitStatusEntries = useAppStore((s) =>
-    activeWorktreeId ? s.gitStatusByWorktree[activeWorktreeId] : undefined
-  )
+  const gitStatusEntries = useAppStoreEntry('gitStatusByWorktree', activeWorktreeId)
   useEffect(() => {
     if (!model) {
       return
@@ -122,5 +126,13 @@ export function useFileTreeGitStatus({
         buildFileExplorerTreeGitStatus(gitStatusEntries ?? [], visibleIgnoredPaths)
       )
     )
-  }, [model, activeRepoSupportsGit, gitStatusEntries, ignoredSet, showGitIgnoredFiles, scopePrefix])
+  }, [
+    model,
+    activeRepoSupportsGit,
+    gitStatusEntries,
+    ignoredSet,
+    showGitIgnoredFiles,
+    scopePrefix,
+    dirStatusVersion
+  ])
 }

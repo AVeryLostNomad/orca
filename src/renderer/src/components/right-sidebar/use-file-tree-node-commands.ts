@@ -1,41 +1,48 @@
 import { useCallback, useMemo } from 'react'
 import type { FileTreeDirectoryHandle } from '@pierre/trees'
-import { useAppStore } from '@/store'
-import { basename, getRelativePathInsideRoot } from '@/lib/path'
-import { createNewTerminalTab } from '@/components/terminal/terminal-tab-create'
-import type { Repo } from '../../../../shared/repo-types'
-import type { OpenFile } from '@/store/slices/editor'
+import { useAppStore } from '@/store/index'
+import { appStoreActions } from '@/store/actions'
+import { basename } from '@/lib/path'
+import type { LocalPathOpenOwner } from '@/lib/files/os-open/local-path-open-guard'
+import { createNewTerminalTab } from '@/components/terminal/tab-lifecycle/terminal-tab-create'
+import type { Repo } from '../../../../shared/repository/repo-types'
 import {
   buildAddProjectFromFolderModalData,
   canShowAddAsProjectAction
-} from './file-explorer-add-project-action'
-import { formatFileExplorerPathsForClipboard } from './file-explorer-selection'
-import { isPathEqualOrDescendant } from './file-explorer-paths'
-import { folderRelativePathToIncludeGlob } from './file-search-include-pattern'
+} from './file-explorer/navigation/file-explorer-add-project-action'
+import { formatFileExplorerPathsForClipboard } from './file-explorer/selection/file-explorer-selection'
+import { isPathEqualOrDescendant } from './file-explorer/navigation/file-explorer-paths'
+import { folderRelativePathToIncludeGlob } from './file-explorer/content-search/file-search-include-pattern'
 import {
   normalizeTreeRelativePath,
   toWorktreeRelativePath,
+  treePathBasename,
   treePathToAbsolute
 } from './file-explorer-tree-relative-paths'
-import type { FileExplorerOperationOwner, TreeNode } from './file-explorer-types'
+import {
+  fileExplorerOwnerReadOnly,
+  type FileExplorerOperationOwner,
+  type TreeNode
+} from './file-explorer/tree/file-explorer-types'
 import { getFileExplorerFolderLinks, isOutsideProjectEntry } from './file-explorer-folder-links'
-import { useFileDeletion } from './useFileDeletion'
-import { useFileDuplicate } from './useFileDuplicate'
+import { useFileDeletion } from './file-explorer/mutations/useFileDeletion'
+import { useFileDuplicate } from './file-explorer/mutations/useFileDuplicate'
 import { useFileExplorerPaste } from './use-file-explorer-paste'
-import type { FileTreeModelLike } from './use-file-explorer-tree-model'
+import type { FileTreeModelLike } from './file-tree-model-like'
 
 type UseFileTreeNodeCommandsParams = {
   model: FileTreeModelLike | null
   activeWorktreeId: string | null
   worktreePath: string | null
-  /** Directory tree paths are relative to; defaults to the worktree. */
-  treeRootPath?: string | null
+  /** Directory tree paths are relative to (the worktree, or its display scope). */
+  treeRootPath: string | null
   activeRepo: Repo | null
   operationOwner: FileExplorerOperationOwner | undefined
   selectedPaths: Set<string>
   applySelectedPaths: (absolutePaths: Set<string>) => void
-  openFiles: OpenFile[]
-  refreshFileList: () => void
+  refreshDir: (dirPath: string) => Promise<void>
+  /** Whose computer copied absolute paths are spelled for. */
+  pathOwner: LocalPathOpenOwner
 }
 
 export type FileTreeNodeCommands = {
@@ -44,7 +51,10 @@ export type FileTreeNodeCommands = {
   /** The tree root (workspace or Unity scope folder) as a folder node, for the empty-area menu. */
   rootNode: TreeNode | null
   isNodeExpanded: (node: TreeNode) => boolean
+  /** Highlighted rows, else the given one: what a keyboard command acts on. */
+  getCommandNodes: (focusedNode: TreeNode | null) => TreeNode[]
   deleteShortcutLabel: string
+  copyPaths: (nodes: readonly TreeNode[], pathKind: 'absolute' | 'relative') => void
   copyPathsForNode: (node: TreeNode, pathKind: 'absolute' | 'relative') => void
   handleStartRename: (node: TreeNode) => void
   handleDuplicate: (node: TreeNode) => void
@@ -53,6 +63,8 @@ export type FileTreeNodeCommands = {
   handleAddFolderAsProject: (node: TreeNode) => void
   canAddAsProject: (node: TreeNode) => boolean
   handleOpenInTerminal: (node: TreeNode) => void
+  requestDelete: (node: TreeNode) => void
+  requestDeleteAll: (nodes: readonly TreeNode[]) => void
   handleContextMenuDelete: (node: TreeNode) => void
   handleCollapseFolderSubtree: (node: TreeNode) => void
   handleFindInFolder: (node: TreeNode) => void
@@ -63,18 +75,14 @@ export function useFileTreeNodeCommands({
   model,
   activeWorktreeId,
   worktreePath,
-  treeRootPath = worktreePath,
+  treeRootPath,
   activeRepo,
   operationOwner,
   selectedPaths,
   applySelectedPaths,
-  openFiles,
-  refreshFileList
+  refreshDir,
+  pathOwner
 }: UseFileTreeNodeCommandsParams): FileTreeNodeCommands {
-  const closeFile = useAppStore((s) => s.closeFile)
-  const collapseDirSubtree = useAppStore((s) => s.collapseDirSubtree)
-  const openModal = useAppStore((s) => s.openModal)
-  const showRightSidebarSearch = useAppStore((s) => s.showRightSidebarSearch)
   const isWindows = useMemo(() => navigator.userAgent.includes('Windows'), [])
 
   const buildNode = useCallback(
@@ -92,7 +100,7 @@ export function useFileTreeNodeCommands({
         ? getFileExplorerFolderLinks(activeWorktreeId, worktreePath)
         : null
       return {
-        name: basename(treeRelative),
+        name: treePathBasename(treeRelative),
         path,
         relativePath,
         isDirectory,
@@ -124,9 +132,7 @@ export function useFileTreeNodeCommands({
 
   const treePathOf = useCallback(
     (node: TreeNode): string =>
-      treeRootPath
-        ? normalizeTreeRelativePath(getRelativePathInsideRoot(node.path, treeRootPath) ?? '')
-        : node.relativePath,
+      treeRootPath ? toWorktreeRelativePath(node.path, treeRootPath) : node.relativePath,
     [treeRootPath]
   )
 
@@ -144,11 +150,8 @@ export function useFileTreeNodeCommands({
     }
     const nodes: TreeNode[] = []
     for (const absolutePath of selectedPaths) {
-      const relative = getRelativePathInsideRoot(absolutePath, treeRootPath)
-      if (!relative) {
-        continue
-      }
-      const item = model.getItem(normalizeTreeRelativePath(relative))
+      const relative = toWorktreeRelativePath(absolutePath, treeRootPath)
+      const item = relative ? model.getItem(relative) : null
       const node = item ? buildNode(relative, item.isDirectory()) : null
       if (node) {
         nodes.push(node)
@@ -157,38 +160,47 @@ export function useFileTreeNodeCommands({
     return nodes
   }, [buildNode, model, selectedPaths, treeRootPath])
 
-  // Why: refresh granularity is the whole flat list; the watcher applies
-  // fine-grained mutations, so this only backs undo/redo and failure resyncs.
-  const refreshDir = useCallback(async () => refreshFileList(), [refreshFileList])
-
   const deletion = useFileDeletion({
     activeWorktreeId,
-    openFiles,
-    closeFile,
+    closeFile: appStoreActions.closeFile,
     refreshDir,
     setSelectedPaths: applySelectedPaths,
     isWindows
   })
 
-  const copyPathsForNode = useCallback(
-    (node: TreeNode, pathKind: 'absolute' | 'relative') => {
-      const selectedNodes = selectedPaths.has(node.path) ? buildSelectedNodes() : []
-      const actionNodes = selectedNodes.length > 0 ? selectedNodes : [node]
+  const readOnly = fileExplorerOwnerReadOnly(operationOwner)
+
+  const getCommandNodes = useCallback(
+    (focusedNode: TreeNode | null): TreeNode[] => {
+      const selectedNodes = buildSelectedNodes()
+      return selectedNodes.length > 0 ? selectedNodes : focusedNode ? [focusedNode] : []
+    },
+    [buildSelectedNodes]
+  )
+
+  const copyPaths = useCallback(
+    (nodes: readonly TreeNode[], pathKind: 'absolute' | 'relative') => {
       void window.api.ui.writeClipboardText(
-        formatFileExplorerPathsForClipboard(actionNodes, pathKind)
+        formatFileExplorerPathsForClipboard(nodes, pathKind, pathOwner)
       )
     },
-    [buildSelectedNodes, selectedPaths]
+    [pathOwner]
+  )
+
+  const copyPathsForNode = useCallback(
+    (node: TreeNode, pathKind: 'absolute' | 'relative') =>
+      copyPaths(selectedPaths.has(node.path) ? getCommandNodes(node) : [node], pathKind),
+    [copyPaths, getCommandNodes, selectedPaths]
   )
 
   const handleStartRename = useCallback(
     (node: TreeNode) => {
       // Why: rows listed through an outside folder link are browse-only; main refuses their writes.
-      if (!node.outsideProject) {
+      if (!node.outsideProject && !readOnly) {
         model?.startRenaming(treePathOf(node))
       }
     },
-    [model, treePathOf]
+    [model, readOnly, treePathOf]
   )
 
   const handleDuplicate = useFileDuplicate({ activeWorktreeId, worktreePath, refreshDir })
@@ -201,16 +213,25 @@ export function useFileTreeNodeCommands({
     applySelectedPaths
   })
 
-  const handleContextMenuDelete = useCallback(
-    (node: TreeNode) => {
-      const selectedNodes = buildSelectedNodes().filter((selected) => !selected.outsideProject)
-      if (selectedPaths.has(node.path) && selectedNodes.length > 1) {
-        deletion.requestDeleteAll(selectedNodes)
-      } else if (!node.outsideProject) {
-        deletion.requestDelete(node)
+  // Rows listed through an outside folder link are browse-only; main refuses their writes.
+  const requestDeleteAll = useCallback(
+    (nodes: readonly TreeNode[]) => {
+      if (!readOnly) {
+        deletion.requestDeleteAll(nodes.filter((node) => !node.outsideProject))
       }
     },
-    [buildSelectedNodes, deletion, selectedPaths]
+    [deletion, readOnly]
+  )
+
+  const requestDelete = useCallback(
+    (node: TreeNode) => requestDeleteAll([node]),
+    [requestDeleteAll]
+  )
+
+  const handleContextMenuDelete = useCallback(
+    (node: TreeNode) =>
+      requestDeleteAll(selectedPaths.has(node.path) ? getCommandNodes(node) : [node]),
+    [getCommandNodes, requestDeleteAll, selectedPaths]
   )
 
   const handleCollapseFolderSubtree = useCallback(
@@ -223,27 +244,27 @@ export function useFileTreeNodeCommands({
         if (!isPathEqualOrDescendant(absoluteDir, node.path)) {
           continue
         }
-        const relative = getRelativePathInsideRoot(absoluteDir, treeRootPath)
-        const handle = relative ? model.getItem(normalizeTreeRelativePath(relative)) : null
+        const relative = toWorktreeRelativePath(absoluteDir, treeRootPath)
+        const handle = relative ? model.getItem(relative) : null
         if (handle?.isDirectory()) {
           ;(handle as FileTreeDirectoryHandle).collapse()
         }
       }
-      collapseDirSubtree(activeWorktreeId, node.path)
+      appStoreActions.collapseDirSubtree(activeWorktreeId, node.path)
     },
-    [activeWorktreeId, collapseDirSubtree, model, treeRootPath]
+    [activeWorktreeId, model, treeRootPath]
   )
 
   const handleFindInFolder = useCallback(
     (node: TreeNode) => {
-      if (!activeWorktreeId || !node.isDirectory) {
+      if (!activeWorktreeId || !worktreePath || !node.isDirectory) {
         return
       }
-      showRightSidebarSearch({
-        includePattern: folderRelativePathToIncludeGlob(node.relativePath)
+      appStoreActions.showRightSidebarSearch({
+        includePattern: folderRelativePathToIncludeGlob(node.relativePath, worktreePath)
       })
     },
-    [activeWorktreeId, showRightSidebarSearch]
+    [activeWorktreeId, worktreePath]
   )
 
   const canAddAsProject = useCallback(
@@ -256,12 +277,12 @@ export function useFileTreeNodeCommands({
       if (!activeRepo || !canShowAddAsProjectAction(node, activeRepo)) {
         return
       }
-      openModal(
+      appStoreActions.openModal(
         'confirm-add-project-from-folder',
         buildAddProjectFromFolderModalData(node, activeRepo)
       )
     },
-    [activeRepo, openModal]
+    [activeRepo]
   )
 
   const handleOpenInTerminal = useCallback(
@@ -278,7 +299,9 @@ export function useFileTreeNodeCommands({
     buildNode,
     rootNode,
     isNodeExpanded,
+    getCommandNodes,
     deleteShortcutLabel: deletion.deleteShortcutLabel,
+    copyPaths,
     copyPathsForNode,
     handleStartRename,
     handleDuplicate,
@@ -286,6 +309,8 @@ export function useFileTreeNodeCommands({
     handleAddFolderAsProject,
     canAddAsProject,
     handleOpenInTerminal,
+    requestDelete,
+    requestDeleteAll,
     handleContextMenuDelete,
     handleCollapseFolderSubtree,
     handleFindInFolder

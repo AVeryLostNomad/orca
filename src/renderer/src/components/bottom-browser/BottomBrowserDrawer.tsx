@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { ArrowLeft, X } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { translate } from '@/i18n/i18n'
-import { useBrowserPageWebviewPartition } from '@/components/browser-pane/host-guest/use-browser-page-webview-partition'
+import { useTranslate } from '@/i18n/use-translate'
+import { useBrowserPageWebviewPartition } from '@/components/browser-pane/host-guest/lifecycle/use-browser-page-webview-partition'
 import {
   sidebarDrawerAttributes,
   sidebarDrawerClassName,
@@ -23,6 +23,7 @@ const HEADER_BUTTON_CLASS =
 
 /** Status-bar pages that slide up over the workspace without resizing it. */
 export function BottomBrowserDrawer(): React.JSX.Element | null {
+  const t = useTranslate()
   useBottomBrowserTabsSync()
   const tabs = useBottomBrowserStore((s) => s.tabs)
   const drawer = useBottomBrowserStore((s) => s.drawer)
@@ -89,14 +90,14 @@ export function BottomBrowserDrawer(): React.JSX.Element | null {
             <button
               type="button"
               className={HEADER_BUTTON_CLASS}
-              aria-label={translate('bottomBrowser.backToStart', 'Back to start page')}
+              aria-label={t('bottomBrowser.backToStart', 'Back to start page')}
               onClick={() => (activeUrl ? handlesRef.current.get(activeUrl)?.goHome() : undefined)}
             >
               <ArrowLeft className="size-3.5" />
             </button>
           </TooltipTrigger>
           <TooltipContent side="top" sideOffset={6}>
-            {translate('bottomBrowser.backToStart', 'Back to start page')}
+            {t('bottomBrowser.backToStart', 'Back to start page')}
           </TooltipContent>
         </Tooltip>
         <span className="min-w-0 flex-1 truncate font-medium text-foreground">
@@ -105,7 +106,7 @@ export function BottomBrowserDrawer(): React.JSX.Element | null {
         <button
           type="button"
           className={HEADER_BUTTON_CLASS}
-          aria-label={translate('bottomBrowser.close', 'Close')}
+          aria-label={t('bottomBrowser.close', 'Close')}
           onClick={() => setBottomBrowserDrawer('closed')}
         >
           <X className="size-3.5" />

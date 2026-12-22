@@ -1,13 +1,14 @@
 import { useMemo } from 'react'
-import type { QuickOpenSearchResult } from '@/components/quick-open-search'
-import { useRuntimeFileListForWorktree } from '@/components/quick-open-file-list'
-import { rankQuickOpenFilesWithHistory } from '@/components/quick-open-history-ranking'
-import { useQuickOpenHistory } from '@/lib/quick-open-file-history'
+import type { QuickOpenSearchResult } from '../../../../shared/quick-open/quick-open-result-heap'
+import { useRuntimeFileListForWorktree } from '@/components/file-actions/quick-open/quick-open-file-list'
+import { rankQuickOpenFilesWithHistory } from '@/components/file-actions/quick-open/quick-open-history-ranking'
+import { useQuickOpenHistory } from '@/lib/files/search/quick-open-file-history'
+import { worktreeHostFoldsUnicodeSpellings } from '@/runtime/hosts/platform/worktree-host-folds-unicode-spellings'
 import {
   isQuickOpenAbsolutePath,
   parseQuickOpenQueryTarget,
   type QuickOpenQueryTarget
-} from '../../../../shared/quick-open-query-target'
+} from '../../../../shared/quick-open/quick-open-query-target'
 
 export type CommandBarFilesResult = {
   items: QuickOpenSearchResult[]
@@ -51,8 +52,20 @@ export function useCommandBarFiles(args: {
     if (absoluteQuery) {
       return [{ path: parsedTarget.pathQuery, score: 0 }]
     }
-    return rankQuickOpenFilesWithHistory(target.pathQuery, files, history).slice(0, limit)
-  }, [enabled, absoluteQuery, parsedTarget.pathQuery, target.pathQuery, files, history, limit])
+    return rankQuickOpenFilesWithHistory(target.pathQuery, files, history, () =>
+      worktreeHostFoldsUnicodeSpellings(worktreeId, worktreePath)
+    ).slice(0, limit)
+  }, [
+    enabled,
+    absoluteQuery,
+    parsedTarget.pathQuery,
+    target.pathQuery,
+    files,
+    history,
+    limit,
+    worktreeId,
+    worktreePath
+  ])
   return {
     items,
     loading: loading && !absoluteQuery,

@@ -1,6 +1,5 @@
 import type * as Monaco from 'monaco-editor'
-import { useAppStore } from '@/store'
-import { detectLanguage } from '@/lib/language-detect'
+import { openCrossFileDefinition } from '@/lib/editor/navigation/monaco-code-navigation'
 import { pathFromLspUri } from './lsp-file-uri'
 import { getLspBindingForModel } from './lsp-document-binding'
 
@@ -28,7 +27,12 @@ export function installLspEditorOpener(monaco: MonacoModule): void {
   installed = true
   monaco.editor.registerEditorOpener({
     openCodeEditor(source, resource, selectionOrPosition) {
-      const binding = getLspBindingForModel(source.getModel() as Monaco.editor.ITextModel)
+      const sourceModel = source.getModel()
+      // Jumps inside one file go to the shared handler, which records them for Back.
+      if (!sourceModel || sourceModel.uri.toString() === resource.toString()) {
+        return false
+      }
+      const binding = getLspBindingForModel(sourceModel)
       if (!binding) {
         return false
       }
@@ -46,37 +50,19 @@ export function installLspEditorOpener(monaco: MonacoModule): void {
         // still not openable through worktree tabs today.
         return false
       }
-      const range = selectionOrPosition as Monaco.IRange | Monaco.IPosition | undefined
-      const line =
-        range && 'startLineNumber' in range
-          ? range.startLineNumber
-          : range && 'lineNumber' in range
-            ? range.lineNumber
-            : 1
-      const column =
-        range && 'startColumn' in range
-          ? range.startColumn
-          : range && 'column' in range
-            ? range.column
-            : 1
-      const state = useAppStore.getState()
-      state.setPendingEditorReveal({
-        filePath: targetPath,
-        line,
-        column,
-        matchLength: 0
-      })
-      state.openFile(
+      return openCrossFileDefinition(
+        source,
         {
           filePath: targetPath,
           relativePath,
           worktreeId: binding.worktreeId,
-          language: detectLanguage(targetPath),
-          mode: 'edit'
+          runtimeEnvironmentId: null,
+          line: 1,
+          column: 1,
+          matchLength: 0
         },
-        { preview: true, focusEditor: true }
+        selectionOrPosition
       )
-      return true
     }
   })
 }

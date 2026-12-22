@@ -1,6 +1,7 @@
 import type { FileContents } from '@pierre/diffs/react'
-import { getDiffContentSignature } from '../editor/diff-content-signature'
-import type { GitDiffTextResult } from '../../../../shared/git-diff-compare-types'
+import { getDiffContentSignature } from '../editor/diff/sections/diff-content-signature'
+import type { GitDiffTextResult } from '../../../../shared/git/diff/git-diff-compare-types'
+import { hasByteOrderMark, withoutByteOrderMark } from '../../../../shared/text/byte-order-mark'
 
 export type PierreDiffFileSource = {
   originalContent: string
@@ -22,22 +23,31 @@ export function buildPierreDiffFileInput(source: PierreDiffFileSource): {
   oldFile: FileContents | null
   newFile: FileContents | null
 } {
+  // Monaco holds a file's text without its BOM, so a BOM both sides share would shift line 1's columns.
+  const shareBom =
+    hasByteOrderMark(source.originalContent) && hasByteOrderMark(source.modifiedContent)
+  const originalContent = shareBom
+    ? withoutByteOrderMark(source.originalContent)
+    : source.originalContent
+  const modifiedContent = shareBom
+    ? withoutByteOrderMark(source.modifiedContent)
+    : source.modifiedContent
   return {
     oldFile:
       source.originalReadState === 'absent'
         ? null
         : {
             name: source.oldRelativePath ?? source.relativePath,
-            contents: source.originalContent,
-            cacheKey: `${source.cacheScope}:old:${getDiffContentSignature(source.originalContent)}`
+            contents: originalContent,
+            cacheKey: `${source.cacheScope}:old:${getDiffContentSignature(originalContent)}`
           },
     newFile:
       source.modifiedReadState === 'absent'
         ? null
         : {
             name: source.relativePath,
-            contents: source.modifiedContent,
-            cacheKey: `${source.cacheScope}:new:${getDiffContentSignature(source.modifiedContent)}`
+            contents: modifiedContent,
+            cacheKey: `${source.cacheScope}:new:${getDiffContentSignature(modifiedContent)}`
           }
   }
 }

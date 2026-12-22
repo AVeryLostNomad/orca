@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { getDiskBaselineSignature } from '@/components/editor/diff-content-signature'
-import { createEditorStore } from '../editor-slice-test-harness'
+import { getDiskBaselineSignature } from '@/components/editor/diff/sections/diff-content-signature'
+import { createEditorStore } from './editor-slice-test-harness'
 import { getWorkingDocumentId, type WorkingDocumentTarget } from './working-document'
 import { getEditorClosePlan } from './working-document-state'
 

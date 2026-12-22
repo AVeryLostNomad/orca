@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { useAppStore } from '../../store'
-import type { GhAuthAccount } from '../../../../shared/github/auth-types'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import type { GhAuthAccount } from '../../../../shared/github/accounts/auth-types'
 import { formatGithubAccountRef } from '../../../../shared/github/github-account-ref'
 import type { ProjectAccountPinField } from '../../../../shared/project-account-pin-types'
 
@@ -23,7 +23,7 @@ function agentAccountLabel(account: {
 
 /** Local GitHub, Claude and Codex accounts a project or group can pin. */
 export function useProjectAccountOptions(): ProjectAccountOptions {
-  const patAccounts = useAppStore((state) => state.settings?.githubPatAccounts)
+  const patAccounts = useAppStoreKey('settings', (settings) => settings?.githubPatAccounts)
   const [ghAccounts, setGhAccounts] = useState<GhAuthAccount[]>([])
   const [agentOptions, setAgentOptions] = useState<
     Pick<ProjectAccountOptions, 'claudeAccountId' | 'codexAccountId'> & {

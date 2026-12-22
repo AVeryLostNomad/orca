@@ -1,7 +1,10 @@
 import { createElement } from 'react'
 import type React from 'react'
-import { getFileTypeIcon } from '@/lib/file-type-icons'
-import { FilePathCursorTooltip, splitTrailingSegment } from '@/components/file-path-cursor-tooltip'
+import { getFileTypeIcon } from '@/lib/file-icons/file-type-icons'
+import {
+  FilePathCursorTooltip,
+  splitTrailingSegment
+} from '@/components/file-actions/file-path-cursor-tooltip'
 
 /** Row body for a workspace file result (absorbed from QuickOpen). */
 export function PaletteFileRow({ path }: { path: string }): React.JSX.Element {

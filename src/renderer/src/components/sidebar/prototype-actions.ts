@@ -1,12 +1,15 @@
 import { toast } from 'sonner'
 import { useAppStore } from '@/store'
 import { translate } from '@/i18n/i18n'
-import { extractIpcErrorMessage } from '@/lib/ipc-error'
-import { getRepoExecutionHostId, LOCAL_EXECUTION_HOST_ID } from '../../../../shared/execution-host'
-import type { Repo } from '../../../../shared/repo-types'
+import { extractIpcErrorMessage } from '@/runtime/errors/ipc-error'
+import {
+  getRepoExecutionHostId,
+  LOCAL_EXECUTION_HOST_ID
+} from '../../../../shared/execution-host/execution-host'
+import type { Repo } from '../../../../shared/repository/repo-types'
 import type { PrototypeGithubVisibility } from '../../../../shared/prototype-types'
-import { upsertAddedRepoWithProjectHostSetup } from './add-repo-store-upsert'
-import { openProjectDefaultCheckout } from './project-added-default-checkout'
+import { upsertAddedRepoWithProjectHostSetup } from './project-admission/completion/add-repo-store-upsert'
+import { openProjectDefaultCheckout } from './project-admission/completion/project-added-default-checkout'
 
 function findLocalPrototype(repoId: string): Repo | null {
   return (
@@ -31,12 +34,10 @@ function isLocalRepoRegistered(repoId: string): boolean {
 
 async function addAndOpenLocalRepo(repo: Repo): Promise<void> {
   const added = upsertAddedRepoWithProjectHostSetup(repo).repo
-  const state = useAppStore.getState()
-  await state.fetchWorktrees(added.id)
+  await useAppStore.getState().fetchWorktrees(added.id)
   await openProjectDefaultCheckout({
     repoId: added.id,
-    source: 'create_project',
-    setHideDefaultBranchWorkspace: state.setHideDefaultBranchWorkspace
+    source: 'create_project'
   })
 }
 

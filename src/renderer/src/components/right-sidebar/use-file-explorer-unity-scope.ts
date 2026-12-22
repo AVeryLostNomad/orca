@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react'
-import { useAppStore } from '@/store'
+import { useAppStoreEntry, useAppStoreKey } from '@/store/use-app-store-keys'
 import { getRelativePathInsideRoot, joinPath } from '@/lib/path'
 import { useUnityWorkspaceProjectRoots } from '@/components/unity/unity-workbench-store'
 import {
@@ -7,11 +7,11 @@ import {
   resolveUnityExplorerScopeChoice
 } from '@/components/unity/unity-explorer-scope'
 import {
-  FILE_EXPLORER_FULL_ROOT,
   getExplorerDisplayRootPath,
   type ExplorerRootOption
-} from './file-explorer-display-root'
-import { useFileExplorerRootNavigation } from './use-file-explorer-root-navigation'
+} from './file-explorer/navigation/file-explorer-display-root'
+import { FILE_EXPLORER_FULL_ROOT } from '../../../../shared/file-listing/file-explorer-display-root'
+import { useFileExplorerRootNavigation } from './file-explorer/navigation/use-file-explorer-root-navigation'
 
 export type FileExplorerUnityScope = {
   /** Scope choices; null outside local Unity workspaces (no dropdown, whole tree). */
@@ -34,10 +34,8 @@ export function useFileExplorerUnityScope(
     () => getUnityExplorerScopeOptions(projectRoots, worktreePath),
     [projectRoots, worktreePath]
   )
-  const saved = useAppStore((s) =>
-    worktreeId ? s.explorerDisplayRootByWorktree[worktreeId] : undefined
-  )
-  const defaultScope = useAppStore((s) => s.settings?.unityExplorerDefaultScope)
+  const saved = useAppStoreEntry('explorerDisplayRootByWorktree', worktreeId)
+  const defaultScope = useAppStoreKey('settings', (settings) => settings?.unityExplorerDefaultScope)
   const choice = resolveUnityExplorerScopeChoice(options, saved, defaultScope)
   const { selectRoot, revealOutsideRoot } = useFileExplorerRootNavigation(
     worktreeId,

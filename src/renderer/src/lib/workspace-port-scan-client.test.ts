@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   WORKSPACE_PORT_ATTRIBUTION_CONFIDENCES,
   type WorkspacePortScanResult
-} from '../../../shared/workspace-ports'
-import { runWorkspacePortScanForTarget } from './workspace-port-scan-client'
+} from '../../../shared/workspace/ports/workspace-ports'
+import { runWorkspacePortScanForTarget } from './workspace-ports/workspace-port-scan-client'
 
 function scanWithConfidence(confidence: string): WorkspacePortScanResult {
   return {

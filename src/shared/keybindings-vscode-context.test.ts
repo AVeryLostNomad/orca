@@ -1,13 +1,10 @@
 // The 'vscode' focus context: only allowInVsCode-marked actions fire while the
 // embedded VS Code guest owns focus; everything else stays with the editor.
 import { describe, expect, it } from 'vitest'
-import {
-  getKeybindingDefinition,
-  KEYBINDING_DEFINITIONS,
-  keybindingIsActiveInContext,
-  keybindingMatchesAction,
-  type KeybindingInput
-} from './keybindings'
+import { getKeybindingDefinition, KEYBINDING_DEFINITIONS } from './keybindings/definitions'
+import { keybindingIsActiveInContext } from './keybindings/effective'
+import { keybindingMatchesAction } from './keybindings/matching'
+import type { KeybindingInput } from './keybindings/types'
 
 const vscodeContext = { context: 'vscode' } as const
 

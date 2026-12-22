@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
-import { useAppStore } from '@/store'
+import { useTranslate } from '@/i18n/use-translate'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { appStoreActions } from '@/store/actions'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -11,16 +13,14 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog'
-import type { ProjectGroup } from '../../../../shared/project-group-types'
+import type { ProjectGroup } from '../../../../shared/project/groups/project-group-types'
 import {
   getRepoExecutionHostId,
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
-} from '../../../../shared/execution-host'
-import {
-  getProjectGroupExecutionHostId,
-  getProjectGroupSubtreeIds
-} from '../../../../shared/project-groups'
+} from '../../../../shared/execution-host/execution-host'
+import { getProjectGroupSubtreeIds } from '../../../../shared/project/groups/project-groups'
+import { getProjectGroupExecutionHostId } from '../../../../shared/project/groups/project-group-host-identity'
 import { resolveGroupAccountPin } from '../../../../shared/project-account-pins'
 import type { ProjectAccountPinField } from '../../../../shared/project-account-pin-types'
 import { useProjectAccountOptions } from '../project-accounts/project-account-options'
@@ -29,9 +29,45 @@ import {
   ProjectAccountPinSelect
 } from '../project-accounts/ProjectAccountPinSelect'
 
+async function clearDescendantAccountPins(
+  group: ProjectGroup,
+  field: ProjectAccountPinField
+): Promise<void> {
+  const failureTitle = translate(
+    'auto.components.sidebar.ProjectGroupAccountsDialog.applyFailed',
+    'Could not apply the account to the group'
+  )
+  try {
+    const result = await window.api.projectGroups.clearDescendantAccountPins({
+      groupId: group.id,
+      field
+    })
+    if (!result) {
+      toast.error(failureTitle, {
+        description: translate('components.projectGroupAccounts.groupNotFound', 'Group not found')
+      })
+      return
+    }
+    toast.success(
+      translate(
+        'auto.components.sidebar.ProjectGroupAccountsDialog.applied',
+        'Cleared {{count}} override(s); everything in {{group}} now uses the group account.',
+        {
+          count: result.clearedProjects + result.clearedGroups,
+          group: group.name
+        }
+      )
+    )
+  } catch (error) {
+    toast.error(failureTitle, {
+      description: error instanceof Error ? error.message : String(error)
+    })
+  }
+}
+
 function useDescendantOverrideCounts(group: ProjectGroup): Record<ProjectAccountPinField, number> {
-  const repos = useAppStore((state) => state.repos)
-  const projectGroups = useAppStore((state) => state.projectGroups)
+  const repos = useAppStoreKey('repos')
+  const projectGroups = useAppStoreKey('projectGroups')
   const hostId = getProjectGroupExecutionHostId(group)
   const subtreeIds = getProjectGroupSubtreeIds(projectGroups, group.id, hostId)
   const count = (field: ProjectAccountPinField): number =>
@@ -63,8 +99,9 @@ function ProjectGroupAccountsForm({
   group: ProjectGroup
   hostId?: ExecutionHostId
 }): React.JSX.Element {
-  const projectGroups = useAppStore((state) => state.projectGroups)
-  const updateProjectGroup = useAppStore((state) => state.updateProjectGroup)
+  const t = useTranslate()
+  const projectGroups = useAppStoreKey('projectGroups')
+  const updateProjectGroup = appStoreActions.updateProjectGroup
   const options = useProjectAccountOptions()
   const overrideCounts = useDescendantOverrideCounts(group)
   const [applying, setApplying] = useState<ProjectAccountPinField | null>(null)
@@ -73,12 +110,12 @@ function ProjectGroupAccountsForm({
 
   const globalLabel = (account: string | null): string =>
     account
-      ? translate(
+      ? t(
           'auto.components.sidebar.ProjectGroupAccountsDialog.globalWithAccount',
           'Global selection ({{account}})',
           { account }
         )
-      : translate('auto.components.sidebar.ProjectGroupAccountsDialog.global', 'Global selection')
+      : t('auto.components.sidebar.ProjectGroupAccountsDialog.global', 'Global selection')
 
   const rows: {
     field: ProjectAccountPinField
@@ -88,7 +125,7 @@ function ProjectGroupAccountsForm({
     {
       field: 'githubAccountRef',
       label: 'GitHub',
-      defaultLabel: translate(
+      defaultLabel: t(
         'auto.components.sidebar.ProjectGroupAccountsDialog.githubDefault',
         'Default (active gh account)'
       )
@@ -114,7 +151,7 @@ function ProjectGroupAccountsForm({
     const saved = await updateProjectGroup(group.id, { [field]: value }, { hostId })
     if (!saved) {
       toast.error(
-        translate(
+        t(
           'auto.components.sidebar.ProjectGroupAccountsDialog.saveFailed',
           'Could not update the group account'
         )
@@ -124,35 +161,8 @@ function ProjectGroupAccountsForm({
 
   const applyToAll = async (field: ProjectAccountPinField): Promise<void> => {
     setApplying(field)
-    try {
-      const result = await window.api.projectGroups.clearDescendantAccountPins({
-        groupId: group.id,
-        field
-      })
-      if (!result) {
-        throw new Error('group not found')
-      }
-      toast.success(
-        translate(
-          'auto.components.sidebar.ProjectGroupAccountsDialog.applied',
-          'Cleared {{count}} override(s); everything in {{group}} now uses the group account.',
-          {
-            count: result.clearedProjects + result.clearedGroups,
-            group: group.name
-          }
-        )
-      )
-    } catch (error) {
-      toast.error(
-        translate(
-          'auto.components.sidebar.ProjectGroupAccountsDialog.applyFailed',
-          'Could not apply the account to the group'
-        ),
-        { description: error instanceof Error ? error.message : String(error) }
-      )
-    } finally {
-      setApplying(null)
-    }
+    await clearDescendantAccountPins(group, field)
+    setApplying(null)
   }
 
   return (
@@ -174,7 +184,7 @@ function ProjectGroupAccountsForm({
                 options={options[field]}
                 fallbackLabel={describeAccountPinFallback(inherited, options[field], defaultLabel)}
                 onChange={(value) => void onChange(field, value)}
-                ariaLabel={translate(
+                ariaLabel={t(
                   'auto.components.sidebar.ProjectGroupAccountsDialog.selectLabel',
                   '{{agent}} account',
                   { agent: label }
@@ -184,11 +194,11 @@ function ProjectGroupAccountsForm({
             <div className="flex items-center gap-2 pl-[76px]">
               <span className="text-xs text-muted-foreground">
                 {overrides === 0
-                  ? translate(
+                  ? t(
                       'auto.components.sidebar.ProjectGroupAccountsDialog.noOverrides',
                       'All projects inherit this'
                     )
-                  : translate(
+                  : t(
                       'auto.components.sidebar.ProjectGroupAccountsDialog.overrides',
                       '{{count}} project(s) or subgroup(s) override this',
                       { count: overrides }
@@ -201,7 +211,7 @@ function ProjectGroupAccountsForm({
                 disabled={overrides === 0 || applying !== null}
                 onClick={() => void applyToAll(field)}
               >
-                {translate(
+                {t(
                   'auto.components.sidebar.ProjectGroupAccountsDialog.forceApply',
                   'Force update all children'
                 )}
@@ -223,18 +233,16 @@ export function ProjectGroupAccountsDialog({
   hostId?: ExecutionHostId
   onOpenChange: (open: boolean) => void
 }): React.JSX.Element {
+  const t = useTranslate()
   return (
     <Dialog open={group !== null} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-xl">
         <DialogHeader>
           <DialogTitle>
-            {translate(
-              'auto.components.sidebar.ProjectGroupAccountsDialog.title',
-              'Group Accounts'
-            )}
+            {t('auto.components.sidebar.ProjectGroupAccountsDialog.title', 'Group Accounts')}
           </DialogTitle>
           <DialogDescription>
-            {translate(
+            {t(
               'auto.components.sidebar.ProjectGroupAccountsDialog.description',
               'Projects in this group, including ones you drag in later, use these accounts unless they set their own. “Force update all children” clears those per-project and subgroup overrides.'
             )}
@@ -243,7 +251,7 @@ export function ProjectGroupAccountsDialog({
         {group ? <ProjectGroupAccountsForm group={group} hostId={hostId} /> : null}
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-            {translate('auto.components.sidebar.ProjectGroupAccountsDialog.done', 'Done')}
+            {t('auto.components.sidebar.ProjectGroupAccountsDialog.done', 'Done')}
           </Button>
         </DialogFooter>
       </DialogContent>

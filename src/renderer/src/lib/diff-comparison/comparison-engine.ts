@@ -1,6 +1,6 @@
-import { parseDiffFromFile, SPLIT_WITH_NEWLINES } from '@pierre/diffs'
+import { parseDiffFromFile, splitWithNewlines } from '@pierre/diffs'
 import type { FileContents, FileDiffMetadata } from '@pierre/diffs'
-import { getLargeDiffRenderLimit } from '@/components/editor/large-diff-render-limit'
+import { getLargeDiffRenderLimit } from '../../../../shared/source-control/diff/large-diff-render-limit'
 import type {
   ComparisonInput,
   ComparisonRequest,
@@ -44,11 +44,22 @@ function createPierreResult(
         ? 'change'
         : 'rename-changed'
       : parsed.type
+  const oldContents = input.oldFile?.contents ?? ''
+  const newContents = input.newFile?.contents ?? ''
   const fileDiff: FileDiffMetadata = {
     ...parsed,
     type,
-    deletionLines: input.oldFile?.contents ? input.oldFile.contents.split(SPLIT_WITH_NEWLINES) : [],
-    additionLines: input.newFile?.contents ? input.newFile.contents.split(SPLIT_WITH_NEWLINES) : []
+    // Pierre treats equal keys as the same diff, and gives added and deleted files none.
+    cacheKey: [
+      input.oldFile?.cacheKey ?? 'absent',
+      input.newFile?.cacheKey ?? 'absent',
+      input.language,
+      input.showWhitespace ? 'whitespace' : 'semantic'
+    ].join('\0'),
+    deletionLines: oldContents ? splitWithNewlines(oldContents) : [],
+    additionLines: newContents ? splitWithNewlines(newContents) : [],
+    deletionCharacterCount: oldContents.length,
+    additionCharacterCount: newContents.length
   }
   return { output: 'pierre', fileDiff, quitEarly: projection.quitEarly }
 }

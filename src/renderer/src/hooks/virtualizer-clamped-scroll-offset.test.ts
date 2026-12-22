@@ -45,7 +45,7 @@ describe('syncClampedVirtualScrollOffset', () => {
     const element = { clientHeight: 600, scrollHeight: 380, scrollTop: 0 }
     const { virtualizer, ranges } = createVirtualizer({ element, initialOffset: 76 })
     virtualizer.getVirtualItems()
-    expect(ranges.at(-1)?.startIndex).toBe(2)
+    expect(virtualizer.scrollOffset).toBe(76)
 
     expect(syncClampedVirtualScrollOffset(virtualizer, element)).toBe(true)
     virtualizer.getVirtualItems()

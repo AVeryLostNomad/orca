@@ -1,6 +1,6 @@
-import type { AppState } from '@/store'
+import type { AppState } from '@/store/types'
 import { getWorkingDocumentForFile } from '@renderer/store/slices/editor/working-document-state'
-import type { OpenFile } from '@/store/slices/editor'
+import type { OpenFile } from '@/store/slices/editor/types/open-file'
 
 /**
  * Projects the canonical content for the document retained by each relevant tab.

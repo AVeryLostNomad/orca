@@ -1,4 +1,5 @@
 import { useAppStore } from '@/store'
+import { subscribeAppStoreKeys } from '@/store/use-app-store-keys'
 import {
   nextToggleBackSidebarState,
   type SidebarShortcutState
@@ -18,6 +19,11 @@ function readSide(state: AppState, side: Side): SidebarShortcutState {
     : { open: state.rightSidebarOpen, drawer: state.rightSidebarDrawer }
 }
 
+function readSides(): Record<Side, SidebarShortcutState> {
+  const state = useAppStore.getState()
+  return { left: readSide(state, 'left'), right: readSide(state, 'right') }
+}
+
 function sameSide(a: SidebarShortcutState, b: SidebarShortcutState): boolean {
   return a.open === b.open && a.drawer === b.drawer
 }
@@ -27,16 +33,19 @@ function watchForOtherChanges(): void {
   if (unsubscribe) {
     return
   }
-  unsubscribe = useAppStore.subscribe((state, previous) => {
-    if (applyingShortcut) {
-      return
-    }
-    for (const side of ['left', 'right'] as const) {
-      if (!sameSide(readSide(state, side), readSide(previous, side))) {
-        restoreDocked[side] = false
+  let previous = readSides()
+  unsubscribe = subscribeAppStoreKeys(
+    ['sidebarOpen', 'sidebarDrawer', 'rightSidebarOpen', 'rightSidebarDrawer'],
+    () => {
+      const next = readSides()
+      for (const side of ['left', 'right'] as const) {
+        if (!applyingShortcut && !sameSide(next[side], previous[side])) {
+          restoreDocked[side] = false
+        }
       }
+      previous = next
     }
-  })
+  )
 }
 
 function applySide(state: AppState, side: Side, next: SidebarShortcutState): void {

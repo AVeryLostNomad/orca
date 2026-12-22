@@ -1,9 +1,10 @@
 import { existsSync } from 'node:fs'
-import { cp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { CodeServerImportSourceId } from '../../shared/code-server-types'
 import { getCodeServerExtensionsDir } from './code-server-paths'
 import { isExtensionFolderName, resolveEditorExtensionsDir } from './code-server-import-sources'
+import { copyPath } from '../../shared/copy-path'
 
 // Shape of entries in an extensions dir's extensions.json (VS Code's installed-
 // extensions metadata). Unknown fields are preserved verbatim.
@@ -115,7 +116,7 @@ export async function importExtensionsFromEditor(
       skipped += 1 // not a readable extension folder
       continue
     }
-    await cp(join(sourceDir, folderName), join(targetDir, folderName), { recursive: true })
+    await copyPath(join(sourceDir, folderName), join(targetDir, folderName), { recursive: true })
     importedEntries.push({
       ...entry,
       location: { $mid: 1, path: join(targetDir, folderName), scheme: 'file' },

@@ -2,13 +2,14 @@ import type React from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { Eraser, ListCollapse, Search, X } from 'lucide-react'
-import { ImeInput } from '@/lib/ime-text-field'
+import { ImeInput } from '@/lib/text-input/ime/ime-text-field'
 import { Button } from '@/components/ui/button'
 import { Toggle } from '@/components/ui/toggle'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { measureVirtualRowRetainingHiddenSize } from '@/hooks/virtualized-hidden-row-measurement'
-import { cn } from '@/lib/utils'
+import { measureVirtualRowRetainingHiddenSize } from '@/lib/list-interaction/virtualized-hidden-row-measurement'
+import { cn } from '@/lib/class-names'
 import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import {
   buildUnityConsoleView,
   UNITY_CONSOLE_SEVERITIES,
@@ -34,6 +35,7 @@ export function UnityConsoleSection({
   /** Visible and connected; polling runs only then. */
   active: boolean
 }): React.JSX.Element {
+  const t = useTranslate()
   const session = useUnityConsoleSession(projectRoot, active)
   const [severities, setSeverities] = useState<Record<UnityConsoleSeverity, boolean>>({
     log: true,
@@ -77,12 +79,12 @@ export function UnityConsoleSection({
     })
   }
 
-  const collapseLabel = translate(
+  const collapseLabel = t(
     'auto.components.unity.UnityConsoleSection.collapseDuplicates',
     'Collapse duplicates'
   )
-  const clearLabel = translate('auto.components.unity.UnityConsoleSection.clear', 'Clear console')
-  const filterLabel = translate(
+  const clearLabel = t('auto.components.unity.UnityConsoleSection.clear', 'Clear console')
+  const filterLabel = t(
     'auto.components.unity.UnityConsoleSection.filterMessages',
     'Filter messages'
   )
@@ -181,7 +183,7 @@ export function UnityConsoleSection({
               variant="ghost"
               size="icon-xs"
               onClick={() => setQuery('')}
-              aria-label={translate(
+              aria-label={t(
                 'auto.components.unity.UnityConsoleSection.clearFilter',
                 'Clear filter'
               )}
@@ -232,8 +234,8 @@ export function UnityConsoleSection({
         ) : (
           <div className="px-3 py-6 text-center text-xs text-muted-foreground">
             {session.records.length === 0
-              ? translate('auto.components.unity.UnityConsoleSection.empty', 'No console messages.')
-              : translate(
+              ? t('auto.components.unity.UnityConsoleSection.empty', 'No console messages.')
+              : t(
                   'auto.components.unity.UnityConsoleSection.noMatches',
                   'No messages match the current filters.'
                 )}

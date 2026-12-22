@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { recordSubprocessSpawn } from './main-thread-churn-probe'
 import { reportSpawnBlock, setSpawnBlockObserver, type SpawnBlock } from './spawn-block-observer'
 
 afterEach(() => {
@@ -9,15 +10,19 @@ describe('spawn block observer', () => {
   it('forwards each reported block to the installed observer', () => {
     const blocks: SpawnBlock[] = []
     setSpawnBlockObserver((block) => blocks.push(block))
-    reportSpawnBlock({
-      command: 'wsl.exe',
-      args: ['--list'],
-      blockMs: 7,
-      sync: true,
-      timedOut: true
-    })
+    const block = { command: 'wsl.exe', args: ['--list'], blockMs: 7, sync: true, timedOut: true }
+    reportSpawnBlock(block)
+    expect(blocks).toEqual([block])
+  })
+
+  it('keeps whether a process-host spawn was synchronous or timed out', () => {
+    const blocks: SpawnBlock[] = []
+    setSpawnBlockObserver((block) => blocks.push(block))
+    recordSubprocessSpawn('git', ['status'], 3)
+    recordSubprocessSpawn('whoami', [], 5000, { sync: true, timedOut: true })
     expect(blocks).toMatchObject([
-      { command: 'wsl.exe', args: ['--list'], sync: true, timedOut: true }
+      { command: 'git', sync: false, timedOut: false },
+      { command: 'whoami', sync: true, timedOut: true }
     ])
   })
 
@@ -28,13 +33,7 @@ describe('spawn block observer', () => {
       })
     )
     expect(() =>
-      reportSpawnBlock({
-        command: 'git',
-        args: [],
-        blockMs: 1,
-        sync: false,
-        timedOut: false
-      })
+      reportSpawnBlock({ command: 'git', args: [], blockMs: 1, sync: false, timedOut: false })
     ).not.toThrow()
   })
 })

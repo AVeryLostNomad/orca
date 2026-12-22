@@ -1,6 +1,15 @@
-import { test, expect } from './helpers/orca-app'
-import { ensureTerminalVisible, waitForActiveWorktree, waitForSessionReady } from './helpers/store'
-import { waitForActiveTerminalManager, waitForPaneCount } from './helpers/terminal'
+import { expect } from '@stablyai/playwright-test'
+import { test } from './desktop/electron-fixtures/orca-app'
+import {
+  ensureTerminalVisible,
+  waitForActiveWorktree,
+  waitForSessionReady
+} from './desktop/renderer-probes/store'
+import {
+  waitForActiveTerminalManager,
+  waitForPaneCount
+} from './terminal/layout/terminal-pane-operations'
+import { openNewTabMenu } from './terminal/layout/terminal-tab-menu'
 
 test.describe('Popup terminal', () => {
   test.beforeEach(async ({ orcaPage }) => {
@@ -28,8 +37,11 @@ test.describe('Popup terminal', () => {
         : 0
     })
 
-    await orcaPage.getByRole('button', { name: 'New tab' }).click()
-    await orcaPage.getByRole('menuitem', { name: /New Popup Terminal/ }).click()
+    await openNewTabMenu(orcaPage)
+    await orcaPage
+      .getByRole('menu')
+      .getByRole('button', { name: /New Popup Terminal/ })
+      .click()
     await expect(orcaPage.getByRole('dialog', { name: 'Popup Terminal' })).toBeVisible()
     expect(
       await orcaPage.evaluate(() => {

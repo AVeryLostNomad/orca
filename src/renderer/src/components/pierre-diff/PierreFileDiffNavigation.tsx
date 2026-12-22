@@ -6,8 +6,8 @@ import type {
   VirtualizedFileDiff
 } from '@pierre/diffs'
 import type { RefObject } from 'react'
-import { installDiffChangeNavigationShortcut } from '../editor/editor-shortcuts'
-import { useDiffNavigationRegistration } from '../editor/diff-navigation-context'
+import { installDiffChangeNavigationShortcut } from '../editor/commands/editor-shortcuts'
+import { useDiffNavigationRegistration } from '../editor/diff/review/diff-navigation-context'
 import type { PierreDiffAnnotationData } from './pierre-diff-comment-annotations'
 
 type PierreFileDiffNavigationProps = {
@@ -25,14 +25,14 @@ export function PierreFileDiffNavigation({
   const virtualizer = useVirtualizer()
   const { registerDiffNavigation, unregisterDiffNavigation } = useDiffNavigationRegistration()
   const navigation = useMemo(() => {
-    let hunkIndex = -1
+    const position = { hunkIndex: -1 }
     const scrollToHunk = (direction: 1 | -1): void => {
       const hunks = fileDiff.hunks
       if (hunks.length === 0) {
         return
       }
-      hunkIndex = (hunkIndex + direction + hunks.length) % hunks.length
-      const lineNumber = hunks[hunkIndex]!.additionStart
+      position.hunkIndex = (position.hunkIndex + direction + hunks.length) % hunks.length
+      const lineNumber = hunks[position.hunkIndex]!.additionStart
       const nativeFileDiff = nativeFileDiffRef.current
       if (!nativeFileDiff || !virtualizer) {
         return
@@ -44,7 +44,7 @@ export function PierreFileDiffNavigation({
         return
       }
       virtualizer.scrollTo({
-        top: (virtualFileDiff.top ?? 0) + linePosition.top,
+        top: (virtualFileDiff.top ?? 0) + linePosition.top * virtualFileDiff.scale,
         behavior: 'smooth'
       })
     }

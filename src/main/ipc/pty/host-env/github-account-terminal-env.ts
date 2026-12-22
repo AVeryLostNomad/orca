@@ -2,7 +2,8 @@ import {
   cachedGithubAccountCommitIdentityForCwd,
   cachedGithubAccountTokenForCwd
 } from '../../../github/github-account-env'
-import { addWslEnvKeys } from '../../../wsl-env'
+import { ghTokenEnvVarForHost } from '../../../../shared/github/accounts/account-binding'
+import { addWslEnvKeys } from '../../../../shared/shell/wsl/wsl-env'
 
 const COMMIT_IDENTITY_KEYS = [
   'GIT_AUTHOR_NAME',
@@ -17,11 +18,12 @@ export function applyGithubAccountTerminalEnv(
   opts: { cwd?: string; isWsl?: boolean }
 ): void {
   if (baseEnv.GH_TOKEN === undefined && baseEnv.GITHUB_TOKEN === undefined) {
-    const token = cachedGithubAccountTokenForCwd(opts.cwd)
-    if (token) {
-      baseEnv.GH_TOKEN = token
+    const account = cachedGithubAccountTokenForCwd(opts.cwd)
+    if (account) {
+      const tokenVar = ghTokenEnvVarForHost(account.host)
+      baseEnv[tokenVar] = account.token
       if (opts.isWsl) {
-        addWslEnvKeys(baseEnv, ['GH_TOKEN'])
+        addWslEnvKeys(baseEnv, [tokenVar])
       }
     }
   }

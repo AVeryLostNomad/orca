@@ -1,33 +1,40 @@
 import type { WorkingDocument, WorkingDocumentId } from '@/store/slices/editor/working-document'
-import { findWorktreeById } from '@/store/slices/worktree-helpers'
+import { findWorktreeById } from '@/store/github/refresh/worktree-refresh'
 import { documentSaveGrant, documentSaveTab, writeDocumentFile } from './editor-document-save-grant'
-import { selectWorktreesByRepo } from '@/store/workspace-record-selectors'
-import { editorTabFileAccess } from '@/lib/local-file-access'
-import { getEditorFileOperationContext } from '@/lib/editor-file-operation-owner'
-import { EditorSaveDiscardedError } from './editor-discard-epoch'
-import { ORCA_EDITOR_DOCUMENT_SAVED_EVENT, type EditorDocumentSavedDetail } from './editor-autosave'
+import { editorTabFileAccess } from '@/lib/files/access/local-file-access'
+import { getEditorFileOperationContext } from '@/lib/editor/file-operations/editor-file-operation-owner'
+import { EditorSaveDiscardedError } from './save/flush/editor-discard-epoch'
+import {
+  ORCA_EDITOR_DOCUMENT_SAVED_EVENT,
+  type EditorDocumentSavedDetail
+} from './autosave/editor-autosave'
 import {
   clearSelfWrite,
   recordSelfWrite,
   SELF_WRITE_REMOTE_TTL_MS
-} from './editor-self-write-registry'
-import { getWrittenContentDiskSignature } from '../../../../shared/disk-baseline-signature'
+} from './external-changes/editor-self-write-registry'
+import { getWrittenContentDiskSignature } from '../../../../shared/file-write/disk-baseline-signature'
 import {
+  EDITOR_NOT_SAVED_MESSAGE,
   EDITOR_NOT_UTF8_SAVE_MESSAGE,
   EDITOR_STALE_SAVE_MESSAGE,
   type EditorSaveTrigger
 } from './editor-save-refusal'
 import {
-  pauseAutosaveForNonUtf8File,
-  resumeAutosaveForNonUtf8File
-} from './editor-non-utf8-autosave-pause'
+  pauseAutosaveForNonUtf8Document,
+  resumeAutosaveForNonUtf8Document
+} from './autosave/editor-non-utf8-autosave-pause'
 import type {
+  FileWriteDiskConflict,
   FileWriteDiskPrecondition,
   FileWriteResult
-} from '../../../../shared/file-write-disk-precondition'
-import type { AppStoreApi } from './editor-save-queue'
-
-export type DocumentSaveTrigger = Exclude<EditorSaveTrigger, 'restart'>
+} from '../../../../shared/file-write/file-write-disk-precondition'
+import { trackExternalChangeConflictAction } from './external-changes/editor-external-change-telemetry'
+import { hasDocumentBytesDraft, saveEditorBytesDraft } from './save/bytes/editor-bytes-documents'
+import { savesFinalNewline, withFinalNewline } from './save/transforms/editor-final-newline'
+import { editorSaveTransform } from './save/transforms/editor-save-transform-pipeline'
+import type { RuntimeFileOperationArgs } from '@/runtime/files/runtime-file-client-types'
+import type { AppStoreApi } from './save/queue/editor-save-queue-contract'
 
 // Keep My Edits restamps the baseline from a disk read; saves wait for it, and a newer write wins.
 const pendingBaselineRestamps = new Map<WorkingDocumentId, Promise<void>>()
@@ -67,7 +74,7 @@ export function waitForDocumentBaselineRestamp(documentId: WorkingDocumentId): P
 /** Only Overwrite skips the disk guard; Convert alone may replace bytes that aren't valid UTF-8. */
 function documentSavePrecondition(
   baseline: string | undefined,
-  trigger: DocumentSaveTrigger
+  trigger: EditorSaveTrigger
 ): FileWriteDiskPrecondition | undefined {
   if (trigger === 'overwrite' || baseline === undefined) {
     return undefined
@@ -80,59 +87,145 @@ function documentSavePrecondition(
   }
 }
 
-/** Guarded write of a ready document; refusals raise the conflict banner or the UTF-8 pause. */
+/** Refusals raise the conflict banner or the UTF-8 pause; an explicit save also throws. */
+function refuseDocumentWrite(
+  store: AppStoreApi,
+  document: WorkingDocument,
+  trigger: EditorSaveTrigger,
+  diskConflict: FileWriteDiskConflict
+): void {
+  if (diskConflict === 'not-utf8') {
+    // Why: an explicit save asks to convert instead; only autosave pauses (and says so once).
+    if (trigger !== 'autosave') {
+      throw new Error(EDITOR_NOT_UTF8_SAVE_MESSAGE)
+    }
+    pauseAutosaveForNonUtf8Document(document)
+    return
+  }
+  // Why: disk moved under unsaved edits; surface the conflict banner instead of clobbering it.
+  store.getState().setWorkingDocumentExternalState(document.id, {
+    externalMutation: diskConflict === 'missing' ? 'deleted' : 'changed'
+  })
+  if (trigger !== 'autosave') {
+    throw new Error(EDITOR_STALE_SAVE_MESSAGE)
+  }
+}
+
+/** The text this save writes: formatters, then plugins, then the final newline. */
+async function documentSaveText(
+  store: AppStoreApi,
+  document: WorkingDocument,
+  context: RuntimeFileOperationArgs,
+  trigger: EditorSaveTrigger,
+  content: string,
+  assertStillQueued: () => void
+): Promise<string> {
+  const text =
+    (await editorSaveTransform(store, document, context, trigger, content, assertStillQueued)) ??
+    content
+  const state = store.getState()
+  if (trigger === 'restart' || !savesFinalNewline(state, document, text)) {
+    return text
+  }
+  const withNewline = withFinalNewline(document, text)
+  // Edits typed while a formatter ran keep the document; the newline still reaches the file.
+  if (state.workingDocuments[document.id]?.content === text) {
+    state.setWorkingDocumentContent(document.id, withNewline)
+  }
+  return withNewline
+}
+
+/** Guarded write of a document's text or its editor's own bytes. */
 export async function writeWorkingDocument(
   store: AppStoreApi,
   document: WorkingDocument,
-  trigger: DocumentSaveTrigger,
+  trigger: EditorSaveTrigger,
   /** Checked at the last moment before bytes are sent; false drops the write silently. */
   isStillQueued: () => boolean
 ): Promise<void> {
   const documentId = document.id
-  const state = store.getState()
-  const contentToSave = document.content
-  if (contentToSave === undefined) {
+  const { target } = document
+  const operationContext = (): ReturnType<typeof getEditorFileOperationContext> => {
+    const state = store.getState()
+    return getEditorFileOperationContext(
+      state,
+      {
+        worktreeId: target.worktreeId,
+        filePath: target.filePath,
+        runtimeEnvironmentId: target.owner.runtimeEnvironmentId,
+        externalSshTargetId: target.externalSshTargetId,
+        operationProvenance: target.operationProvenance
+      },
+      findWorktreeById(state, target.worktreeId)?.path ?? null
+    )
+  }
+  const fileContext = operationContext()
+  // Host checks, formatters and plugins await; a discard, quiesce or host change meanwhile must still prevent the write.
+  const assertStillQueued = (): void => {
+    if (!isStillQueued()) {
+      throw new EditorSaveDiscardedError()
+    }
+    operationContext()
+  }
+  // The tab carries the file authority: a user-named path or a host grant outside every workspace.
+  const tab = documentSaveTab(store.getState(), document)
+  if (hasDocumentBytesDraft(documentId)) {
+    const result = await saveEditorBytesDraft(
+      store.getState,
+      document,
+      tab,
+      fileContext,
+      trigger,
+      assertStillQueued
+    )
+    if (result === 'missing' || result === 'changed') {
+      refuseDocumentWrite(store, document, trigger, result)
+    } else if (result === 'unserialized' && trigger !== 'autosave') {
+      throw new Error(EDITOR_NOT_SAVED_MESSAGE)
+    }
     return
   }
+  if (document.content === undefined) {
+    return
+  }
+  let contentToSave: string
+  try {
+    contentToSave = await documentSaveText(
+      store,
+      document,
+      fileContext,
+      trigger,
+      document.content,
+      assertStillQueued
+    )
+    assertStillQueued()
+  } catch (error) {
+    if (error instanceof EditorSaveDiscardedError) {
+      return
+    }
+    throw error
+  }
+  // Read after the transforms' await: a reload or Keep My Edits meanwhile may have moved the baseline.
+  const live = store.getState().workingDocuments[documentId] ?? document
   // Why: a document without a known disk version can't be guarded; refuse instead of writing unchecked.
-  if (document.lastKnownDiskSignature === undefined && trigger !== 'overwrite') {
+  if (live.lastKnownDiskSignature === undefined && trigger !== 'overwrite') {
     if (trigger === 'autosave') {
       return
     }
     store.getState().setWorkingDocumentExternalState(documentId, { externalMutation: 'changed' })
     throw new Error(EDITOR_STALE_SAVE_MESSAGE)
   }
-  const worktree = findWorktreeById(selectWorktreesByRepo(state), document.target.worktreeId)
-  const fileContext = getEditorFileOperationContext(
-    state,
-    {
-      worktreeId: document.target.worktreeId,
-      runtimeEnvironmentId: document.target.owner.runtimeEnvironmentId,
-      externalSshTargetId: document.target.externalSshTargetId,
-      operationProvenance: document.target.operationProvenance
-    },
-    worktree?.path ?? null
-  )
-  const remoteWrite = Boolean(
-    fileContext.connectionId || document.target.owner.runtimeEnvironmentId
-  )
+  const remoteWrite = Boolean(fileContext.connectionId || target.owner.runtimeEnvironmentId)
   recordSelfWrite(documentId, contentToSave, remoteWrite ? SELF_WRITE_REMOTE_TTL_MS : undefined)
-  // The tab carries the file authority: a user-named path or a host grant outside every workspace.
-  const tab = documentSaveTab(state, document)
   let writeResult: FileWriteResult
   try {
     writeResult = await writeDocumentFile(
       fileContext,
-      document.target.filePath,
+      target.filePath,
       contentToSave,
-      editorTabFileAccess(state, tab),
-      documentSavePrecondition(document.lastKnownDiskSignature, trigger),
-      // Remote host checks await; a discard or quiesce meanwhile must still prevent the write.
-      () => {
-        if (!isStillQueued()) {
-          throw new EditorSaveDiscardedError()
-        }
-      },
+      editorTabFileAccess(store.getState(), tab),
+      documentSavePrecondition(live.lastKnownDiskSignature, trigger),
+      assertStillQueued,
       documentSaveGrant(tab, fileContext, () => store.getState())
     )
   } catch (error) {
@@ -144,47 +237,33 @@ export async function writeWorkingDocument(
   }
   if (!writeResult.ok) {
     clearSelfWrite(documentId)
-    if (writeResult.diskConflict === 'not-utf8') {
-      // Why: an explicit save asks to convert instead; only autosave pauses (and says so once).
-      if (trigger !== 'autosave') {
-        throw new Error(EDITOR_NOT_UTF8_SAVE_MESSAGE)
-      }
-      pauseAutosaveForNonUtf8File({
-        filePath: document.target.filePath,
-        runtimeEnvironmentId: document.target.owner.runtimeEnvironmentId
-      })
-      return
-    }
-    // Why: disk moved under unsaved edits; surface the conflict banner instead of clobbering it.
-    store.getState().setWorkingDocumentExternalState(documentId, {
-      externalMutation: writeResult.diskConflict === 'missing' ? 'deleted' : 'changed'
-    })
-    if (trigger !== 'autosave') {
-      throw new Error(EDITOR_STALE_SAVE_MESSAGE)
-    }
+    refuseDocumentWrite(store, document, trigger, writeResult.diskConflict)
     return
   }
 
   if (trigger !== 'autosave') {
     // A confirmed explicit write leaves UTF-8 text on disk, lifting any autosave pause.
-    resumeAutosaveForNonUtf8File({
-      filePath: document.target.filePath,
-      runtimeEnvironmentId: document.target.owner.runtimeEnvironmentId
-    })
+    resumeAutosaveForNonUtf8Document(documentId)
   }
   noteDocumentBaselineWrite(documentId)
   if (writeResult.unchanged) {
     // The disk already held this text, so no watcher echo will follow.
     clearSelfWrite(documentId)
   }
-  // Why written-content signature: lone surrogates land on disk as U+FFFD.
-  const savedSignature = getWrittenContentDiskSignature(contentToSave)
   const nextState = store.getState()
-  nextState.commitWorkingDocumentSave(documentId, contentToSave, savedSignature)
   const savedDocument = nextState.workingDocuments[documentId]
   if (!savedDocument) {
     return
   }
+  if (savedDocument.externalMutation === 'changed') {
+    trackExternalChangeConflictAction(savedDocument, 'save_overwrite')
+  }
+  // Why written-content signature: lone surrogates land on disk as U+FFFD.
+  nextState.commitWorkingDocumentSave(
+    documentId,
+    contentToSave,
+    getWrittenContentDiskSignature(contentToSave)
+  )
   window.dispatchEvent(
     new CustomEvent<EditorDocumentSavedDetail>(ORCA_EDITOR_DOCUMENT_SAVED_EVENT, {
       detail: {

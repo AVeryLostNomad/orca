@@ -5,8 +5,8 @@
  * baseline (see docs/reference/git-compatibility.md); `stash push --staged`
  * (Git 2.35) is probed and falls back to a pathspec push.
  */
-import type { GitBranchChangeEntry } from './git-diff-compare-types'
-import type { GitBranchChangeStatus } from './git-status-types'
+import type { GitBranchChangeEntry } from './git/diff/git-diff-compare-types'
+import type { GitBranchChangeStatus } from './git/status/git-status-types'
 
 export type GitStashExec = (
   args: string[],

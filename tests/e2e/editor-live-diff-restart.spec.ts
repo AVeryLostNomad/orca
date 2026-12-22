@@ -1,17 +1,39 @@
-import { readFileSync, realpathSync } from 'node:fs'
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import type { ElectronApplication } from '@stablyai/playwright-test'
-import { expect, test } from './helpers/orca-app'
-import { createRestartSession, attachRepoAndOpenTerminal } from './helpers/orca-restart'
+import { expect, type ElectronApplication, type Page } from '@stablyai/playwright-test'
+import { test } from './desktop/electron-fixtures/orca-app'
+import {
+  createRestartSession,
+  attachRepoAndOpenTerminal
+} from './desktop/electron-fixtures/orca-restart'
 import {
   cleanupGoldenWorktree,
   createGoldenWorktree,
   GOLDEN_CHANGED_PATH,
   openGoldenSourceControl,
   seedGoldenSourceEdit
-} from './helpers/golden-source-control'
-import { readWorkingDocument } from './helpers/editor-live-diff-lifetime'
-import { waitForSessionReady } from './helpers/store'
+} from './golden-journeys/golden-source-control'
+import { readWorkingDocument } from './editor/live-diff/editor-live-diff-lifetime'
+import { waitForSessionReady } from './desktop/renderer-probes/store'
+
+// A second draft with text of its own: an empty one alone could pass for text that was lost.
+const SECOND_PATH = 'package.json'
+const SECOND_DRAFT = 'draft typed in the combined diff'
+
+/** The tab strip's tab of an edited file; main draws restored drafts as background tabs. */
+async function editTabId(page: Page, worktreeId: string, filePath: string): Promise<string | null> {
+  return page.evaluate(
+    ({ worktreeId, filePath }) => {
+      const state = window.__store!.getState()
+      const file = state.openFiles.find(
+        (entry) => entry.mode === 'edit' && entry.filePath === filePath
+      )
+      const tabs = state.unifiedTabsByWorktree[worktreeId] ?? []
+      return tabs.find((tab) => tab.entityId === file?.id)?.id ?? null
+    },
+    { worktreeId, filePath }
+  )
+}
 
 test('@golden recovers an empty combined-only draft after workspace switching and quit/relaunch', async ({
   testRepoPath
@@ -22,6 +44,9 @@ test('@golden recovers an empty combined-only draft after workspace switching an
   seedGoldenSourceEdit(fixture.worktreePath)
   const filePath = realpathSync(path.join(fixture.worktreePath, GOLDEN_CHANGED_PATH))
   const diskContent = readFileSync(filePath, 'utf8')
+  const secondPath = realpathSync(path.join(fixture.worktreePath, SECOND_PATH))
+  writeFileSync(secondPath, `${readFileSync(secondPath, 'utf8').trimEnd()}\n\n`)
+  const secondDiskContent = readFileSync(secondPath, 'utf8')
   const session = createRestartSession(testInfo)
   let app: ElectronApplication | null = null
 
@@ -44,7 +69,24 @@ test('@golden recovers an empty combined-only draft after workspace switching an
       return { worktreeId, otherId: other.id }
     }, fixture.worktreePath)
 
-    const modified = first.page.getByTestId('pierre-diff-section').locator('.monaco-editor')
+    const section = (relativePath: string) =>
+      first.page
+        .locator('[data-combined-diff-section-row]')
+        .filter({ hasText: path.basename(relativePath) })
+        .locator('.monaco-editor')
+    const secondModified = section(SECOND_PATH)
+    await expect(secondModified).toBeVisible({ timeout: 30_000 })
+    await secondModified.click()
+    await first.page.keyboard.press(
+      process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End'
+    )
+    await first.page.keyboard.insertText(SECOND_DRAFT)
+    await expect
+      .poll(() => readWorkingDocument(first.page, secondPath))
+      .toMatchObject({ content: expect.stringContaining(SECOND_DRAFT), isDirty: true })
+    const secondDraft = (await readWorkingDocument(first.page, secondPath))!.content!
+
+    const modified = section(GOLDEN_CHANGED_PATH)
     await expect(modified).toBeVisible({ timeout: 30_000 })
     await modified.click()
     await first.page.keyboard.press('ControlOrMeta+A')
@@ -86,9 +128,38 @@ test('@golden recovers an empty combined-only draft after workspace switching an
     await expect(
       second.page.locator(`[role="option"][data-worktree-id="${worktreeId}"]`)
     ).toHaveAttribute('aria-current', 'page', { timeout: 30_000 })
-    const restoredTab = second.page.getByTitle(filePath.replaceAll('\\', '/'), { exact: true })
-    await expect(restoredTab).toBeVisible({ timeout: 30_000 })
-    await restoredTab.click()
+    // Both drafts are back before anything is opened, each in a dirty background tab of its file.
+    for (const [draftPath, content] of [
+      [filePath, ''],
+      [secondPath, secondDraft]
+    ] as const) {
+      await expect
+        .poll(() => readWorkingDocument(second.page, draftPath), { timeout: 30_000 })
+        .toMatchObject({ content, isDirty: true })
+      await expect
+        .poll(() => editTabId(second.page, worktreeId, draftPath), { timeout: 30_000 })
+        .not.toBeNull()
+      const tab = second.page.locator(
+        `[data-tab-id="${await editTabId(second.page, worktreeId, draftPath)}"]`
+      )
+      await expect(tab).toBeVisible()
+      await expect(tab).toHaveAttribute('data-active', 'false')
+    }
+    await second.page
+      .locator(`[data-tab-id="${await editTabId(second.page, worktreeId, secondPath)}"]`)
+      .click()
+    await expect(second.page.locator('.monaco-editor').first()).toContainText(SECOND_DRAFT, {
+      timeout: 30_000
+    })
+    expect(readFileSync(secondPath, 'utf8')).toBe(secondDiskContent)
+
+    await second.page
+      .locator(`[data-tab-id="${await editTabId(second.page, worktreeId, filePath)}"]`)
+      .click()
+    await expect(second.page.locator('.editor-header-path').first()).toHaveAttribute(
+      'title',
+      filePath.replaceAll('\\', '/')
+    )
     const ordinary = second.page.locator('.monaco-editor').first()
     await expect(ordinary).toBeVisible({ timeout: 30_000 })
     await expect

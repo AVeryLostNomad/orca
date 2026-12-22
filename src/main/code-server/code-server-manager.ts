@@ -1,9 +1,12 @@
 import { spawnProcess } from '@orca/process-host'
-import type { ChildProcessHandle } from '@orca/process-host/process-spec'
+import type { ChildProcess } from 'node:child_process'
 import { net } from 'electron'
 import { existsSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import type { CodeServerStatus, CodeServerStatusEvent } from '../../shared/code-server-types'
-import { hydrateShellPath, mergePathSegments } from '../startup/hydrate-shell-path'
+import {
+  hydrateShellPath,
+  mergePathSegments
+} from '../startup/shell-environment/hydrate-shell-path'
 import { promoteVersionManagerShims } from './code-server-toolchain-path'
 import type { CodeServerProfile } from './code-server-profile'
 import {
@@ -71,7 +74,7 @@ export type CodeServerManagerDeps = WindowsCodeServerTerminationDeps & {
 }
 
 export class CodeServerManager implements CodeServerProvider {
-  private child: ChildProcessHandle | null = null
+  private child: ChildProcess | null = null
   private port: number | null = null
   private refCount = 0
   private quitting = false

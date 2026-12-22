@@ -3,84 +3,6 @@ import { platformBindings } from './definitions-support'
 
 export const KEYBINDING_DEFINITION_CORE_3: readonly KeybindingDefinition[] = [
   {
-    id: 'browser.back',
-    title: 'Go Back in Browser',
-    group: 'Browser',
-    scope: 'browser',
-    searchKeywords: ['shortcut', 'browser', 'history', 'back', 'previous'],
-    defaultBindings: {
-      darwin: ['Mod+BracketLeft'],
-      linux: ['Alt+ArrowLeft'],
-      win32: ['Alt+ArrowLeft']
-    }
-  },
-  {
-    id: 'browser.forward',
-    title: 'Go Forward in Browser',
-    group: 'Browser',
-    scope: 'browser',
-    searchKeywords: ['shortcut', 'browser', 'history', 'forward', 'next'],
-    defaultBindings: {
-      darwin: ['Mod+BracketRight'],
-      linux: ['Alt+ArrowRight'],
-      win32: ['Alt+ArrowRight']
-    }
-  },
-  {
-    id: 'browser.showHistory',
-    title: 'Show Browser History',
-    group: 'Browser',
-    scope: 'browser',
-    searchKeywords: ['shortcut', 'browser', 'history', 'visited', 'clear'],
-    // Why Chrome's split: Ctrl+Y is redo (and readline yank) in pages on Linux/Windows.
-    defaultBindings: { darwin: ['Mod+Y'], linux: ['Mod+H'], win32: ['Mod+H'] }
-  },
-  {
-    id: 'browser.reload',
-    title: 'Reload Browser Page',
-    group: 'Browser',
-    scope: 'browser',
-    searchKeywords: ['shortcut', 'browser', 'reload', 'refresh'],
-    defaultBindings: platformBindings(['Mod+R'])
-  },
-  {
-    id: 'browser.hardReload',
-    title: 'Hard Reload Browser Page',
-    group: 'Browser',
-    scope: 'browser',
-    searchKeywords: ['shortcut', 'browser', 'reload', 'refresh', 'cache'],
-    defaultBindings: platformBindings(['Mod+Shift+R'])
-  },
-  {
-    id: 'browser.focusAddressBar',
-    title: 'Focus Browser Address Bar',
-    group: 'Browser',
-    scope: 'browser',
-    searchKeywords: ['shortcut', 'browser', 'address', 'url', 'location'],
-    defaultBindings: platformBindings(['Mod+L'])
-  },
-  {
-    id: 'browser.grabElement',
-    title: 'Grab Page Element',
-    group: 'Browser',
-    scope: 'browser',
-    searchKeywords: ['shortcut', 'browser', 'grab', 'copy', 'element'],
-    defaultBindings: platformBindings(['Mod+C'])
-  },
-  {
-    id: 'browser.annotateElement',
-    title: 'Annotate Page Element',
-    group: 'Browser',
-    scope: 'browser',
-    searchKeywords: ['shortcut', 'browser', 'annotate', 'comment', 'element'],
-    // Why: Ctrl+Shift+C is terminal copy on Linux/Windows, including web terminals in the page.
-    defaultBindings: {
-      darwin: ['Mod+Shift+C'],
-      linux: ['Alt+Shift+N'],
-      win32: ['Alt+Shift+N']
-    }
-  },
-  {
     id: 'editor.find',
     title: 'Find in editor',
     group: 'Editors',
@@ -125,6 +47,15 @@ export const KEYBINDING_DEFINITION_CORE_3: readonly KeybindingDefinition[] = [
     searchKeywords: ['shortcut', 'editor', 'word wrap', 'wrap', 'long lines', 'soft wrap'],
     // Why: Alt+Z matches VS Code; bare Alt+letter is not AltGr, so it stays cross-platform (#9974).
     defaultBindings: platformBindings(['Alt+Z'])
+  },
+  {
+    id: 'editor.toggleChangesView',
+    title: 'Toggle Changes View',
+    group: 'Editors',
+    scope: 'editor',
+    searchKeywords: ['shortcut', 'editor', 'changes', 'diff', 'diff viewer', 'uncommitted', 'edit'],
+    // Why: unbound by default so it never collides with existing chords; users opt in via Settings.
+    defaultBindings: platformBindings([])
   },
   {
     id: 'editor.copyContext',
@@ -252,11 +183,38 @@ export const KEYBINDING_DEFINITION_CORE_3: readonly KeybindingDefinition[] = [
     allowBareKeybindings: true
   },
   {
+    id: 'fileExplorer.toggleDotfiles',
+    title: 'Toggle dotfiles',
+    group: 'File Explorer',
+    scope: 'fileExplorer',
+    searchKeywords: [
+      'shortcut',
+      'file explorer',
+      'dotfiles',
+      'hidden',
+      'hidden files',
+      'show',
+      'hide',
+      'toggle',
+      'dot'
+    ],
+    // Why: matches macOS Finder (⌘⇧.); Linux Ctrl+H collides with browser.showHistory, and Windows Explorer has no built-in shortcut.
+    defaultBindings: platformBindings(['Mod+Shift+Period'])
+  },
+  {
     id: 'settings.search',
     title: 'Search Settings',
     group: 'Settings',
     scope: 'settings',
     searchKeywords: ['shortcut', 'settings', 'search', 'find'],
+    defaultBindings: platformBindings(['Mod+F'])
+  },
+  {
+    id: 'page.search',
+    title: 'Search this page',
+    group: 'Global',
+    scope: 'global',
+    searchKeywords: ['shortcut', 'search', 'find', 'filter', 'tasks', 'skills', 'automations'],
     defaultBindings: platformBindings(['Mod+F'])
   },
   {
@@ -294,5 +252,29 @@ export const KEYBINDING_DEFINITION_CORE_3: readonly KeybindingDefinition[] = [
       linux: ['Ctrl+V', 'Ctrl+Shift+V', 'Shift+Insert'],
       win32: ['Ctrl+V', 'Ctrl+Shift+V', 'Shift+Insert']
     }
+  },
+  {
+    id: 'terminal.search',
+    title: 'Search active pane',
+    group: 'Terminal Panes',
+    scope: 'terminal',
+    searchKeywords: ['shortcut', 'terminal', 'search', 'find'],
+    defaultBindings: platformBindings(['Mod+F'])
+  },
+  {
+    id: 'terminal.clear',
+    title: 'Clear active pane',
+    group: 'Terminal Panes',
+    scope: 'terminal',
+    searchKeywords: ['shortcut', 'pane', 'clear'],
+    defaultBindings: platformBindings(['Mod+K'])
+  },
+  {
+    id: 'terminal.focusNextPane',
+    title: 'Focus next pane',
+    group: 'Terminal Panes',
+    scope: 'terminal',
+    searchKeywords: ['shortcut', 'pane', 'focus', 'next'],
+    defaultBindings: platformBindings(['Mod+BracketRight'])
   }
 ]

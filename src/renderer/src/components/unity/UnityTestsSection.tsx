@@ -5,9 +5,9 @@ import { Play, RefreshCw, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { LoadingSpinner } from '@/components/LoadingSpinner'
-import { measureVirtualRowRetainingHiddenSize } from '@/hooks/virtualized-hidden-row-measurement'
-import { translate } from '@/i18n/i18n'
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
+import { measureVirtualRowRetainingHiddenSize } from '@/lib/list-interaction/virtualized-hidden-row-measurement'
+import { useTranslate } from '@/i18n/use-translate'
 import type { UnityTestMode } from '../../../../shared/unity-types'
 import {
   aggregateUnityTestStatus,
@@ -23,6 +23,7 @@ const UNITY_TEST_MODES: readonly UnityTestMode[] = ['EditMode', 'PlayMode']
 const modeByProject = new Map<string, UnityTestMode>()
 
 export function UnityTestsSection({ projectRoot }: { projectRoot: string }): React.JSX.Element {
+  const t = useTranslate()
   const [mode, setMode] = useState<UnityTestMode>(
     () => modeByProject.get(projectRoot) ?? 'EditMode'
   )
@@ -98,8 +99,8 @@ export function UnityTestsSection({ projectRoot }: { projectRoot: string }): Rea
 
   const selectedNames = [...selected]
   const lastRun = session.lastRun
-  const runAllLabel = translate('auto.components.unity.UnityTestsSection.runAll', 'Run all')
-  const refreshLabel = translate(
+  const runAllLabel = t('auto.components.unity.UnityTestsSection.runAll', 'Run all')
+  const refreshLabel = t(
     'auto.components.unity.UnityTestsSection.refreshTests',
     'Refresh test list'
   )
@@ -121,7 +122,7 @@ export function UnityTestsSection({ projectRoot }: { projectRoot: string }): Rea
                 setSelected(new Set())
               }
             }}
-            aria-label={translate('auto.components.unity.UnityTestsSection.testMode', 'Test mode')}
+            aria-label={t('auto.components.unity.UnityTestsSection.testMode', 'Test mode')}
             className="h-6 w-full"
           >
             {UNITY_TEST_MODES.map((option) => (
@@ -167,7 +168,7 @@ export function UnityTestsSection({ projectRoot }: { projectRoot: string }): Rea
           disabled={session.running || selectedNames.length === 0}
           onClick={() => void runUnityTests(projectRoot, mode, selectedNames)}
         >
-          {translate('auto.components.unity.UnityTestsSection.runSelected', 'Run selected')}
+          {t('auto.components.unity.UnityTestsSection.runSelected', 'Run selected')}
           {selectedNames.length > 0 ? (
             <span className="tabular-nums text-muted-foreground">{selectedNames.length}</span>
           ) : null}
@@ -180,18 +181,18 @@ export function UnityTestsSection({ projectRoot }: { projectRoot: string }): Rea
           onClick={() => void runUnityTests(projectRoot, mode, failedNames)}
         >
           <RotateCcw />
-          {translate('auto.components.unity.UnityTestsSection.rerunFailed', 'Rerun failed')}
+          {t('auto.components.unity.UnityTestsSection.rerunFailed', 'Rerun failed')}
         </Button>
       </div>
       <div className="flex h-7 shrink-0 items-center gap-1.5 border-b border-sidebar-border px-3 text-2xs text-muted-foreground tabular-nums">
         {session.running && showRunningFeedback ? (
           <>
             <LoadingSpinner className="size-3" />
-            <span>{translate('auto.components.unity.UnityTestsSection.running', 'Running…')}</span>
+            <span>{t('auto.components.unity.UnityTestsSection.running', 'Running…')}</span>
           </>
         ) : lastRun ? (
           <span className="truncate">
-            {translate(
+            {t(
               'auto.components.unity.UnityTestsSection.summary',
               '{{passed}} passed · {{failed}} failed · {{skipped}} skipped · {{duration}}',
               {
@@ -203,9 +204,7 @@ export function UnityTestsSection({ projectRoot }: { projectRoot: string }): Rea
             )}
           </span>
         ) : (
-          <span>
-            {translate('auto.components.unity.UnityTestsSection.notRunYet', 'No results yet')}
-          </span>
+          <span>{t('auto.components.unity.UnityTestsSection.notRunYet', 'No results yet')}</span>
         )}
       </div>
       {session.runError || session.listError ? (
@@ -263,12 +262,12 @@ export function UnityTestsSection({ projectRoot }: { projectRoot: string }): Rea
         ) : session.listing || session.testNames === null ? (
           session.listError && !session.listing ? null : (
             <div className="flex items-center justify-center gap-1.5 px-3 py-6 text-xs text-muted-foreground">
-              {translate('auto.components.unity.UnityTestsSection.loading', 'Loading tests…')}
+              {t('auto.components.unity.UnityTestsSection.loading', 'Loading tests…')}
             </div>
           )
         ) : (
           <div className="px-3 py-6 text-center text-xs text-muted-foreground">
-            {translate(
+            {t(
               'auto.components.unity.UnityTestsSection.empty',
               'No {{mode}} tests in this project.',
               { mode }

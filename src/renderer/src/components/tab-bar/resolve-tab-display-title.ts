@@ -1,8 +1,8 @@
-import { stripLeadingAgentTitleDecoration } from '../../../../shared/agent-title-decoration'
-import { isKnownHarnessInjectedUserTurnText } from '../../../../shared/harness-injected-user-turns'
-import { isMsysPromptTitle } from '../../../../shared/shell-process-detection'
-import type { TerminalAgent } from '../../../../shared/terminal-agent'
-import { getAgentLabel } from '@/lib/agent-catalog'
+import { stripLeadingAgentTitleDecoration } from '../../../../shared/agent-status/title/agent-title-decoration'
+import { isKnownHarnessInjectedUserTurnText } from '../../../../shared/agent-session/journal/harness-injected-user-turns'
+import { isMsysPromptTitle } from '../../../../shared/agent-status/process/shell-process-detection'
+import type { TerminalAgent } from '../../../../shared/agent-status/identity/terminal-agent'
+import { getAgentLabel } from '@/components/automations/authoring/automation-draft-model'
 import { translate } from '@/i18n/i18n'
 
 // Why: Git Bash titles carry the full cwd and agents can echo harness markup as a title; both bloat tabs with noise.

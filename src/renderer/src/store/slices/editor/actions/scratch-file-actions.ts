@@ -1,7 +1,7 @@
 import { toast } from 'sonner'
 import type { EditorGet, EditorSet } from '../types/editor-set-get'
 import type { EditorSlice } from '../types/editor-slice'
-import { extractIpcErrorMessage } from '@/lib/ipc-error'
+import { extractIpcErrorMessage } from '@/runtime/errors/ipc-error'
 import { createScratchFile } from '@/lib/create-scratch-file'
 
 export function createScratchFileActions(

@@ -1,8 +1,8 @@
 import type React from 'react'
 import { ChevronRight, CircleX, Info, TriangleAlert } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { cn } from '@/lib/class-names'
 import { basename } from '@/lib/path'
-import { translate } from '@/i18n/i18n'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import {
   firstLine,
   unityConsoleSeverity,
@@ -20,7 +20,7 @@ export const UNITY_SEVERITY_STYLE: Record<
   error: { Icon: CircleX, className: 'text-destructive' }
 }
 
-function formatTimestamp(timestamp: string | undefined): string {
+function formatTimestamp(timestamp: string | undefined, intlLocale: string): string {
   if (!timestamp) {
     return ''
   }
@@ -28,7 +28,7 @@ function formatTimestamp(timestamp: string | undefined): string {
   if (Number.isNaN(date.getTime())) {
     return timestamp
   }
-  return date.toLocaleTimeString(undefined, {
+  return date.toLocaleTimeString(intlLocale, {
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit'
@@ -48,6 +48,8 @@ export function UnityConsoleRow({
   measureRef: (element: HTMLElement | null) => void
   index: number
 }): React.JSX.Element {
+  const t = useTranslate()
+  const intlLocale = useIntlLocale()
   const { record, count } = row
   const severity = unityConsoleSeverity(record.level)
   const { Icon, className: iconClassName } = UNITY_SEVERITY_STYLE[severity]
@@ -66,8 +68,8 @@ export function UnityConsoleRow({
           aria-controls={detailId}
           aria-label={
             expanded
-              ? translate('auto.components.unity.UnityConsoleRow.collapseEntry', 'Collapse entry')
-              : translate('auto.components.unity.UnityConsoleRow.expandEntry', 'Expand entry')
+              ? t('auto.components.unity.UnityConsoleRow.collapseEntry', 'Collapse entry')
+              : t('auto.components.unity.UnityConsoleRow.expandEntry', 'Expand entry')
           }
         >
           <ChevronRight className={cn('size-3.5 transition-transform', expanded && 'rotate-90')} />
@@ -85,7 +87,7 @@ export function UnityConsoleRow({
         {count > 1 ? (
           <span
             className="mt-0.5 shrink-0 rounded-full bg-secondary px-1.5 text-3xs leading-4 font-medium text-secondary-foreground tabular-nums"
-            aria-label={translate(
+            aria-label={t(
               'auto.components.unity.UnityConsoleRow.occurrences',
               '{{count}} occurrences',
               { count }
@@ -95,7 +97,7 @@ export function UnityConsoleRow({
           </span>
         ) : null}
         <span className="shrink-0 text-3xs leading-5 text-muted-foreground tabular-nums">
-          {formatTimestamp(record.timestamp)}
+          {formatTimestamp(record.timestamp, intlLocale)}
         </span>
       </div>
       {expanded ? (

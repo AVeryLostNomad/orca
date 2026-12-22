@@ -1,6 +1,12 @@
-import type { FsChangedPayload, FsChangeEvent } from '../../../../shared/filesystem-entry-types'
-import { relativePathInsideRoot } from '../../../../shared/cross-platform-path'
-import { joinPath, normalizeRelativePath } from '@/lib/path'
+import type {
+  FsChangedPayload,
+  FsChangeEvent
+} from '../../../../shared/file-watch/filesystem-change-event'
+import {
+  normalizeRelativePath,
+  relativePathInsideRoot
+} from '../../../../shared/file-access/cross-platform-path'
+import { joinPath } from '@/lib/path'
 import type { FileExplorerTreeFileMutation } from './file-explorer-tree-watch-mutations'
 
 /** Worktree-relative parent dir; '' is the worktree root. */
@@ -75,7 +81,31 @@ export function scopeMutationsToLoadedDirs(
 
 function toRelative(worktreePath: string, absolutePath: string): string | null {
   const relative = relativePathInsideRoot(worktreePath, absolutePath)
-  return relative ? normalizeRelativePath(relative).replace(/\/+$/, '') : null
+  return relative ? normalizeRelativePath(relative, worktreePath).replace(/\/+$/, '') : null
+}
+
+/** Folders whose re-read covers every event, or null when only a full relist does (overflow, the root itself). */
+export function listFsEventParentDirs(
+  payload: FsChangedPayload,
+  worktreePath: string
+): string[] | null {
+  const dirs = new Set<string>()
+  for (const event of payload.events) {
+    const paths =
+      event.kind === 'overflow'
+        ? []
+        : [event.absolutePath, event.oldAbsolutePath ?? event.absolutePath]
+    const relatives = paths.map((path) => toRelative(worktreePath, path))
+    if (relatives.length === 0 || relatives.includes(null)) {
+      return null
+    }
+    for (const relative of relatives) {
+      if (relative !== null) {
+        dirs.add(getParentRelativeDir(relative))
+      }
+    }
+  }
+  return [...dirs]
 }
 
 /**

@@ -13,7 +13,7 @@ import type {
   QuickActionPaletteItem,
   SettingsPaletteItem,
   WorktreePaletteItem
-} from './worktree-jump-palette-model'
+} from './worktree-jump/worktree-jump-palette-model'
 
 type MiddleItem = SettingsPaletteItem | QuickActionPaletteItem
 
@@ -25,6 +25,8 @@ function paletteItemWorktreeId(item: PaletteItem): string | null {
     case 'simulator-tab':
     case 'workspace-tab':
       return item.result.worktreeId
+    case 'bot-scope-action':
+    case 'extra':
     case 'project-target':
     case 'quick-action':
     case 'settings':

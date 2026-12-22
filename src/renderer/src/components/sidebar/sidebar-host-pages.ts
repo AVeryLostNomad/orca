@@ -1,6 +1,6 @@
 import type { AppState } from '@/store/types'
-import type { ProjectGroup } from '../../../../shared/project-group-types'
-import type { Repo } from '../../../../shared/repo-types'
+import type { ProjectGroup } from '../../../../shared/project/groups/project-group-types'
+import type { Repo } from '../../../../shared/repository/repo-types'
 import {
   LOCAL_EXECUTION_HOST_ID,
   getExecutionHostLabel,
@@ -8,16 +8,22 @@ import {
   getWorktreeExecutionHostId,
   parseExecutionHostId,
   type ExecutionHostId
-} from '../../../../shared/execution-host'
-import { getHostDisplayLabelOverrides } from '../../../../shared/host-setting-overrides'
-import { buildSidebarHostOptions, type SidebarHostOption } from './sidebar-host-options'
-import { orderHostSectionOptions } from '../../../../shared/sidebar-list/host-section-order'
+} from '../../../../shared/execution-host/execution-host'
+import { getHostDisplayLabelOverrides } from '../../../../shared/execution-host/host-setting-overrides'
+import {
+  buildSidebarHostOptions,
+  type SidebarHostOption
+} from './worktree-list/controls/sidebar-host-options'
+import { orderHostSectionOptions } from '../../../../shared/sidebar-list/hosts/host-section-order'
 import {
   createFolderWorkspaceRowHostIdResolver,
   getProjectGroupExecutionHostIdForRows,
   getVisibleSidebarHostIdSet
-} from '../../../../shared/sidebar-list/host-filtering'
-import { selectFolderWorkspaces, selectWorktreesByRepo } from '@/store/workspace-record-selectors'
+} from '../../../../shared/sidebar-list/hosts/host-filtering'
+import {
+  selectFolderWorkspaces,
+  selectWorktreesByRepo
+} from '@/store/workspaces/catalog/workspace-record-fields'
 
 /** One horizontally paged sidebar: every row on it belongs to this execution host. */
 export type SidebarHostPage = SidebarHostOption
@@ -159,21 +165,26 @@ export function getSidebarHostPagesFromState(
     | 'wslHostServerFiles'
   >,
   defaultHostId: ExecutionHostId
-): { pages: SidebarHostPage[]; activePage: SidebarHostPage } {
+): {
+  pages: SidebarHostPage[]
+  activePage: SidebarHostPage
+  hostOptions: readonly SidebarHostOption[]
+} {
   const repos = state.repos ?? []
+  const hostOptions = buildSidebarHostOptions({
+    repos,
+    sshTargetLabels: state.sshTargetLabels ?? new Map(),
+    sshConnectionStates: state.sshConnectionStates,
+    settings: state.settings,
+    runtimeEnvironments: state.runtimeEnvironments,
+    runtimeStatusByEnvironmentId: state.runtimeStatusByEnvironmentId,
+    hostLabelOverrides: getHostDisplayLabelOverrides(state.settings),
+    wslHostStatuses: state.wslHostStatuses,
+    wslHostsEnabled: state.settings?.experimentalWslHosts === true,
+    wslHostServerFilesMissing: state.wslHostServerFiles === 'missing'
+  })
   const pages = buildSidebarHostPages({
-    hostOptions: buildSidebarHostOptions({
-      repos,
-      sshTargetLabels: state.sshTargetLabels ?? new Map(),
-      sshConnectionStates: state.sshConnectionStates,
-      settings: state.settings,
-      runtimeEnvironments: state.runtimeEnvironments,
-      runtimeStatusByEnvironmentId: state.runtimeStatusByEnvironmentId,
-      hostLabelOverrides: getHostDisplayLabelOverrides(state.settings),
-      wslHostStatuses: state.wslHostStatuses,
-      wslHostsEnabled: state.settings?.experimentalWslHosts === true,
-      wslHostServerFilesMissing: state.wslHostServerFiles === 'missing'
-    }),
+    hostOptions,
     workspaceHostOrder: state.workspaceHostOrder ?? [],
     contentHostIds: collectSidebarContentHostIds({
       repos,
@@ -187,5 +198,9 @@ export function getSidebarHostPagesFromState(
       state.workspaceHostScope
     )
   })
-  return { pages, activePage: resolveActiveSidebarHostPage(pages, state.sidebarHostPageId) }
+  return {
+    pages,
+    activePage: resolveActiveSidebarHostPage(pages, state.sidebarHostPageId),
+    hostOptions
+  }
 }

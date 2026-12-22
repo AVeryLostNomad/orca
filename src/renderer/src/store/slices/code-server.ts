@@ -4,8 +4,9 @@ import type {
   CodeServerStatusEvent,
   CodeServerTab
 } from '../../../../shared/code-server-types'
-import type { WorkspaceSessionState } from '../../../../shared/workspace-session-state-types'
-import { createBrowserUuid } from '@/lib/browser-uuid'
+import type { WorkspaceSessionState } from '../../../../shared/workspace-session/workspace-session-state-types'
+import { createNonSecureContextUuid as createBrowserUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
+import { ownWorkspaceValues } from '@/lib/workspace/ownership/own-workspace-entries'
 import type { AppState } from '../types'
 
 export type CodeServerSlice = {
@@ -33,11 +34,20 @@ export const createCodeServerSlice: StateCreator<AppState, [], [], CodeServerSli
     // One VS Code tab per worktree: reopen focuses the existing tab (avoids
     // same-folder contention on the shared code-server instance).
     const existing = (get().codeServerTabsByWorktree[worktreeId] ?? [])[0]
-    if (existing) {
+    const isShown = get().unifiedTabsByWorktree[worktreeId]?.some(
+      (tab) => tab.contentType === 'vscode' && tab.entityId === existing?.id
+    )
+    // Another window can close the tab and leave its record; a new open then draws it again.
+    if (existing && isShown) {
       get().setActiveCodeServerTab(existing.id)
       return existing
     }
-    const tab: CodeServerTab = { id: createBrowserUuid(), worktreeId, folderPath, label }
+    const tab: CodeServerTab = existing ?? {
+      id: createBrowserUuid(),
+      worktreeId,
+      folderPath,
+      label
+    }
     set((state) => ({
       codeServerTabsByWorktree: {
         ...state.codeServerTabsByWorktree,
@@ -78,7 +88,7 @@ export const createCodeServerSlice: StateCreator<AppState, [], [], CodeServerSli
         }
       }
     })
-    for (const tabs of Object.values(get().unifiedTabsByWorktree)) {
+    for (const tabs of ownWorkspaceValues(get().unifiedTabsByWorktree)) {
       const item = tabs.find((entry) => entry.contentType === 'vscode' && entry.entityId === id)
       if (item) {
         get().closeUnifiedTab(item.id)
@@ -98,7 +108,7 @@ export const createCodeServerSlice: StateCreator<AppState, [], [], CodeServerSli
         }
       }))
     }
-    const item = Object.values(get().unifiedTabsByWorktree)
+    const item = ownWorkspaceValues(get().unifiedTabsByWorktree)
       .flat()
       .find((entry) => entry.contentType === 'vscode' && entry.entityId === id)
     if (item) {

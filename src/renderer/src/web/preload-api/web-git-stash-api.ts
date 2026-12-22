@@ -6,9 +6,9 @@ import type {
   GitStashListResult,
   GitStashPushResult
 } from '../../../../shared/git-stash'
-import { toRuntimeWorktreeSelector } from '../../runtime/runtime-worktree-selector'
-import { callRuntimeResult } from './web-runtime-calls'
-import { resolveRuntimeWorktreeByPath } from './web-runtime-worktree-catalog'
+import { toRuntimeWorktreeSelector } from '../../runtime/rpc/targets/runtime-worktree-selector'
+import { callRuntimeResult } from '../runtime/client/web-runtime-calls'
+import { resolveRuntimeWorktreeByPath } from './workspaces/web-runtime-worktree-catalog'
 
 type WebGitStashApi = Pick<
   PreloadApi['git'],

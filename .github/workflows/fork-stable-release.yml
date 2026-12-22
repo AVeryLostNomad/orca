@@ -2,7 +2,7 @@ name: Fork Stable Release
 
 # Fork release flow: every push to `stable` cuts a stable release with macOS
 # and Windows artifacts and publishes it to this fork's GitHub Releases, which
-# is where the app's auto-updater points (see src/shared/release-channel.ts).
+# is where the app's auto-updater points (see src/shared/updater/release-channel.ts).
 #
 # Flow:
 #   1. Compute the next stable version: package.json's base version, or a
@@ -10,7 +10,7 @@ name: Fork Stable Release
 #      higher — so the updater's semver comparison always moves forward.
 #   2. Create a draft release for the tag.
 #   3. Build mac (dmg+zip, both arches) and Windows (NSIS) and upload the
-#      artifacts plus latest-mac.yml / latest.yml into the draft.
+#      artifacts plus latest-mac.yml / latest.yml / stable.yml into the draft.
 #   4. Publish the release only after both platforms succeeded, so clients
 #      never see a half-uploaded release.
 #
@@ -124,8 +124,6 @@ jobs:
     with:
       ref: ${{ github.sha }}
       build_template: true
-      # The fork has no Blacksmith runners; GitHub-hosted runners build the template.
-      fast_runners: false
 
   build-mac:
     needs: [cut, orcad-template]
@@ -138,9 +136,7 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          run_install: false
+        uses: ./.github/actions/setup-pnpm
 
       - name: Setup Node.js
         uses: actions/setup-node@v6
@@ -192,7 +188,7 @@ jobs:
 
       - name: Verify macOS signing environment
         if: steps.mac-signing.outputs.signed == 'true'
-        run: node config/scripts/verify-macos-release-env.mjs
+        run: node config/scripts/desktop-distribution/macos/verify-macos-release-env.mjs
         env:
           CSC_LINK: ${{ secrets.MAC_CERTS }}
           CSC_KEY_PASSWORD: ${{ secrets.MAC_CERTS_PASSWORD }}
@@ -220,7 +216,7 @@ jobs:
           timeout_minutes: 45
           max_attempts: 3
           retry_wait_seconds: 30
-          command: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON config/scripts/pinned-node-downloads.mjs darwin-arm64 darwin-x64 && node config/scripts/ensure-native-runtime.mjs --runtime=electron && ORCA_MAC_RELEASE=1 pnpm exec electron-builder --config config/electron-builder.config.cjs --mac --publish always
+          command: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON config/scripts/orcad-distribution/prebuilds/pinned-node-downloads.mjs darwin-arm64 darwin-x64 && node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=electron && ORCA_MAC_RELEASE=1 pnpm exec electron-builder --config config/electron-builder.config.cjs --mac --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ORCA_REQUIRE_ORCAD_TEMPLATE: '1'
@@ -237,13 +233,23 @@ jobs:
           timeout_minutes: 45
           max_attempts: 3
           retry_wait_seconds: 30
-          command: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON config/scripts/pinned-node-downloads.mjs darwin-arm64 darwin-x64 && node config/scripts/ensure-native-runtime.mjs --runtime=electron && pnpm exec electron-builder --config config/electron-builder.config.cjs --mac --publish always
+          command: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON config/scripts/orcad-distribution/prebuilds/pinned-node-downloads.mjs darwin-arm64 darwin-x64 && node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=electron && pnpm exec electron-builder --config config/electron-builder.config.cjs --mac --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ORCA_REQUIRE_ORCAD_TEMPLATE: '1'
           # Why: without credentials, electron-builder must not fail hunting
           # for a keychain identity; ad-hoc/unsigned output is intentional.
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      # electron-builder cannot write minimumSystemVersion; without it, Macs too old for this build install it anyway.
+      - name: Gate the macOS update manifest on the minimum macOS
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.cut.outputs.tag }}
+        run: |
+          set -euo pipefail
+          node config/scripts/desktop-distribution/macos/gate-mac-update-manifests.mjs dist
+          gh release upload "$TAG" dist/latest-mac.yml --repo "$GITHUB_REPOSITORY" --clobber
 
   build-windows:
     needs: [cut, orcad-template]
@@ -256,9 +262,7 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          run_install: false
+        uses: ./.github/actions/setup-pnpm
 
       - name: Setup Node.js
         uses: actions/setup-node@v6
@@ -312,10 +316,21 @@ jobs:
           timeout_minutes: 45
           max_attempts: 3
           retry_wait_seconds: 30
-          command: node config/scripts/ensure-native-runtime.mjs --runtime=electron; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; pnpm exec electron-builder --config config/electron-builder.config.cjs --win --publish always
+          command: node config/scripts/native-build/node-addons/ensure-native-runtime.mjs --runtime=electron; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; pnpm exec electron-builder --config config/electron-builder.config.cjs --win --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ORCA_REQUIRE_ORCAD_TEMPLATE: '1'
+
+      # Current clients read stable.yml on Windows; older fork clients read latest.yml.
+      - name: Publish the stable.yml Windows update manifest
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.cut.outputs.tag }}
+        run: |
+          set -euo pipefail
+          cp dist/latest.yml dist/stable.yml
+          gh release upload "$TAG" dist/stable.yml --repo "$GITHUB_REPOSITORY" --clobber
 
   publish:
     needs: [cut, build-mac, build-windows]

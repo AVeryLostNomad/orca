@@ -1,5 +1,5 @@
 import React, { Activity, useCallback, useRef } from 'react'
-import type { ExecutionHostId } from '../../../../shared/execution-host'
+import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { SidebarHostPage } from './sidebar-host-pages'
 import { getSidebarHostPagePanelId } from './SidebarHostPageTitle'
 import { useSidebarHostPagerGesture } from './use-sidebar-host-pager-gesture'

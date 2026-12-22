@@ -4,7 +4,7 @@ import { stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, delimiter, join } from 'node:path'
 import type { UnityCliStatus } from '../../shared/unity-types'
-import { hydrateShellPath } from '../startup/hydrate-shell-path'
+import { hydrateShellPath } from '../startup/shell-environment/hydrate-shell-path'
 import { trySpawnOffWindowsMainThread } from '../worker-thread-child-process/windows-main-thread-spawn-offload'
 import { runUnityToolProcess } from './unity-tool-process'
 

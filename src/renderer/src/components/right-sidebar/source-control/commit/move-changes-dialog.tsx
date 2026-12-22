@@ -19,14 +19,18 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { translate } from '@/i18n/i18n'
-import { getWorktreeGitIdentityDisplay } from '../../../../../../shared/worktree/git-identity-display'
+import { useTranslate } from '@/i18n/use-translate'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  type ExecutionHostId
+} from '../../../../../../shared/execution-host/execution-host'
+import { getWorktreeGitIdentityDisplay } from '../../../../../../shared/worktree/row-display/git-identity-display'
 import {
   formatWorkspaceCreateError,
   getWorkspaceCreateErrorToastMessage
-} from '@/lib/workspace-create-error-format'
-import { useAppStore } from '@/store'
-import { selectWorktreesByRepo } from '@/store/workspace-record-selectors'
+} from '@/lib/workspace/creation/workspace-create-error-format'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { appStoreActions } from '@/store/actions'
 import type { MoveChangesTarget } from './use-move-changes'
 
 /**
@@ -39,6 +43,7 @@ export function SourceControlMoveChangesDialog({
   onOpenChange,
   repoId,
   currentWorktreeId,
+  hostId,
   sourceBranchName,
   onSelectTarget
 }: {
@@ -46,24 +51,30 @@ export function SourceControlMoveChangesDialog({
   onOpenChange: (open: boolean) => void
   repoId: string
   currentWorktreeId: string | null
+  /** Changes move through git's stash, so only worktrees on the same host can receive them. */
+  hostId: ExecutionHostId
   sourceBranchName: string
   onSelectTarget: (target: MoveChangesTarget) => void
 }): React.JSX.Element {
+  const t = useTranslate()
   const [mode, setMode] = useState<'pick' | 'create'>('pick')
   const [newWorktreeName, setNewWorktreeName] = useState('')
   const [isCreating, setIsCreating] = useState(false)
-  const worktrees = useAppStore((s) => selectWorktreesByRepo(s)[repoId])
-  const createWorktree = useAppStore((s) => s.createWorktree)
+  const worktrees = useAppStoreKey('worktreesByRepo', (byRepo) => byRepo[repoId])
+  const createWorktree = appStoreActions.createWorktree
 
   const candidates = useMemo(
     () =>
       (worktrees ?? [])
         .filter(
           (worktree) =>
-            worktree.id !== currentWorktreeId && !worktree.isArchived && Boolean(worktree.path)
+            worktree.id !== currentWorktreeId &&
+            (worktree.hostId ?? LOCAL_EXECUTION_HOST_ID) === hostId &&
+            !worktree.isArchived &&
+            Boolean(worktree.path)
         )
         .sort((a, b) => b.lastActivityAt - a.lastActivityAt),
-    [worktrees, currentWorktreeId]
+    [worktrees, currentWorktreeId, hostId]
   )
 
   const handleOpenChange = useCallback(
@@ -99,9 +110,8 @@ export function SourceControlMoveChangesDialog({
       })
     } catch (error) {
       toast.error(getWorkspaceCreateErrorToastMessage(formatWorkspaceCreateError(error)))
-    } finally {
-      setIsCreating(false)
     }
+    setIsCreating(false)
   }, [createWorktree, isCreating, newWorktreeName, onSelectTarget, repoId, sourceBranchName])
 
   return (
@@ -109,13 +119,13 @@ export function SourceControlMoveChangesDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>
-            {translate(
+            {t(
               'auto.components.right.sidebar.SourceControl.moveChangesTitle',
               'Move changes to worktree'
             )}
           </DialogTitle>
           <DialogDescription>
-            {translate(
+            {t(
               'auto.components.right.sidebar.SourceControl.moveChangesDescription',
               'Moves all uncommitted changes — staged, unstaged and untracked — into the selected worktree.'
             )}
@@ -124,14 +134,14 @@ export function SourceControlMoveChangesDialog({
         {mode === 'pick' ? (
           <Command className="rounded-md border border-border">
             <CommandInput
-              placeholder={translate(
+              placeholder={t(
                 'auto.components.right.sidebar.SourceControl.moveChangesSearch',
                 'Search worktrees…'
               )}
             />
             <CommandList className="max-h-64">
               <CommandEmpty>
-                {translate(
+                {t(
                   'auto.components.right.sidebar.SourceControl.moveChangesEmpty',
                   'No other worktrees in this repo.'
                 )}
@@ -169,7 +179,7 @@ export function SourceControlMoveChangesDialog({
                 <CommandItem onSelect={() => setMode('create')}>
                   <FolderPlus className="size-4 shrink-0 text-muted-foreground" />
                   <span>
-                    {translate(
+                    {t(
                       'auto.components.right.sidebar.SourceControl.moveChangesCreateNew',
                       'Create new worktree…'
                     )}
@@ -184,7 +194,7 @@ export function SourceControlMoveChangesDialog({
               autoFocus
               value={newWorktreeName}
               onChange={(event) => setNewWorktreeName(event.target.value)}
-              placeholder={translate(
+              placeholder={t(
                 'auto.components.right.sidebar.SourceControl.moveChangesNamePlaceholder',
                 'New worktree name'
               )}
@@ -204,7 +214,7 @@ export function SourceControlMoveChangesDialog({
                 disabled={isCreating}
                 onClick={() => setMode('pick')}
               >
-                {translate('auto.components.right.sidebar.SourceControl.moveChangesBack', 'Back')}
+                {t('auto.components.right.sidebar.SourceControl.moveChangesBack', 'Back')}
               </Button>
               <Button
                 type="button"
@@ -213,11 +223,11 @@ export function SourceControlMoveChangesDialog({
                 onClick={() => void handleCreateAndMove()}
               >
                 {isCreating
-                  ? translate(
+                  ? t(
                       'auto.components.right.sidebar.SourceControl.moveChangesCreating',
                       'Creating…'
                     )
-                  : translate(
+                  : t(
                       'auto.components.right.sidebar.SourceControl.moveChangesCreateAndMove',
                       'Create & Move'
                     )}

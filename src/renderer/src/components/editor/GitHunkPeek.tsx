@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { ArrowDown, ArrowUp, Undo2, X } from 'lucide-react'
-import { monaco } from '@/lib/monaco-setup'
-import { translate } from '@/i18n/i18n'
-import { cn } from '@/lib/utils'
+import { monaco } from '@/lib/editor/monaco/monaco-setup'
+import { useTranslate } from '@/i18n/use-translate'
+import { cn } from '@/lib/class-names'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import { useMonacoThemeName } from '@/lib/monaco-highlighting/use-monaco-theme-name'
+import { useMonacoTheme } from '@/lib/editor/appearance/use-monaco-theme'
 import type { GitHunkPeekRow } from './git-gutter-hunks'
 
 export type GitHunkPeekProps = {
@@ -31,7 +31,7 @@ function useColorizedRows(
   rows: readonly GitHunkPeekRow[],
   language: string
 ): readonly string[] | null {
-  const themeName = useMonacoThemeName()
+  const themeName = useMonacoTheme()
   const [html, setHtml] = useState<ColorizedRows | null>(null)
   const key = `${themeName}\0${language}`
   useEffect(() => {
@@ -100,6 +100,7 @@ export function GitHunkPeek({
   onNext,
   onClose
 }: GitHunkPeekProps): React.JSX.Element {
+  const t = useTranslate()
   const html = useColorizedRows(rows, language)
   const multiple = changeCount > 1
   return (
@@ -108,7 +109,7 @@ export function GitHunkPeek({
         <div className="flex h-7 shrink-0 items-center gap-2 border-b border-border px-3 text-xs">
           <span className="truncate font-medium">{fileName}</span>
           <span className="truncate text-muted-foreground">
-            {translate(
+            {t(
               'auto.components.editor.GitHunkPeek.position',
               'Changes since HEAD · {{value0}} of {{value1}}',
               {
@@ -119,28 +120,28 @@ export function GitHunkPeek({
           </span>
           <div className="ml-auto flex shrink-0 items-center gap-0.5">
             <PeekAction
-              label={translate('auto.components.editor.GitHunkPeek.revert', 'Revert change')}
+              label={t('auto.components.editor.GitHunkPeek.revert', 'Revert change')}
               onClick={onRevert}
               disabled={!canRevert}
             >
               <Undo2 />
             </PeekAction>
             <PeekAction
-              label={translate('auto.components.editor.GitHunkPeek.next', 'Next change')}
+              label={t('auto.components.editor.GitHunkPeek.next', 'Next change')}
               onClick={onNext}
               disabled={!multiple}
             >
               <ArrowDown />
             </PeekAction>
             <PeekAction
-              label={translate('auto.components.editor.GitHunkPeek.previous', 'Previous change')}
+              label={t('auto.components.editor.GitHunkPeek.previous', 'Previous change')}
               onClick={onPrevious}
               disabled={!multiple}
             >
               <ArrowUp />
             </PeekAction>
             <PeekAction
-              label={translate('auto.components.editor.GitHunkPeek.close', 'Close')}
+              label={t('auto.components.editor.GitHunkPeek.close', 'Close')}
               onClick={onClose}
             >
               <X />

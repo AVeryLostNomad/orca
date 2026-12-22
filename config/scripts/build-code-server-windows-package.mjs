@@ -33,7 +33,7 @@ const PINS_PATH = resolve(import.meta.dirname, '../code-server-windows-package.j
 const HEALTHZ_TIMEOUT_MS = 60_000
 const HEALTHZ_POLL_MS = 500
 
-// Mirrors src/shared/windows-batch-spawn.ts: these characters can start a new
+// Mirrors src/shared/shell/launch/windows-batch-spawn.ts: these characters can start a new
 // command or expand a variable when cmd.exe re-parses the line for npm.cmd.
 const UNSAFE_CMD_ARG = /[&|<>^"%!\r\n]/
 

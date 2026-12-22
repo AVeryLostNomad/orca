@@ -1,27 +1,33 @@
 import { toast } from 'sonner'
 import { useAppStore } from '@/store'
-import { statRuntimePath } from '@/runtime/runtime-file-metadata-client'
-import { isDefinitiveAbsence } from '../../../shared/definitive-filesystem-absence'
-import { detectLanguage } from './language-detect'
+import { statRuntimePath } from '@/runtime/files/metadata/runtime-file-metadata-client'
+import { isDefinitiveAbsence } from '../../../shared/errors/definitive-filesystem-absence'
+import { detectLanguage } from '../../../shared/editor-language/editor-language-detect'
+import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import { joinPath } from './path'
+import { getEditorFileOperationContext } from './editor/file-operations/editor-file-operation-owner'
 import {
   assertEditorFileOperationCurrent,
-  captureEditorFileOperationProvenance,
-  getEditorFileOperationContext
-} from './editor-file-operation-owner'
+  captureEditorFileOperationProvenance
+} from './editor/file-operations/editor-file-operation-provenance'
 
 export async function openReviewWorkingFile({
   worktreeId,
   worktreePath,
   relativePath,
   targetGroupId,
-  preview = false
+  preview = false,
+  placementWorkspaceId,
+  executionHostId
 }: {
   worktreeId: string
   worktreePath: string
   relativePath: string
   targetGroupId?: string
   preview?: boolean
+  /** Workspace whose tabs receive the file when a folder workspace shows a member repo. */
+  placementWorkspaceId?: string
+  executionHostId?: ExecutionHostId
 }): Promise<string | null> {
   const state = useAppStore.getState()
   const filePath = joinPath(worktreePath, relativePath)
@@ -30,7 +36,8 @@ export async function openReviewWorkingFile({
       state,
       worktreeId,
       undefined,
-      false
+      false,
+      executionHostId
     )
     const context = getEditorFileOperationContext(
       state,
@@ -46,7 +53,9 @@ export async function openReviewWorkingFile({
       }
       state.openConflictFile(worktreeId, worktreePath, conflict, detectLanguage(relativePath), {
         targetGroupId,
-        preview
+        preview,
+        placementWorkspaceId,
+        executionHostId
       })
       return null
     }
@@ -68,7 +77,7 @@ export async function openReviewWorkingFile({
     }
     const current = useAppStore.getState()
     const owner = assertEditorFileOperationCurrent(current, worktreeId, operationProvenance)
-    const fileId = current.openFile(
+    const fileId = await current.openFile(
       {
         worktreeId,
         filePath,
@@ -78,8 +87,18 @@ export async function openReviewWorkingFile({
         language: detectLanguage(relativePath),
         mode: 'edit'
       },
-      { targetGroupId, preview, focusEditor: true, suppressActiveRuntimeFallback: true }
+      {
+        targetGroupId,
+        preview,
+        focusEditor: true,
+        suppressActiveRuntimeFallback: true,
+        placementWorkspaceId,
+        executionHostId
+      }
     )
+    if (!fileId) {
+      return null
+    }
     current.setEditorViewMode(fileId, 'edit')
     return fileId
   } catch (error) {

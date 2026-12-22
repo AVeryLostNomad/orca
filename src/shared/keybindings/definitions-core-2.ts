@@ -3,52 +3,6 @@ import { platformBindings } from './definitions-support'
 
 export const KEYBINDING_DEFINITION_CORE_2: readonly KeybindingDefinition[] = [
   {
-    id: 'floatingWorkspace.maximize',
-    title: 'Maximize Floating Workspace Panel',
-    group: 'Global',
-    scope: 'global',
-    searchKeywords: [
-      'shortcut',
-      'floating',
-      'workspace',
-      'panel',
-      'floating workspace',
-      'workspace panel',
-      'maximize',
-      'expand'
-    ],
-    // Why: pairs with floatingTerminal.toggle (Cmd+Opt+A) so maximize stays one-handed; macOS-only, Linux/Windows unbound.
-    defaultBindings: {
-      darwin: ['Mod+Alt+Shift+A'],
-      linux: [],
-      win32: []
-    },
-    allowInTerminal: true
-  },
-  {
-    id: 'floatingWorkspace.minimize',
-    title: 'Minimize Floating Workspace Panel',
-    group: 'Global',
-    scope: 'global',
-    searchKeywords: [
-      'shortcut',
-      'floating',
-      'workspace',
-      'panel',
-      'floating workspace',
-      'workspace panel',
-      'minimize',
-      'hide'
-    ],
-    // Why: unbound everywhere since floatingTerminal.toggle owns show/hide; this exists only for an explicit user-bound "hide panel" shortcut.
-    defaultBindings: {
-      darwin: [],
-      linux: [],
-      win32: []
-    },
-    allowInTerminal: true
-  },
-  {
     id: 'zoom.in',
     allowInVsCode: true,
     title: 'Zoom In',
@@ -82,7 +36,12 @@ export const KEYBINDING_DEFINITION_CORE_2: readonly KeybindingDefinition[] = [
     group: 'Global',
     scope: 'global',
     searchKeywords: ['shortcut', 'worktree', 'history', 'back'],
-    defaultBindings: platformBindings(['Mod+Alt+ArrowLeft'])
+    // Why: GNOME claims Ctrl+Alt+Left/Right for workspace switching; Ctrl+Alt+-/= avoids that and terminal Ctrl+_ (readline undo).
+    defaultBindings: {
+      darwin: ['Mod+Alt+ArrowLeft'],
+      linux: ['Mod+Alt+Minus', 'Mod+Alt+ArrowLeft'],
+      win32: ['Mod+Alt+ArrowLeft', 'Mod+Alt+Minus']
+    }
   },
   {
     id: 'worktree.history.forward',
@@ -91,7 +50,11 @@ export const KEYBINDING_DEFINITION_CORE_2: readonly KeybindingDefinition[] = [
     group: 'Global',
     scope: 'global',
     searchKeywords: ['shortcut', 'worktree', 'history', 'forward'],
-    defaultBindings: platformBindings(['Mod+Alt+ArrowRight'])
+    defaultBindings: {
+      darwin: ['Mod+Alt+ArrowRight'],
+      linux: ['Mod+Alt+Equal', 'Mod+Alt+ArrowRight'],
+      win32: ['Mod+Alt+ArrowRight', 'Mod+Alt+Equal']
+    }
   },
   {
     id: 'tab.newTerminal',
@@ -133,6 +96,19 @@ export const KEYBINDING_DEFINITION_CORE_2: readonly KeybindingDefinition[] = [
     scope: 'tabs',
     searchKeywords: ['shortcut', 'tab', 'browser', 'new'],
     defaultBindings: platformBindings(['Mod+Shift+B'])
+  },
+  {
+    id: 'tab.newBrowserSplitRight',
+    title: 'New browser tab in right split',
+    group: 'Tabs',
+    scope: 'tabs',
+    searchKeywords: ['shortcut', 'tab', 'browser', 'new', 'split', 'right', 'side', 'pane'],
+    // Why: macOS only — Ctrl+Alt+letter is AltGr text input on Windows/Linux.
+    defaultBindings: {
+      darwin: ['Mod+Alt+B'],
+      linux: [],
+      win32: []
+    }
   },
   {
     id: 'tab.newSimulator',

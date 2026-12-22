@@ -1,4 +1,5 @@
 import type { AppState } from '@/store/types'
+import { getWorkingDocumentForFile } from '@/store/slices/editor/working-document-state'
 import { stableHashString } from './editor-draft-hash'
 import { graphState } from './graph-state'
 import type { WorkingDocumentVersionCacheEntry } from './types'
@@ -17,27 +18,9 @@ export function getWorkingDocumentVersionByFileId(state: AppState): ReadonlyMap<
 
   const entries = new Map<string, WorkingDocumentVersionCacheEntry>()
   const versions = new Map<string, string>()
-  // Index tab ids by entity once; a per-file scan of every tab is quadratic in large workspaces.
-  const tabIdsByEntityId = new Map<string, string[]>()
   const hasDocuments = Object.keys(state.workingDocuments).length > 0
-  if (hasDocuments) {
-    for (const tabs of Object.values(state.unifiedTabsByWorktree ?? {})) {
-      for (const tab of tabs) {
-        const ids = tabIdsByEntityId.get(tab.entityId)
-        if (ids) {
-          ids.push(tab.id)
-        } else {
-          tabIdsByEntityId.set(tab.entityId, [tab.id])
-        }
-      }
-    }
-  }
   for (const file of hasDocuments ? state.openFiles : []) {
-    const tabIds = [file.id, ...(tabIdsByEntityId.get(file.id) ?? [])]
-    const documentId = tabIds
-      .flatMap((tabId) => state.workingDocumentIdsByTab[tabId] ?? [])
-      .find((id) => state.workingDocuments[id] !== undefined)
-    const document = documentId ? state.workingDocuments[documentId] : undefined
+    const document = getWorkingDocumentForFile(state, file.id)
     if (!document) {
       continue
     }

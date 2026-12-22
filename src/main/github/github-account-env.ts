@@ -1,58 +1,77 @@
-import type { Repo } from '../../shared/repo-types'
-import type { GhAccountBinding } from '../../shared/github/account-binding'
+import type { ProjectGroup } from '../../shared/project/groups/project-group-types'
+import { getRepoRoutingConnectionId } from '../../shared/execution-host/execution-host'
+import type { Repo } from '../../shared/repository/repo-types'
+import {
+  ghTokenEnvVarForHost,
+  type GhAccountBinding
+} from '../../shared/github/accounts/account-binding'
 import {
   parseGithubAccountRef,
   type GithubAccountRef,
   type GithubPatAccountMeta
 } from '../../shared/github/github-account-ref'
-import { loadGithubPatToken } from './github-pat-store'
+import { applyInheritedProjectAccountPins } from '../../shared/project-account-pins'
+import { ghExecFileAsync } from '../git/command-runner/hosted-cli/gh-exec-file'
+import type { GhAccountToken, GitAccountCredential } from '../git/command-runner/github-account-env'
 import { findRepoForCwd } from '../project-accounts/repo-for-cwd'
+import {
+  createGhBoundAccountUnavailableError,
+  invalidateGhAccountTokenCache,
+  resolveGhAccountToken
+} from './accounts/gh-account-token'
+import { loadGithubPatToken } from './github-pat-store'
 
-/**
- * Per-project GitHub account → GH_TOKEN materialization.
- *
- * Repos can pin a GitHub account (Repo.githubAccountRef). This module maps a
- * spawn cwd (repo primary path or any worktree of it) to that pin and yields
- * the account's token: `gh auth token --user` for gh keyring accounts, the
- * encrypted PAT file for stored tokens. Consumers inject the result as
- * GH_TOKEN into gh spawns (runner) and terminal PTYs.
- */
+/** Maps a spawn cwd to its project's GitHub account and materializes that account's credentials. */
 
-type GhTokenExec = (
-  args: string[],
-  options: { wslDistro?: string; skipAccountEnv?: boolean; env?: NodeJS.ProcessEnv }
-) => Promise<{ stdout: string; stderr: string }>
-
-let getReposSource: (() => Repo[]) | null = null
-let ghTokenExec: GhTokenExec | null = null
-let getPatAccountsSource: (() => GithubPatAccountMeta[]) | null = null
-
-export function configureGithubAccountEnv(options: {
+type ProjectAccountStore = {
   getRepos: () => Repo[]
-  ghExec: GhTokenExec
-  getPatAccounts?: () => GithubPatAccountMeta[]
-}): void {
-  getReposSource = options.getRepos
-  ghTokenExec = options.ghExec
-  getPatAccountsSource = options.getPatAccounts ?? null
+  getProjectGroups?: () => ProjectGroup[]
+  getSettings?: () => { githubPatAccounts?: GithubPatAccountMeta[] }
+}
+
+let accountStore: ProjectAccountStore | null = null
+
+export function configureGithubAccountEnv(store: ProjectAccountStore | null): void {
+  accountStore = store
 }
 
 // ── cwd → account ref ────────────────────────────────────────────────
 
-export function githubAccountRefForCwd(cwd: string | undefined): string | null {
-  if (!cwd || !getReposSource) {
-    return null
-  }
-  const pinned = getReposSource().filter((repo): repo is Repo & { githubAccountRef: string } =>
-    Boolean(repo.githubAccountRef)
-  )
-  return findRepoForCwd(pinned, cwd)?.githubAccountRef ?? null
+/** Repos whose pins include what they inherit from their project group. */
+function reposWithEffectivePins(): Repo[] {
+  return accountStore
+    ? applyInheritedProjectAccountPins(
+        accountStore.getRepos(),
+        accountStore.getProjectGroups?.() ?? []
+      )
+    : []
 }
 
-/** A keyring pin as upstream's gh binding, so gh calls fail closed instead of using another login. */
+export function githubAccountRefForCwd(cwd: string | undefined): string | null {
+  if (!cwd) {
+    return null
+  }
+  // A local process never runs in an SSH project, even when both hosts use the same path.
+  const localRepos = reposWithEffectivePins().filter((repo) => !getRepoRoutingConnectionId(repo))
+  return findRepoForCwd(localRepos, cwd)?.githubAccountRef ?? null
+}
+
+/** A keyring pin as a gh binding, so gh calls fail closed instead of using another login. */
 export function githubAccountBindingForCwd(cwd: string | undefined): GhAccountBinding | null {
   const ref = parseGithubAccountRef(githubAccountRefForCwd(cwd))
   return ref?.kind === 'gh-cli' ? { host: ref.host, user: ref.user } : null
+}
+
+function patAccountMeta(id: string): GithubPatAccountMeta | undefined {
+  return accountStore?.getSettings?.().githubPatAccounts?.find((account) => account.id === id)
+}
+
+function accountHostForRef(ref: GithubAccountRef): string {
+  return ref.kind === 'gh-cli' ? ref.host : (patAccountMeta(ref.id)?.host ?? 'github.com')
+}
+
+function accountNameForRef(ref: GithubAccountRef): string {
+  return ref.kind === 'gh-cli' ? ref.user : (patAccountMeta(ref.id)?.label ?? 'saved token')
 }
 
 // ── token resolution + cache ─────────────────────────────────────────
@@ -60,14 +79,17 @@ export function githubAccountBindingForCwd(cwd: string | undefined): GhAccountBi
 const tokenCache = new Map<string, string>()
 const tokenInFlight = new Map<string, Promise<string | null>>()
 
-export function invalidateGithubAccountToken(ref: string): void {
-  tokenCache.delete(ref)
-  tokenInFlight.delete(ref)
-  // Why: identity derives from the token's account; a stale/replaced token means
-  // the cached name/email may belong to someone else now.
-  identityCache.delete(ref)
-  identityInFlight.delete(ref)
-  loginCache.delete(ref)
+export function invalidateGithubAccountToken(refString: string): void {
+  tokenCache.delete(refString)
+  tokenInFlight.delete(refString)
+  // A replaced token may belong to someone else, so its cached name and email go too.
+  identityCache.delete(refString)
+  identityInFlight.delete(refString)
+  loginCache.delete(refString)
+  const ref = parseGithubAccountRef(refString)
+  if (ref?.kind === 'gh-cli') {
+    invalidateGhAccountTokenCache(ref)
+  }
 }
 
 /** @internal - exposed for tests only */
@@ -77,30 +99,24 @@ export function _resetGithubAccountEnv(): void {
   identityCache.clear()
   identityInFlight.clear()
   loginCache.clear()
-  getReposSource = null
-  ghTokenExec = null
-  getPatAccountsSource = null
+  accountStore = null
 }
 
-async function fetchGhCliToken(
-  ref: Extract<GithubAccountRef, { kind: 'gh-cli' }>
-): Promise<string | null> {
-  if (!ghTokenExec) {
-    return null
-  }
+async function readAccountToken(ref: GithubAccountRef): Promise<string | null> {
   try {
-    const { stdout } = await ghTokenExec(
-      ['auth', 'token', '--hostname', ref.host, '--user', ref.user],
-      { skipAccountEnv: true }
+    return ref.kind === 'pat'
+      ? await loadGithubPatToken(ref.id)
+      : await resolveGhAccountToken({ host: ref.host, user: ref.user })
+  } catch (error) {
+    console.warn(
+      `[github-account] ${accountNameForRef(ref)}@${accountHostForRef(ref)} is unavailable:`,
+      error instanceof Error ? error.message : error
     )
-    const token = stdout.trim()
-    return token || null
-  } catch {
-    // Account removed from gh's keyring, or gh missing — fall back to ambient auth.
     return null
   }
 }
 
+/** Null when the account is signed out or its saved token is unreadable; callers must not go ambient. */
 export async function resolveGithubAccountToken(refString: string): Promise<string | null> {
   const cached = tokenCache.get(refString)
   if (cached) {
@@ -114,69 +130,58 @@ export async function resolveGithubAccountToken(refString: string): Promise<stri
   if (!ref) {
     return null
   }
-  const promise = (async () => {
-    const token = ref.kind === 'pat' ? loadGithubPatTokenSafe(ref.id) : await fetchGhCliToken(ref)
-    if (token) {
+  const promise = readAccountToken(ref)
+  tokenInFlight.set(refString, promise)
+  try {
+    const token = await promise
+    // An invalidation while this read ran retires its result.
+    if (token && tokenInFlight.get(refString) === promise) {
       tokenCache.set(refString, token)
     }
     return token
-  })()
-  tokenInFlight.set(refString, promise)
-  try {
-    return await promise
   } finally {
-    tokenInFlight.delete(refString)
+    if (tokenInFlight.get(refString) === promise) {
+      tokenInFlight.delete(refString)
+    }
   }
 }
 
-function loadGithubPatTokenSafe(patId: string): string | null {
-  try {
-    return loadGithubPatToken(patId)
-  } catch {
-    // Decryption failure (keychain denied) — treat as no pin rather than failing every gh call.
-    return null
+/** The token for a gh call under this account; throws when the account cannot supply one. */
+export async function requireGithubAccountToken(refString: string): Promise<GhAccountToken> {
+  const ref = parseGithubAccountRef(refString)
+  const token = ref ? await resolveGithubAccountToken(refString) : null
+  if (!ref || !token) {
+    throw createGhBoundAccountUnavailableError({
+      host: ref ? accountHostForRef(ref) : '?',
+      user: ref ? accountNameForRef(ref) : '?'
+    })
   }
+  return { ref: refString, token, host: accountHostForRef(ref) }
 }
 
-/** Async path for gh spawns: returns the token to inject, or null for ambient auth. */
-export async function githubAccountTokenForCwd(cwd: string | undefined): Promise<{
-  ref: string
-  token: string
-} | null> {
+/** Null only for projects without a pinned account. */
+export async function githubAccountTokenForCwd(
+  cwd: string | undefined
+): Promise<GhAccountToken | null> {
   const ref = githubAccountRefForCwd(cwd)
-  if (!ref) {
-    return null
-  }
-  const token = await resolveGithubAccountToken(ref)
-  return token ? { ref, token } : null
+  return ref ? requireGithubAccountToken(ref) : null
 }
 
-export type GithubAccountGitCredential = { ref: string; token: string; host: string }
-
-/** Async path for git network spawns: the pinned account's HTTPS credential plus
- *  the host it belongs to (helper config is URL-scoped), or null for ambient auth. */
+/** Null only for projects without a pinned account; a null token means the account is unavailable. */
 export async function githubAccountGitCredentialForCwd(
   cwd: string | undefined
-): Promise<GithubAccountGitCredential | null> {
+): Promise<GitAccountCredential | null> {
   const refString = githubAccountRefForCwd(cwd)
-  if (!refString) {
+  const ref = parseGithubAccountRef(refString)
+  if (!refString || !ref) {
     return null
   }
-  const parsed = parseGithubAccountRef(refString)
-  if (!parsed) {
-    return null
+  return {
+    ref: refString,
+    token: await resolveGithubAccountToken(refString),
+    host: accountHostForRef(ref),
+    account: accountNameForRef(ref)
   }
-  const token = await resolveGithubAccountToken(refString)
-  if (!token) {
-    return null
-  }
-  return { ref: refString, token, host: accountHostForRef(parsed) }
-}
-
-function accountHostForRef(parsed: GithubAccountRef): string {
-  return parsed.kind === 'gh-cli'
-    ? parsed.host
-    : (getPatAccountsSource?.().find((account) => account.id === parsed.id)?.host ?? 'github.com')
 }
 
 // ── commit identity resolution + cache ───────────────────────────────
@@ -185,24 +190,22 @@ export type GithubAccountCommitIdentity = { name: string; email: string }
 
 const identityCache = new Map<string, GithubAccountCommitIdentity>()
 const identityInFlight = new Map<string, Promise<GithubAccountCommitIdentity | null>>()
-// Why: the same `gh api user` profile fetch yields the login; PAT pins need it for branch prefixes.
+// The same `gh api user` profile fetch yields the login; PAT pins need it for branch prefixes.
 const loginCache = new Map<string, string>()
 
 async function fetchAccountCommitIdentity(
   refString: string
 ): Promise<GithubAccountCommitIdentity | null> {
   const parsed = parseGithubAccountRef(refString)
-  if (!parsed || !ghTokenExec) {
+  const token = parsed ? await resolveGithubAccountToken(refString) : null
+  if (!parsed || !token) {
     return null
   }
-  const token = await resolveGithubAccountToken(refString)
-  if (!token) {
-    return null
-  }
+  const host = accountHostForRef(parsed)
   try {
-    const { stdout } = await ghTokenExec(['api', '--hostname', accountHostForRef(parsed), 'user'], {
+    const { stdout } = await ghExecFileAsync(['api', '--hostname', host, 'user'], {
       skipAccountEnv: true,
-      env: { ...process.env, GH_TOKEN: token }
+      env: { ...process.env, [ghTokenEnvVarForHost(host)]: token }
     })
     const user = JSON.parse(stdout) as {
       login?: unknown
@@ -216,8 +219,7 @@ async function fetchAccountCommitIdentity(
     }
     loginCache.set(refString, login)
     const name = typeof user.name === 'string' && user.name.trim() ? user.name.trim() : login
-    // Why: the id+login noreply form is the one GitHub maps to accounts created
-    // after 2017; a public profile email wins when the user exposes one.
+    // GitHub maps the id+login noreply form to accounts created after 2017.
     const email =
       typeof user.email === 'string' && user.email
         ? user.email
@@ -226,7 +228,7 @@ async function fetchAccountCommitIdentity(
           : `${login}@users.noreply.github.com`
     return { name, email }
   } catch {
-    // gh missing or API unreachable — commits fall back to the repo's git config.
+    // gh missing or API unreachable: commits use the repo's git config.
     return null
   }
 }
@@ -242,37 +244,33 @@ export async function resolveGithubAccountCommitIdentity(
   if (inFlight) {
     return inFlight
   }
-  const promise = (async () => {
-    const identity = await fetchAccountCommitIdentity(refString)
-    if (identity) {
+  const promise = fetchAccountCommitIdentity(refString)
+  identityInFlight.set(refString, promise)
+  try {
+    const identity = await promise
+    if (identity && identityInFlight.get(refString) === promise) {
       identityCache.set(refString, identity)
     }
     return identity
-  })()
-  identityInFlight.set(refString, promise)
-  try {
-    return await promise
   } finally {
-    identityInFlight.delete(refString)
+    if (identityInFlight.get(refString) === promise) {
+      identityInFlight.delete(refString)
+    }
   }
 }
 
-/** Async path for git commit-creating spawns: the pinned account's author/committer
- *  identity, or null so git falls back to the repo's configured identity. */
+/** The pinned account's author/committer identity, or null so git uses the repo's configured one. */
 export async function githubAccountCommitIdentityForCwd(
   cwd: string | undefined
 ): Promise<GithubAccountCommitIdentity | null> {
   const ref = githubAccountRefForCwd(cwd)
-  if (!ref) {
-    return null
-  }
-  return resolveGithubAccountCommitIdentity(ref)
+  return ref ? resolveGithubAccountCommitIdentity(ref) : null
 }
 
 /** The pinned account's GitHub login (branch-prefix source), or null when the project has no pin. */
 export async function githubAccountLoginForCwd(cwd: string | undefined): Promise<string | null> {
   const refString = githubAccountRefForCwd(cwd)
-  const parsed = refString ? parseGithubAccountRef(refString) : null
+  const parsed = parseGithubAccountRef(refString)
   if (!refString || !parsed) {
     return null
   }
@@ -283,7 +281,24 @@ export async function githubAccountLoginForCwd(cwd: string | undefined): Promise
   return loginCache.get(refString) ?? null
 }
 
-/** Sync path for PTY spawns: only pre-warmed identities inject (spawn cannot await). */
+// ── terminals: environment assembly is synchronous, so it reads only warm values ──
+
+const TERMINAL_ACCOUNT_WAIT_MS = 3_000
+
+/** Lets a terminal opened before its account token is warm wait for it instead of using another login. */
+export async function awaitGithubAccountTerminalToken(cwd: string | undefined): Promise<void> {
+  const ref = githubAccountRefForCwd(cwd)
+  if (!ref || tokenCache.has(ref)) {
+    return
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const waited = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, TERMINAL_ACCOUNT_WAIT_MS)
+  })
+  await Promise.race([resolveGithubAccountToken(ref), waited])
+  clearTimeout(timer)
+}
+
 export function cachedGithubAccountCommitIdentityForCwd(
   cwd: string | undefined
 ): GithubAccountCommitIdentity | null {
@@ -293,43 +308,32 @@ export function cachedGithubAccountCommitIdentityForCwd(
   }
   const cached = identityCache.get(ref)
   if (!cached) {
-    // Kick off resolution so the next spawn in this project hits the cache.
+    // The next terminal in this project hits the cache.
     void resolveGithubAccountCommitIdentity(ref)
   }
   return cached ?? null
 }
 
-/** Sync path for PTY spawns: only pre-warmed tokens inject (spawn cannot await). */
-export function cachedGithubAccountTokenForCwd(cwd: string | undefined): string | null {
-  const ref = githubAccountRefForCwd(cwd)
-  if (!ref) {
+export function cachedGithubAccountTokenForCwd(
+  cwd: string | undefined
+): { token: string; host: string } | null {
+  const refString = githubAccountRefForCwd(cwd)
+  const ref = parseGithubAccountRef(refString)
+  if (!refString || !ref) {
     return null
   }
-  const cached = tokenCache.get(ref)
-  if (!cached) {
-    // Kick off resolution so the next spawn in this project hits the cache.
-    void resolveGithubAccountToken(ref)
+  const token = tokenCache.get(refString)
+  if (!token) {
+    void resolveGithubAccountToken(refString)
+    return null
   }
-  return cached ?? null
+  return { token, host: accountHostForRef(ref) }
 }
 
-/** Resolve every pinned account's token ahead of terminal spawns. */
+/** Resolve every pinned account's token and identity ahead of terminal spawns. */
 export function prewarmGithubAccountTokens(): void {
-  if (!getReposSource) {
-    return
-  }
-  const refs = new Set<string>()
-  for (const repo of getReposSource()) {
-    if (repo.githubAccountRef) {
-      refs.add(repo.githubAccountRef)
-    }
-  }
+  const refs = new Set(reposWithEffectivePins().flatMap((repo) => repo.githubAccountRef ?? []))
   for (const ref of refs) {
-    void resolveGithubAccountToken(ref).then((token) => {
-      if (token) {
-        // Why: terminal spawns read identity synchronously; warm it with the token.
-        void resolveGithubAccountCommitIdentity(ref)
-      }
-    })
+    void resolveGithubAccountCommitIdentity(ref)
   }
 }

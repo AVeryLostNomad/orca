@@ -1,7 +1,8 @@
 import { lstat } from 'node:fs/promises'
 import { findUnityProjectRootFor } from '../../unity/unity-project-detect'
-import { windowsFsPath } from '../../wsl/wsl-unc-drive-fs-path'
-import { isENOENT } from './filesystem-path-containment'
+import { windowsFsPath } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
+import { FileWriteRefusedError } from '../../../shared/file-write/file-write-disk-precondition'
+import { isENOENT } from '../../filesystem/local-file-io/filesystem-path-containment'
 
 const META_SUFFIX = '.meta'
 
@@ -45,7 +46,9 @@ export async function renameWithUnityMetaCompanion(
     metaPath.toLowerCase() !== targetMetaPath.toLowerCase() &&
     (await pathExists(targetMetaPath))
   ) {
-    throw new Error(`'${targetMetaPath}' already exists; Unity would lose this asset's GUID.`)
+    throw new FileWriteRefusedError(
+      `'${targetMetaPath}' already exists; Unity would lose this asset's GUID.`
+    )
   }
   await rename(from, to)
   if (!metaPath) {

@@ -1,88 +1,55 @@
 import {
   diskBaselineSignatureLength,
   getDiskBaselineSignature
-} from '../../../../../../shared/disk-baseline-signature'
+} from '../../../../../../shared/file-write/disk-baseline-signature'
 import type { EditorGet, EditorSet } from '../types/editor-set-get'
+import type { WorkingDocument, WorkingDocumentId } from '../working-document'
+import { previewEditorTabsOf } from '../tabs/editor-tab-layout-owner'
 import {
-  getWorkingDocumentId,
-  type WorkingDocument,
-  type WorkingDocumentId
-} from '../working-document'
-import { openFilesWithDirtyBadges, type WorkingDocumentState } from '../working-document-state'
-import {
-  dirtyDocumentPreviewTabsOwnedByMain,
-  promoteDirtyDocumentPreviewTabs
-} from '../working-document-preview-promotion'
-import type { Tab } from '../../../../../../shared/tab-types'
-import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../../../shared/layout-owner-switch'
-import { promotePreviewTabsThroughLayoutOwner } from '../../tabs/preview-tab-promotion'
+  openFileIdsOfWorkingDocument,
+  openFilesWithDirtyBadges,
+  type FrameEditorDraftBaseline,
+  type WorkingDocumentState,
+  type WorkingDocumentViewState
+} from '../working-document-state'
+import { createWorkingDocumentMembershipActions } from './working-document-membership-actions'
 
-function removeWorkingDocumentIfUnretained(
-  documents: Record<WorkingDocumentId, WorkingDocument>,
-  memberships: Record<string, readonly WorkingDocumentId[]>,
-  id: WorkingDocumentId
-): Record<WorkingDocumentId, WorkingDocument> {
-  if (Object.values(memberships).some((ids) => ids.includes(id)) || documents[id]?.isDirty) {
-    return documents
+/** An edit keeps the preview tabs showing the document, as a double click would. */
+function keepEditedPreviews(get: EditorGet, id: WorkingDocumentId, becameDirty: boolean): void {
+  for (const fileId of openFileIdsOfWorkingDocument(get(), id)) {
+    // The first edit also keeps a preview main has yet to draw.
+    if (becameDirty || previewEditorTabsOf(get().unifiedTabsByWorktree, fileId).length > 0) {
+      get().makePreviewFilePermanent(fileId)
+    }
   }
-  const { [id]: _discarded, ...remaining } = documents
-  return remaining
+}
+
+/** Marks the frame baselines of every view of `id` as edited here, so a late frame can't undo it. */
+function frameBaselinesEditedHere(
+  state: WorkingDocumentViewState & Pick<WorkingDocumentState, 'frameEditorDraftsByFileId'>,
+  id: WorkingDocumentId
+): Partial<Pick<WorkingDocumentState, 'frameEditorDraftsByFileId'>> {
+  const baselines = state.frameEditorDraftsByFileId
+  if (!Object.values(baselines).some((baseline) => !baseline.locallyEdited)) {
+    return {}
+  }
+  let next: Record<string, FrameEditorDraftBaseline> | null = null
+  for (const fileId of openFileIdsOfWorkingDocument(state, id)) {
+    const baseline = baselines[fileId]
+    if (baseline && !baseline.locallyEdited) {
+      next ??= { ...baselines }
+      next[fileId] = { draft: baseline.draft, locallyEdited: true }
+    }
+  }
+  return next ? { frameEditorDraftsByFileId: next } : {}
 }
 
 export function createWorkingDocumentState(set: EditorSet, get: EditorGet): WorkingDocumentState {
   return {
     workingDocuments: {},
     workingDocumentIdsByTab: {},
-    retainWorkingDocument: (tabId, target) => {
-      const id = getWorkingDocumentId(target.owner, target.filePath)
-      set((state) => {
-        const currentIds = state.workingDocumentIdsByTab[tabId] ?? []
-        const hasMembership = currentIds.includes(id)
-        const current = state.workingDocuments[id]
-        const newlyRetainedAlwaysAutoSave = state.openFiles.some(
-          (file) =>
-            file.alwaysAutoSave === true &&
-            (file.id === tabId ||
-              Object.values(state.unifiedTabsByWorktree ?? {}).some((tabs) =>
-                tabs.some((tab) => tab.id === tabId && tab.entityId === file.id)
-              ))
-        )
-        const workingDocuments = current
-          ? {
-              ...state.workingDocuments,
-              [id]: {
-                ...current,
-                // Logical identity is owner+path, not workspace/provenance generation. A second
-                // retained surface refreshes its operational route without replacing content/undo.
-                target,
-                alwaysAutoSave: current.alwaysAutoSave || newlyRetainedAlwaysAutoSave
-              }
-            }
-          : {
-              ...state.workingDocuments,
-              [id]: {
-                id,
-                target,
-                content: undefined,
-                revision: 0,
-                isDirty: false,
-                loadState: 'unloaded',
-                writable: false,
-                alwaysAutoSave: newlyRetainedAlwaysAutoSave
-              }
-            }
-        const workingDocumentIdsByTab = {
-          ...state.workingDocumentIdsByTab,
-          [tabId]: hasMembership ? currentIds : [...currentIds, id]
-        }
-        return {
-          workingDocuments,
-          workingDocumentIdsByTab,
-          openFiles: openFilesWithDirtyBadges(state, workingDocuments, workingDocumentIdsByTab)
-        }
-      })
-      return id
-    },
+    frameEditorDraftsByFileId: {},
+    ...createWorkingDocumentMembershipActions(set),
     setWorkingDocumentLoadState: (id, expectedRevision, loadState, loadError) =>
       set((state) => {
         const document = state.workingDocuments[id]
@@ -101,7 +68,7 @@ export function createWorkingDocumentState(set: EditorSet, get: EditorGet): Work
           }
         }
       }),
-    acceptWorkingDocumentLoad: (id, expectedRevision, content, diskSignature) =>
+    acceptWorkingDocumentLoad: (id, expectedRevision, content, diskSignature, writable = true) =>
       set((state) => {
         const document = state.workingDocuments[id]
         if (!document || document.revision !== expectedRevision || document.isDirty) {
@@ -115,7 +82,7 @@ export function createWorkingDocumentState(set: EditorSet, get: EditorGet): Work
           isDirty: false,
           loadState: 'ready',
           loadError: undefined,
-          writable: true
+          writable
         }
         return {
           workingDocuments: { ...state.workingDocuments, [id]: next }
@@ -145,9 +112,56 @@ export function createWorkingDocumentState(set: EditorSet, get: EditorGet): Work
         }
         return {
           workingDocuments,
+          openFiles: openFilesWithDirtyBadges(state, workingDocuments),
+          ...frameBaselinesEditedHere(state, id)
+        }
+      }),
+    restoreWorkingDocumentDraft: (id, content, diskSignature) =>
+      set((state) => {
+        const document = state.workingDocuments[id]
+        if (!document) {
+          return state
+        }
+        const workingDocuments = {
+          ...state.workingDocuments,
+          [id]: {
+            ...document,
+            content,
+            revision: document.revision + 1,
+            lastKnownDiskSignature: diskSignature,
+            isDirty: true,
+            loadState: 'ready' as const,
+            loadError: undefined,
+            writable: true
+          }
+        }
+        return {
+          workingDocuments,
           openFiles: openFilesWithDirtyBadges(state, workingDocuments)
         }
       }),
+    setWorkingDocumentHeldDirty: (id, isDirty) => {
+      let endsPreview = false
+      set((state) => {
+        const document = state.workingDocuments[id]
+        if (!document || document.isDirty === isDirty) {
+          return state
+        }
+        endsPreview = isDirty
+        const workingDocuments = {
+          ...state.workingDocuments,
+          [id]: { ...document, isDirty, revision: document.revision + 1 }
+        }
+        return {
+          workingDocuments,
+          openFiles: openFilesWithDirtyBadges(state, workingDocuments),
+          ...frameBaselinesEditedHere(state, id)
+        }
+      })
+      if (endsPreview) {
+        keepEditedPreviews(get, id, true)
+      }
+    },
     setWorkingDocumentDiskBaseline: (id, diskSignature) =>
       set((state) => {
         const document = state.workingDocuments[id]
@@ -167,14 +181,14 @@ export function createWorkingDocumentState(set: EditorSet, get: EditorGet): Work
         }
       }),
     setWorkingDocumentContent: (id, content) => {
-      let promoted: Tab[] = []
+      let dirtyBefore: boolean | null = null
       set((state) => {
         const document = state.workingDocuments[id]
         if (
           !document ||
           !document.writable ||
           document.loadState !== 'ready' ||
-          document.content === content
+          (document.content === content && !document.isDirty)
         ) {
           return state
         }
@@ -187,6 +201,10 @@ export function createWorkingDocumentState(set: EditorSet, get: EditorGet): Work
           document.lastKnownDiskSignature === undefined ||
           (baselineLength !== null && baselineLength !== content.length) ||
           getDiskBaselineSignature(content) !== document.lastKnownDiskSignature
+        // The same text still settles a dirty mark held for an edit that came to nothing.
+        if (document.content === content && document.isDirty === isDirty) {
+          return state
+        }
         const workingDocuments = {
           ...state.workingDocuments,
           [id]: {
@@ -196,18 +214,15 @@ export function createWorkingDocumentState(set: EditorSet, get: EditorGet): Work
             isDirty
           }
         }
-        if (ORCA_LAYOUT_OWNER_IS_MAIN && isDirty) {
-          promoted = dirtyDocumentPreviewTabsOwnedByMain(state, id)
-        }
+        dirtyBefore = isDirty ? document.isDirty : null
         return {
           workingDocuments,
           openFiles: openFilesWithDirtyBadges(state, workingDocuments),
-          ...(isDirty ? { unifiedTabsByWorktree: promoteDirtyDocumentPreviewTabs(state, id) } : {})
+          ...frameBaselinesEditedHere(state, id)
         }
       })
-      // Switch point: main makes the edited preview tabs permanent.
-      if (promoted.length > 0) {
-        promotePreviewTabsThroughLayoutOwner(get(), set, promoted)
+      if (dirtyBefore !== null) {
+        keepEditedPreviews(get, id, !dirtyBefore)
       }
     },
     commitWorkingDocumentSave: (id, savedContent, savedSignature) =>
@@ -228,7 +243,8 @@ export function createWorkingDocumentState(set: EditorSet, get: EditorGet): Work
         const workingDocuments = { ...state.workingDocuments, [id]: next }
         return {
           workingDocuments,
-          openFiles: openFilesWithDirtyBadges(state, workingDocuments)
+          openFiles: openFilesWithDirtyBadges(state, workingDocuments),
+          ...frameBaselinesEditedHere(state, id)
         }
       }),
     setWorkingDocumentExternalState: (id, patch) =>
@@ -248,46 +264,6 @@ export function createWorkingDocumentState(set: EditorSet, get: EditorGet): Work
           return state
         }
         return { workingDocuments: { ...state.workingDocuments, [id]: next } }
-      }),
-    releaseWorkingDocumentsForTab: (tabId) =>
-      set((state) => {
-        if (!(tabId in state.workingDocumentIdsByTab)) {
-          return state
-        }
-        const { [tabId]: released, ...workingDocumentIdsByTab } = state.workingDocumentIdsByTab
-        let workingDocuments = state.workingDocuments
-        for (const id of released) {
-          workingDocuments = removeWorkingDocumentIfUnretained(
-            workingDocuments,
-            workingDocumentIdsByTab,
-            id
-          )
-        }
-        return {
-          workingDocuments,
-          workingDocumentIdsByTab,
-          openFiles: openFilesWithDirtyBadges(state, workingDocuments, workingDocumentIdsByTab)
-        }
-      }),
-    discardWorkingDocument: (id) =>
-      set((state) => {
-        const document = state.workingDocuments[id]
-        if (!document) {
-          return state
-        }
-        const workingDocuments = {
-          ...state.workingDocuments,
-          [id]: { ...document, isDirty: false }
-        }
-        const pruned = removeWorkingDocumentIfUnretained(
-          workingDocuments,
-          state.workingDocumentIdsByTab,
-          id
-        )
-        return {
-          workingDocuments: pruned,
-          openFiles: openFilesWithDirtyBadges(state, pruned)
-        }
       })
   }
 }

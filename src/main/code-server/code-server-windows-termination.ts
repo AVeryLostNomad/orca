@@ -2,7 +2,10 @@ import {
   readWindowsProcessTableFresh,
   type WindowsProcessRow
 } from '../windows/windows-process-table'
-import { terminateWindowsProcessTree, type WindowsTreeKiller } from '../windows-process-tree-kill'
+import {
+  terminateWindowsProcessTree,
+  type WindowsTreeKiller
+} from '../pty/process-retirement/windows-process-tree-kill'
 
 export type WindowsCodeServerTerminationDeps = {
   killWindowsTree?: WindowsTreeKiller

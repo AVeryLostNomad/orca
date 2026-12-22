@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Tab } from '../../../shared/tab-types'
-import type { OpenFile } from '../store/slices/editor'
-import { applyWebSessionTabsSnapshot } from './web-session-tabs-sync/snapshot-api'
+import type { Tab } from '../../../shared/workspace-layout/tab-groups/tab-types'
+import type { OpenFile } from '../store/slices/editor/types/open-file'
+import { applyWebSessionTabsSnapshot } from './web-session-tabs-sync/snapshots/snapshot-api'
 import type { WebSessionTabsSyncState } from './web-session-tabs-sync/state'
 import { getWorkingDocumentId } from '../store/slices/editor/working-document'
 import { testWorkingDocumentTarget } from '../store/slices/editor/working-document-drafts.test-fixture'
@@ -12,7 +12,7 @@ import {
   makeSnapshot,
   makeState,
   resetWebSessionTabsSyncTestState
-} from './web-session-tabs-sync-test-harness'
+} from './web-session-tabs-sync/testing/web-session-tabs-sync.test-fixture'
 
 vi.mock('../store', () => ({
   useAppStore: {

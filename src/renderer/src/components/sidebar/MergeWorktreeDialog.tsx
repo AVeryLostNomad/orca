@@ -14,26 +14,34 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { CreateFromPicker } from '@/components/repo/CreateFromPicker'
 import { useAppStore } from '@/store'
-import { useAllWorktrees } from '@/store/selectors'
-import { translate } from '@/i18n/i18n'
-import { cn } from '@/lib/utils'
-import { getRuntimeRepoBaseRefDefault } from '@/runtime/runtime-repo-client'
-import { resolveWorktreeDisplayName } from '@/lib/worktree-default-display-name'
-import { getRepoExecutionHostId } from '../../../../shared/execution-host'
-import { toWorktreeRemovalTarget } from '../../../../shared/worktree/removal'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { appStoreActions } from '@/store/actions'
+import { useAllWorktrees } from '@/store/slices/worktrees/listing/use-worktree-catalog'
+import { useTranslate } from '@/i18n/use-translate'
+import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
+import { cn } from '@/lib/class-names'
+import { getRuntimeRepoBaseRefDefault } from '@/runtime/source-control/references/runtime-repo-client'
+import { resolveWorktreeDisplayName } from '@/lib/workspace/display/worktree-default-display-name'
+import { getRepoExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import { toWorktreeRemovalTarget } from '../../../../shared/worktree/removal/removal'
 import type { WorktreeMergeMode } from '../../../../shared/worktree-merge-types'
-import { runWorktreeDeleteWithToast } from './run-worktree-delete-with-toast'
-import { blockRemovalForUnsavedFiles } from './removal-unsaved-files'
+import { runWorktreeDeleteWithToast } from './workspace-actions/deletion/run-worktree-delete-with-toast'
+import { blockRemovalForUnsavedFiles } from './workspace-actions/deletion/removal-unsaved-files'
 
 /** Land a worktree's branch on a target branch, then remove the worktree unless the user keeps it. */
 const MergeWorktreeDialog = React.memo(function MergeWorktreeDialog() {
+  const t = useTranslate()
+  useUiLanguageRevision()
   const checkboxId = useId()
-  const activeModal = useAppStore((s) => s.activeModal)
-  const modalData = useAppStore((s) => s.modalData)
-  const closeModal = useAppStore((s) => s.closeModal)
-  const updateSettings = useAppStore((s) => s.updateSettings)
-  const keepPreference = useAppStore((s) => s.settings?.keepWorktreeAfterMerge === true)
-  const repos = useAppStore((s) => s.repos)
+  const activeModal = useAppStoreKey('activeModal')
+  const modalData = useAppStoreKey('modalData')
+  const closeModal = appStoreActions.closeModal
+  const updateSettings = appStoreActions.updateSettings
+  const keepPreference = useAppStoreKey(
+    'settings',
+    (settings) => settings?.keepWorktreeAfterMerge === true
+  )
+  const repos = useAppStoreKey('repos')
   const allWorktrees = useAllWorktrees()
 
   const isOpen = activeModal === 'merge-worktree'
@@ -106,7 +114,7 @@ const MergeWorktreeDialog = React.memo(function MergeWorktreeDialog() {
         mode
       })
       toast.success(
-        translate(
+        t(
           'auto.components.sidebar.MergeWorktreeDialog.merged',
           'Merged {{value0}} into {{value1}}',
           {
@@ -155,12 +163,12 @@ const MergeWorktreeDialog = React.memo(function MergeWorktreeDialog() {
         <DialogHeader>
           <DialogTitle className="text-sm">
             {mode === 'merge'
-              ? translate(
+              ? t(
                   'auto.components.sidebar.MergeWorktreeDialog.mergeTitle',
                   'Merge {{value0}} into…',
                   { value0: sourceBranch }
                 )
-              : translate(
+              : t(
                   'auto.components.sidebar.MergeWorktreeDialog.rebaseTitle',
                   'Rebase {{value0}} onto…',
                   { value0: sourceBranch }
@@ -168,11 +176,11 @@ const MergeWorktreeDialog = React.memo(function MergeWorktreeDialog() {
           </DialogTitle>
           <DialogDescription className="text-xs">
             {mode === 'merge'
-              ? translate(
+              ? t(
                   'auto.components.sidebar.MergeWorktreeDialog.mergeDescription',
                   'Merges this branch into the target branch locally. Nothing is pushed.'
                 )
-              : translate(
+              : t(
                   'auto.components.sidebar.MergeWorktreeDialog.rebaseDescription',
                   'Rebases this branch onto the target, then fast-forwards the target to it. Nothing is pushed.'
                 )}
@@ -180,19 +188,13 @@ const MergeWorktreeDialog = React.memo(function MergeWorktreeDialog() {
         </DialogHeader>
 
         <div className="flex gap-2">
-          {modeButton(
-            'merge',
-            translate('auto.components.sidebar.MergeWorktreeDialog.merge', 'Merge')
-          )}
-          {modeButton(
-            'rebase',
-            translate('auto.components.sidebar.MergeWorktreeDialog.rebase', 'Rebase')
-          )}
+          {modeButton('merge', t('auto.components.sidebar.MergeWorktreeDialog.merge', 'Merge'))}
+          {modeButton('rebase', t('auto.components.sidebar.MergeWorktreeDialog.rebase', 'Rebase'))}
         </div>
 
         <div className="flex flex-col gap-1.5">
           <span className="text-xs text-muted-foreground">
-            {translate('auto.components.sidebar.MergeWorktreeDialog.targetBranch', 'Target branch')}
+            {t('auto.components.sidebar.MergeWorktreeDialog.targetBranch', 'Target branch')}
           </span>
           <CreateFromPicker
             repoId={repo.id}
@@ -212,7 +214,7 @@ const MergeWorktreeDialog = React.memo(function MergeWorktreeDialog() {
             onCheckedChange={(checked) => setKeepWorktree(checked === true)}
           />
           <Label htmlFor={checkboxId} className="text-xs font-normal text-muted-foreground">
-            {translate(
+            {t(
               'auto.components.sidebar.MergeWorktreeDialog.keepWorktree',
               'Keep worktree after merging'
             )}
@@ -230,7 +232,7 @@ const MergeWorktreeDialog = React.memo(function MergeWorktreeDialog() {
 
         <DialogFooter className="gap-2">
           <Button type="button" variant="outline" size="sm" disabled={busy} onClick={closeModal}>
-            {translate('auto.components.sidebar.MergeWorktreeDialog.cancel', 'Cancel')}
+            {t('auto.components.sidebar.MergeWorktreeDialog.cancel', 'Cancel')}
           </Button>
           <Button
             type="button"
@@ -241,14 +243,14 @@ const MergeWorktreeDialog = React.memo(function MergeWorktreeDialog() {
             {busy ? <Loader2 className={cn('size-3.5 animate-spin')} /> : null}
             {keepWorktree
               ? mode === 'merge'
-                ? translate('auto.components.sidebar.MergeWorktreeDialog.confirmMerge', 'Merge')
-                : translate('auto.components.sidebar.MergeWorktreeDialog.confirmRebase', 'Rebase')
+                ? t('auto.components.sidebar.MergeWorktreeDialog.confirmMerge', 'Merge')
+                : t('auto.components.sidebar.MergeWorktreeDialog.confirmRebase', 'Rebase')
               : mode === 'merge'
-                ? translate(
+                ? t(
                     'auto.components.sidebar.MergeWorktreeDialog.confirmMergeAndRemove',
                     'Merge & remove worktree'
                   )
-                : translate(
+                : t(
                     'auto.components.sidebar.MergeWorktreeDialog.confirmRebaseAndRemove',
                     'Rebase & remove worktree'
                   )}

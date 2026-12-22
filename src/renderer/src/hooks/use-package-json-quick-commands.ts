@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAppStore } from '@/store'
-import { useKnownWorktreeById, useWorktreesForRepo } from '@/store/selectors'
+import { useWorktreeById } from '@/store/workspaces/selection/use-selected-worktree'
+import { useWorktreesForRepo } from '@/store/slices/worktrees/listing/use-worktree-catalog'
 import { joinPath } from '@/lib/path'
-import { getNestedWorktreeExcludePaths } from '@/components/quick-open-nested-worktrees'
+import { getNestedWorktreeExcludePaths } from '@/components/file-actions/quick-open/quick-open-nested-worktrees'
 import {
   getFileExplorerOperationOwner,
   getFileExplorerOperationRoute
-} from '@/components/right-sidebar/file-explorer-operation-owner'
-import { listRuntimeFiles } from '@/runtime/runtime-file-search-client'
-import { readRuntimeFileContent } from '@/runtime/runtime-file-read-client'
-import type { RuntimeFileOperationArgs } from '@/runtime/runtime-file-client-types'
-import { getExecutionHostIdForWorktree } from '@/lib/worktree-runtime-owner'
+} from '@/components/right-sidebar/file-explorer/navigation/file-explorer-operation-owner'
+import { listRuntimeFiles } from '@/runtime/files/search/runtime-file-search-client'
+import { readRuntimeFileContent } from '@/runtime/files/reads/runtime-file-read-client'
+import type { RuntimeFileOperationArgs } from '@/runtime/files/runtime-file-client-types'
+import { getExecutionHostIdForWorktree } from '@/lib/workspace/ownership/worktree-runtime-owner'
 import {
   buildLockfileManagerIndex,
   buildPackageScriptQuickCommands,
@@ -22,7 +23,7 @@ import {
 import {
   getHostedTerminalQuickCommandKey,
   type HostedTerminalQuickCommand
-} from '@/hooks/use-terminal-quick-command-hosts'
+} from '@/lib/terminal/quick-commands/use-terminal-quick-command-hosts'
 
 // Bound the work for very large monorepos; scripts past this many packages are skipped.
 const MAX_PACKAGE_JSON_FILES = 40
@@ -126,7 +127,7 @@ export function usePackageJsonQuickCommands(
   worktreeId: string,
   enabled = true
 ): { commands: HostedTerminalQuickCommand[]; refresh: () => void } {
-  const worktree = useKnownWorktreeById(enabled ? worktreeId : null)
+  const worktree = useWorktreeById(enabled ? worktreeId : null)
   const worktreePath = worktree?.path ?? null
   const repoWorktrees = useWorktreesForRepo(worktree?.repoId ?? null)
   const [commands, setCommands] = useState<HostedTerminalQuickCommand[]>(
@@ -134,7 +135,10 @@ export function usePackageJsonQuickCommands(
   )
   const [refreshToken, setRefreshToken] = useState(0)
   const repoWorktreesRef = useRef(repoWorktrees)
-  repoWorktreesRef.current = repoWorktrees
+  // Declared before the scan effect so the scan reads this commit's list.
+  useEffect(() => {
+    repoWorktreesRef.current = repoWorktrees
+  }, [repoWorktrees])
 
   useEffect(() => {
     setCommands(cache.get(worktreeId) ?? EMPTY)

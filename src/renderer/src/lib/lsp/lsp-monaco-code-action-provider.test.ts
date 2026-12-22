@@ -30,7 +30,7 @@ afterEach(() => {
 
 describe('LSP Monaco code actions', () => {
   it('drops an action response that arrives after the model changes', async () => {
-    model = monaco.editor.createModel('const value = 1\n', 'typescript')
+    model = monaco.editor.createModel('const value = 1\n', 'plaintext')
     const session: LspWorkspaceSession = {
       serverId: 'typescript',
       rootPath: '/repo',

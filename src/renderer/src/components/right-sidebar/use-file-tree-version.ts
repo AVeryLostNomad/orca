@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { FileTreeModelLike } from './use-file-explorer-tree-model'
+import type { FileTreeModelLike } from './file-tree-model-like'
 
 /**
  * Re-render signal for @pierre/trees models: bumps a counter (one per frame)

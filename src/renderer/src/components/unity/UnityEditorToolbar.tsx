@@ -17,9 +17,10 @@ import {
   TriangleAlert
 } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
-import { useAppStore } from '@/store'
-import { cn } from '@/lib/utils'
-import { isPairedWebClientWindow } from '@/lib/desktop-window-chrome'
+import { useTranslate } from '@/i18n/use-translate'
+import { useAppStoreFields } from '@/store/use-app-store-keys'
+import { cn } from '@/lib/class-names'
+import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -28,7 +29,7 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { NativeChatPendingIcon } from '@/components/native-chat/NativeChatPendingIcon'
+import { NativeChatPendingIcon } from '@/components/native-chat/queue/NativeChatPendingIcon'
 import type { UnityEditorAction } from '../../../../shared/unity-types'
 import { useActiveUnityProject, type ActiveUnityProject } from './unity-workbench-store'
 import {
@@ -55,7 +56,8 @@ export function UnityEditorToolbar({
 }: {
   worktreeId: string
 }): React.JSX.Element | null {
-  const visible = useAppStore(
+  const visible = useAppStoreFields(
+    ['activeView', 'activeWorktreeId'],
     (s) => s.activeView === 'terminal' && s.activeWorktreeId === worktreeId
   )
   return visible && !isPairedWebClientWindow() ? <ActiveUnityEditorToolbar /> : null
@@ -113,6 +115,7 @@ const ROOT_CLASS = 'ml-1 flex shrink-0 items-center gap-0.5'
 const NO_DRAG_STYLE = { WebkitAppRegion: 'no-drag' } as React.CSSProperties
 
 function UnityCliMissingButton(): React.JSX.Element {
+  const t = useTranslate()
   return (
     <button
       type="button"
@@ -120,7 +123,7 @@ function UnityCliMissingButton(): React.JSX.Element {
       className={LABELED_BUTTON_CLASS}
     >
       <CircleAlert className="size-3.5" />
-      {translate('auto.components.unity.UnityEditorToolbar.cliMissing', 'Unity CLI not installed')}
+      {t('auto.components.unity.UnityEditorToolbar.cliMissing', 'Unity CLI not installed')}
     </button>
   )
 }
@@ -151,6 +154,7 @@ export function UnityEditorToolbarView({
 }: {
   project: ActiveUnityProject
 }): React.JSX.Element {
+  const t = useTranslate()
   const { projectRoot, info, editorState, pipelineStatus, cliStatus } = project
   const [pending, setPending] = useState<ReadonlySet<ToolbarControl>>(NO_PENDING)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -185,7 +189,7 @@ export function UnityEditorToolbarView({
   const disconnected = connectedState === null
   const version = connectedState?.editorVersion ?? info?.editorVersion ?? null
   const status = statusText(project)
-  const projectFilesMissingLabel = translate(
+  const projectFilesMissingLabel = t(
     'auto.components.unity.UnityEditorToolbar.projectFilesMissing',
     'Project files missing — Regenerate'
   )
@@ -244,7 +248,7 @@ export function UnityEditorToolbarView({
       {TOOLBAR_DIVIDER}
       {inPlayMode ? (
         <ToolbarIconButton
-          label={translate('auto.components.unity.UnityEditorToolbar.stop', 'Stop')}
+          label={t('auto.components.unity.UnityEditorToolbar.stop', 'Stop')}
           pending={pending.has('stop')}
           disabled={disconnected}
           pressed
@@ -254,7 +258,7 @@ export function UnityEditorToolbarView({
         </ToolbarIconButton>
       ) : (
         <ToolbarIconButton
-          label={translate('auto.components.unity.UnityEditorToolbar.play', 'Play')}
+          label={t('auto.components.unity.UnityEditorToolbar.play', 'Play')}
           pending={pending.has('play')}
           disabled={disconnected || playMode === 'unknown'}
           onClick={() => runAction('play')}
@@ -266,8 +270,8 @@ export function UnityEditorToolbarView({
       <ToolbarIconButton
         label={
           playMode === 'paused'
-            ? translate('auto.components.unity.UnityEditorToolbar.resume', 'Resume')
-            : translate('auto.components.unity.UnityEditorToolbar.pause', 'Pause')
+            ? t('auto.components.unity.UnityEditorToolbar.resume', 'Resume')
+            : t('auto.components.unity.UnityEditorToolbar.pause', 'Pause')
         }
         pending={pending.has('pause')}
         disabled={!inPlayMode}
@@ -277,7 +281,7 @@ export function UnityEditorToolbarView({
         <Pause className="size-3.5" />
       </ToolbarIconButton>
       <ToolbarIconButton
-        label={translate('auto.components.unity.UnityEditorToolbar.step', 'Step')}
+        label={t('auto.components.unity.UnityEditorToolbar.step', 'Step')}
         pending={pending.has('step')}
         disabled={!inPlayMode}
         onClick={() => runAction('step')}
@@ -286,7 +290,7 @@ export function UnityEditorToolbarView({
       </ToolbarIconButton>
       {TOOLBAR_DIVIDER}
       <ToolbarIconButton
-        label={translate('auto.components.unity.UnityEditorToolbar.refresh', 'Refresh assets')}
+        label={t('auto.components.unity.UnityEditorToolbar.refresh', 'Refresh assets')}
         pending={pending.has('refresh')}
         disabled={disconnected}
         onClick={() => runAction('refresh')}
@@ -294,7 +298,7 @@ export function UnityEditorToolbarView({
         <RefreshCw className="size-3.5" />
       </ToolbarIconButton>
       <ToolbarIconButton
-        label={translate('auto.components.unity.UnityEditorToolbar.recompile', 'Recompile scripts')}
+        label={t('auto.components.unity.UnityEditorToolbar.recompile', 'Recompile scripts')}
         pending={pending.has('recompile')}
         disabled={disconnected}
         onClick={() => runAction('recompile')}
@@ -307,7 +311,7 @@ export function UnityEditorToolbarView({
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                aria-label={translate(
+                aria-label={t(
                   'auto.components.unity.UnityEditorToolbar.moreActions',
                   'More Unity actions'
                 )}
@@ -323,21 +327,15 @@ export function UnityEditorToolbarView({
               onSelect={() => runAction('regenerate-project-files')}
             >
               <FileCode2 className="size-4" />
-              {translate(
-                'auto.components.unity.UnityEditorToolbar.regenerate',
-                'Regenerate project files'
-              )}
+              {t('auto.components.unity.UnityEditorToolbar.regenerate', 'Regenerate project files')}
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => revealUnityPanel('console')}>
               <SquareTerminal className="size-4" />
-              {translate(
-                'auto.components.unity.UnityEditorToolbar.openConsole',
-                'Open Unity console'
-              )}
+              {t('auto.components.unity.UnityEditorToolbar.openConsole', 'Open Unity console')}
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => revealUnityPanel('tests')}>
               <FlaskConical className="size-4" />
-              {translate('auto.components.unity.UnityEditorToolbar.runTests', 'Run tests')}
+              {t('auto.components.unity.UnityEditorToolbar.runTests', 'Run tests')}
             </DropdownMenuItem>
             {disconnected ||
             info?.pipelinePackage.installed === false ||
@@ -352,7 +350,7 @@ export function UnityEditorToolbarView({
                 }
               >
                 <ExternalLink className="size-4" />
-                {translate('auto.components.unity.UnityEditorToolbar.openInUnity', 'Open in Unity')}
+                {t('auto.components.unity.UnityEditorToolbar.openInUnity', 'Open in Unity')}
               </DropdownMenuItem>
             ) : null}
             {info?.pipelinePackage.installed === false ? (
@@ -365,7 +363,7 @@ export function UnityEditorToolbarView({
                 }
               >
                 <Download className="size-4" />
-                {translate(
+                {t(
                   'auto.components.unity.UnityEditorToolbar.installPipeline',
                   'Install Unity Pipeline'
                 )}
@@ -381,7 +379,7 @@ export function UnityEditorToolbarView({
                 }
               >
                 <CircleArrowUp className="size-4" />
-                {translate(
+                {t(
                   'auto.components.unity.UnityEditorToolbar.updatePipeline',
                   'Update Unity Pipeline'
                 )}
@@ -390,7 +388,7 @@ export function UnityEditorToolbarView({
           </DropdownMenuContent>
         </DropdownMenu>
         <TooltipContent side="bottom" sideOffset={6}>
-          {translate('auto.components.unity.UnityEditorToolbar.moreActions', 'More Unity actions')}
+          {t('auto.components.unity.UnityEditorToolbar.moreActions', 'More Unity actions')}
         </TooltipContent>
       </Tooltip>
     </div>

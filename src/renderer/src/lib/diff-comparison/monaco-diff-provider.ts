@@ -17,6 +17,7 @@ import {
 } from './comparison-client'
 import type { ComparisonInput, SerializedLineChange, SerializedRange } from './comparison-types'
 import { useAppStore } from '@/store'
+import { subscribeAppStoreKeys } from '@/store/use-app-store-keys'
 import { getMonacoModelSnapshot, type SnapshotTextModel } from '../monaco-model-snapshot'
 
 type MonacoTextModel = SnapshotTextModel & {
@@ -65,10 +66,9 @@ function ensurePreferenceSubscription(): void {
   }
   hasWhitespacePreferenceSubscription = true
   showWhitespace = useAppStore.getState().settings?.diffShowWhitespace === true
-  useAppStore.subscribe((state, previousState) => {
-    const next = state.settings?.diffShowWhitespace === true
-    const previous = previousState.settings?.diffShowWhitespace === true
-    if (next === previous) {
+  subscribeAppStoreKeys(['settings'], () => {
+    const next = useAppStore.getState().settings?.diffShowWhitespace === true
+    if (next === showWhitespace) {
       return
     }
     showWhitespace = next

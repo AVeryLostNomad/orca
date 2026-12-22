@@ -1,7 +1,7 @@
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store'
-import { errorMessage } from '../../../../shared/error-message'
+import { errorMessage } from '../../../../shared/errors/error-message'
 import type { UnityEditorAction, UnityEditorActionResult } from '../../../../shared/unity-types'
 import {
   refreshUnityEditorState,

@@ -1,6 +1,6 @@
 import type { AppState } from '../../../types'
-import type { EditorFileOperationProvenance } from '@/lib/editor-file-operation-owner'
-import type { ExecutionHostId } from '../../../../../../shared/execution-host'
+import type { EditorFileOperationProvenance } from '@/lib/editor/file-operations/editor-file-operation-provenance'
+import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import type { OpenFile } from '../types/open-file'
 import {
   buildWorkingDocumentTarget,

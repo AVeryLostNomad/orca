@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { create } from 'zustand'
-import { createRightSidebarState, type RightSidebarState } from './right-sidebar-state'
+import {
+  createRightSidebarState,
+  type RightSidebarState
+} from '../../right-sidebar/right-sidebar-state'
 import type { EditorGet, EditorSet } from '../types/editor-set-get'
 
 function createStore() {

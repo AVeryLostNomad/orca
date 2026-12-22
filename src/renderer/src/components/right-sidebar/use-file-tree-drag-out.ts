@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useLayoutEffect, useRef } from 'react'
 import type React from 'react'
 import { treePathToAbsolute } from './file-explorer-tree-relative-paths'
 import {
@@ -6,10 +6,10 @@ import {
   WORKSPACE_FILE_PATH_MIME,
   WORKSPACE_FILE_PATHS_MIME,
   writeWorkspaceFileDragSourceIfResolved
-} from '@/lib/workspace-file-drag'
+} from '@/lib/files/drop/workspace-file-drag'
 import { resolveFileTreeRowFromEvent } from './use-file-tree-activation'
-import { getFileExplorerOperationExecutionHostId } from './file-explorer-operation-owner'
-import type { FileExplorerOperationOwner } from './file-explorer-types'
+import { getFileExplorerOperationExecutionHostId } from './file-explorer/navigation/file-explorer-operation-owner'
+import type { FileExplorerOperationOwner } from './file-explorer/tree/file-explorer-types'
 
 type UseFileTreeDragOutParams = {
   activeWorktreeId: string | null
@@ -41,7 +41,9 @@ export function useFileTreeDragOut({
 }: UseFileTreeDragOutParams): UseFileTreeDragOutResult {
   const draggingRef = useRef(false)
   const selectedPathsRef = useRef(selectedPaths)
-  selectedPathsRef.current = selectedPaths
+  useLayoutEffect(() => {
+    selectedPathsRef.current = selectedPaths
+  })
 
   const handleDragStartCapture = useCallback(
     (event: React.DragEvent<HTMLDivElement>) => {

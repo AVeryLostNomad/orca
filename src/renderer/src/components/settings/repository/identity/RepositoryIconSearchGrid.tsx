@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Loader2, Search } from 'lucide-react'
-import type { FontAwesomeIconStyle, RepoIcon } from '../../../../../../shared/repo-icon'
+import type {
+  FontAwesomeIconStyle,
+  RepoIcon
+} from '../../../../../../shared/repository/appearance/repo-icon'
 import { Button } from '../../../ui/button'
 import { Input } from '../../../ui/input'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../../ui/tooltip'
@@ -12,6 +15,7 @@ import {
   type FontAwesomeIconEntry
 } from '../../../repo/font-awesome-icon-catalog'
 import { translate } from '@/i18n/i18n'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 
 const MAX_SEARCH_RESULTS = 120
 
@@ -31,6 +35,8 @@ export function RepositoryIconSearchGrid({
   selectedFontAwesome: FontAwesomeSelection | null
   onSetIcon: (repoIcon: RepoIcon | null) => void
 }): React.JSX.Element {
+  const t = useTranslate()
+  const intlLocale = useIntlLocale()
   const [query, setQuery] = useState('')
   const [catalog, setCatalog] = useState<CatalogState>({ status: 'loading' })
   const [loadAttempt, setLoadAttempt] = useState(0)
@@ -71,11 +77,11 @@ export function RepositoryIconSearchGrid({
         <Input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder={translate(
+          placeholder={t(
             'auto.components.settings.RepositoryIconSearchGrid.searchPlaceholder',
             'Search Font Awesome icons…'
           )}
-          aria-label={translate(
+          aria-label={t(
             'auto.components.settings.RepositoryIconSearchGrid.searchLabel',
             'Search icons'
           )}
@@ -121,12 +127,12 @@ export function RepositoryIconSearchGrid({
           </div>
           <p className="text-xs text-muted-foreground">
             {catalog.status === 'ready'
-              ? translate(
+              ? t(
                   'auto.components.settings.RepositoryIconSearchGrid.searchHint',
                   'Search to browse {{value0}} Font Awesome Free icons.',
-                  { value0: catalogSize.toLocaleString() }
+                  { value0: catalogSize.toLocaleString(intlLocale) }
                 )
-              : translate(
+              : t(
                   'auto.components.settings.RepositoryIconSearchGrid.searchHintLoading',
                   'Search to browse the full Font Awesome Free set.'
                 )}
@@ -152,11 +158,12 @@ function FontAwesomeSearchResults({
   onRetry: () => void
   onSetIcon: (repoIcon: RepoIcon | null) => void
 }): React.JSX.Element {
+  const t = useTranslate()
   if (catalog.status === 'loading') {
     return (
       <div className="flex h-24 items-center justify-center gap-2 text-xs text-muted-foreground">
         <Loader2 className="size-4 animate-spin" />
-        {translate(
+        {t(
           'auto.components.settings.RepositoryIconSearchGrid.loading',
           'Loading Font Awesome icons…'
         )}
@@ -166,12 +173,12 @@ function FontAwesomeSearchResults({
   if (catalog.status === 'error') {
     return (
       <div className="flex h-24 flex-col items-center justify-center gap-2 text-xs text-muted-foreground">
-        {translate(
+        {t(
           'auto.components.settings.RepositoryIconSearchGrid.loadFailed',
           "Couldn't load Font Awesome icons."
         )}
         <Button type="button" variant="outline" size="sm" onClick={onRetry}>
-          {translate('auto.components.settings.RepositoryIconSearchGrid.retry', 'Retry')}
+          {t('auto.components.settings.RepositoryIconSearchGrid.retry', 'Retry')}
         </Button>
       </div>
     )
@@ -179,7 +186,7 @@ function FontAwesomeSearchResults({
   if (results.length === 0) {
     return (
       <p className="py-6 text-center text-xs text-muted-foreground">
-        {translate(
+        {t(
           'auto.components.settings.RepositoryIconSearchGrid.noResults',
           'No icons match “{{value0}}”.',
           { value0: query }
@@ -205,7 +212,7 @@ function FontAwesomeSearchResults({
       </div>
       {results.length >= MAX_SEARCH_RESULTS ? (
         <p className="text-[11px] text-muted-foreground">
-          {translate(
+          {t(
             'auto.components.settings.RepositoryIconSearchGrid.truncated',
             'Showing the first {{value0}} matches. Refine your search to see more.',
             { value0: MAX_SEARCH_RESULTS }
@@ -227,6 +234,7 @@ function IconTile({
   onClick: () => void
   children: React.ReactNode
 }): React.JSX.Element {
+  const t = useTranslate()
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -237,7 +245,7 @@ function IconTile({
           className="size-8"
           onClick={onClick}
           aria-pressed={selected}
-          aria-label={translate(
+          aria-label={t(
             'auto.components.settings.RepositoryIconSearchGrid.useIcon',
             'Use {{value0}} icon',
             { value0: label }

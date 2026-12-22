@@ -7,6 +7,7 @@ const EMPTY: QuickAiMatchCounts = {
   openTabs: 0,
   middle: 0,
   projectTargets: 0,
+  extras: 0,
   files: 0
 }
 

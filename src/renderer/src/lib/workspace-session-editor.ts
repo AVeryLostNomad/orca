@@ -1,19 +1,24 @@
-import type { WorkspaceVisibleTabType } from '../../../shared/tab-types'
+import type { WorkspaceVisibleTabType } from '../../../shared/workspace-layout/tab-groups/tab-types'
 import type {
   PersistedOpenFile,
   WorkspaceSessionState
-} from '../../../shared/workspace-session-state-types'
-import type { OpenFile } from '../store/slices/editor'
+} from '../../../shared/workspace-session/workspace-session-state-types'
+import type { OpenFile } from '../store/slices/editor/types/open-file'
 import type { AppState } from '../store/types'
 import { getWorkingDocumentForFile } from '../store/slices/editor/working-document-state'
-import type { WorkingDocument, WorkingDocumentId } from '../store/slices/editor/working-document'
+import { filterPersistedActiveTabTypes } from './workspace/persistence/workspace-session-editor-filters'
+import {
+  withStrandedEditorDrafts,
+  type StrandedEditorDrafts
+} from './workspace/persistence/stranded-editor-drafts'
+import type { WorkingDocument } from '../store/slices/editor/working-document'
 
 type WorkingDocumentPersistenceState = Pick<
   AppState,
   'workingDocuments' | 'workingDocumentIdsByTab' | 'unifiedTabsByWorktree'
 >
 
-function persistedFileFromDocument(document: WorkingDocument): PersistedOpenFile {
+export function persistedFileFromDocument(document: WorkingDocument): PersistedOpenFile {
   const { target } = document
   return {
     filePath: target.filePath,
@@ -43,6 +48,8 @@ function persistedFileFromOpenFile(file: OpenFile): PersistedOpenFile {
     isPreview: file.isPreview || undefined,
     runtimeEnvironmentId: file.runtimeEnvironmentId,
     externalSshTargetId: file.externalSshTargetId,
+    isUntitled: file.isUntitled || undefined,
+    deleteUntouchedOnClose: file.isUntitled ? file.deleteUntouchedOnClose : undefined,
     ...(file.operationProvenance?.generation.route.executionHostId
       ? { executionHostId: file.operationProvenance.generation.route.executionHostId }
       : {}),
@@ -62,6 +69,25 @@ function documentForEditFile(
   return getWorkingDocumentForFile(persistence, file.id)
 }
 
+/** Unsaved documents no edit file shows: their text was edited only in a diff. */
+export function unsavedDocumentsWithoutEditFile(
+  openFiles: readonly OpenFile[],
+  persistence: WorkingDocumentPersistenceState
+): WorkingDocument[] {
+  const unsaved = Object.values(persistence.workingDocuments).filter(
+    (document) => document.isDirty && document.writable && document.content !== undefined
+  )
+  if (unsaved.length === 0) {
+    return unsaved
+  }
+  const shown = new Set(
+    openFiles.flatMap((file) =>
+      file.mode === 'edit' ? (documentForEditFile(file, persistence)?.id ?? []) : []
+    )
+  )
+  return unsaved.filter((document) => !shown.has(document.id))
+}
+
 /** Builds editor session state from canonical documents. Diff containers remain transient, but a
  * dirty document retained only by one is recovered as one ordinary editable file on restart. */
 export function buildEditorSessionData(
@@ -69,7 +95,8 @@ export function buildEditorSessionData(
   persistence: WorkingDocumentPersistenceState,
   markdownFrontmatterVisible: Record<string, boolean>,
   activeFileIdByWorktree: Record<string, string | null>,
-  activeTabTypeByWorktree: Record<string, WorkspaceVisibleTabType>
+  activeTabTypeByWorktree: Record<string, WorkspaceVisibleTabType>,
+  strandedEditorDrafts: StrandedEditorDrafts = {}
 ): Pick<
   WorkspaceSessionState,
   | 'openFilesByWorktree'
@@ -79,7 +106,6 @@ export function buildEditorSessionData(
 > {
   const byWorktree: Record<string, PersistedOpenFile[]> = {}
   const editFileIdsByWorktree: Record<string, Set<string>> = {}
-  const documentsRetainedByEditTab = new Set<WorkingDocumentId>()
 
   for (const file of openFiles) {
     if (file.mode !== 'edit') {
@@ -87,6 +113,8 @@ export function buildEditorSessionData(
     }
     const document = documentForEditFile(file, persistence)
     const persistedFile: PersistedOpenFile = {
+      // The tab's own flags (preview, scratch, notes, untitled) live on the file, its text on the document.
+      ...persistedFileFromOpenFile(file),
       ...(document
         ? {
             ...persistedFileFromDocument(document),
@@ -94,7 +122,7 @@ export function buildEditorSessionData(
             worktreeId: file.worktreeId,
             relativePath: file.relativePath
           }
-        : persistedFileFromOpenFile(file)),
+        : {}),
       ...(file.mirroredFromRuntimeSession === true ? { mirroredFromRuntimeSession: true } : {})
     }
     const worktreeFiles =
@@ -103,31 +131,26 @@ export function buildEditorSessionData(
     const fileIds =
       editFileIdsByWorktree[file.worktreeId] ?? (editFileIdsByWorktree[file.worktreeId] = new Set())
     fileIds.add(file.id)
-    if (document) {
-      documentsRetainedByEditTab.add(document.id)
-    }
   }
 
   // A diff or combined tab is intentionally not restored. Its dirty document is, so a crash never
   // drops work merely because the only visible owner was a transient comparison surface.
-  for (const document of Object.values(persistence.workingDocuments)) {
-    if (
-      !document.isDirty ||
-      !document.writable ||
-      document.content === undefined ||
-      documentsRetainedByEditTab.has(document.id)
-    ) {
-      continue
-    }
+  for (const document of unsavedDocumentsWithoutEditFile(openFiles, persistence)) {
     const persistedFile = persistedFileFromDocument(document)
     const worktreeFiles =
       byWorktree[persistedFile.worktreeId] ?? (byWorktree[persistedFile.worktreeId] = [])
     worktreeFiles.push(persistedFile)
   }
 
+  const restorablePrFileIds = new Set(
+    openFiles.filter((file) => file.mode === 'pull-request').map((file) => file.id)
+  )
   const activeFileEntries: [string, string][] = []
   for (const [worktreeId, fileId] of Object.entries(activeFileIdByWorktree)) {
-    if (fileId && editFileIdsByWorktree[worktreeId]?.has(fileId)) {
+    if (
+      fileId &&
+      (editFileIdsByWorktree[worktreeId]?.has(fileId) || restorablePrFileIds.has(fileId))
+    ) {
       activeFileEntries.push([worktreeId, fileId])
     }
   }
@@ -136,16 +159,10 @@ export function buildEditorSessionData(
     string
   >
 
-  const activeTabTypeEntries: [string, WorkspaceVisibleTabType][] = []
-  for (const [worktreeId, tabType] of Object.entries(activeTabTypeByWorktree)) {
-    if (tabType !== 'editor' || persistedActiveFileIdByWorktree[worktreeId]) {
-      activeTabTypeEntries.push([worktreeId, tabType])
-    }
-  }
-  const persistedActiveTabTypeByWorktree = Object.fromEntries(activeTabTypeEntries) as Record<
-    string,
-    WorkspaceVisibleTabType
-  >
+  const persistedActiveTabTypeByWorktree = filterPersistedActiveTabTypes(
+    activeTabTypeByWorktree,
+    persistedActiveFileIdByWorktree
+  )
   const allEditFileIds = new Set(Object.values(editFileIdsByWorktree).flatMap((ids) => [...ids]))
   // Why: preserve the value so per-file hide overrides survive restart (map only carries `false`; visible is the default).
   const persistedMarkdownFrontmatterVisible = Object.fromEntries(
@@ -155,7 +172,8 @@ export function buildEditorSessionData(
   )
 
   return {
-    openFilesByWorktree: byWorktree,
+    // Why: the window rebuilds this field wholesale, so drafts it could not restore are written back.
+    openFilesByWorktree: withStrandedEditorDrafts(byWorktree, strandedEditorDrafts),
     activeFileIdByWorktree: persistedActiveFileIdByWorktree,
     activeTabTypeByWorktree: persistedActiveTabTypeByWorktree,
     markdownFrontmatterVisible: persistedMarkdownFrontmatterVisible

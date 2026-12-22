@@ -16,7 +16,7 @@ function bindModel(content = 'const value = 1\n'): {
 } {
   const model = monaco.editor.createModel(
     content,
-    'typescript',
+    'plaintext',
     monaco.Uri.parse('file:///repo/a.ts')
   )
   const session: LspWorkspaceSession = {

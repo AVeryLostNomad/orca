@@ -1,31 +1,20 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback } from 'react'
 import { Editor, type EditorOptions } from '@pierre/diffs/edit'
-import type { CreateEditor } from '@pierre/diffs/react'
+import type { EditorFactory } from '@pierre/diffs/react'
 import type { editor, IDisposable } from 'monaco-editor'
+import { monaco } from '@/lib/editor/monaco/monaco-setup'
 import {
   acquireWorkingDocumentModel,
   attachWorkingDocumentEditor
 } from '../editor/working-document-model'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { WorkingDocumentId } from '@/store/slices/editor/working-document'
 import type { PierreDiffAnnotationData } from './pierre-diff-comment-annotations'
 
 const PIERRE_HISTORY_MAX_ENTRIES = 1
 let nextSurfaceId = 0
 
-type MonacoContentChangeEvent = {
-  changes: readonly {
-    range: {
-      startLineNumber: number
-      startColumn: number
-      endLineNumber: number
-      endColumn: number
-    }
-    text: string
-  }[]
-  versionId: number
-}
-type PierreEditorOptions = EditorOptions<PierreDiffAnnotationData>
+type PierreEditorOptions = EditorOptions<'file-diff', PierreDiffAnnotationData, undefined>
 
 function endPosition(text: string): { line: number; character: number } {
   let line = 0
@@ -37,44 +26,49 @@ function endPosition(text: string): { line: number; character: number } {
   return { line, character: text.length - lastLineStart }
 }
 
-function fullTextEdit(currentText: string, nextText: string) {
-  return {
-    range: {
-      start: { line: 0, character: 0 },
-      end: endPosition(currentText)
-    },
-    newText: nextText
-  }
-}
-
 // Monaco owns input/history; this adapter keeps Pierre's hunk geometry live.
-class WorkingDocumentPierreEditor extends Editor<PierreDiffAnnotationData> {
+class WorkingDocumentPierreEditor extends Editor<'file-diff', PierreDiffAnnotationData> {
   private readonly documentId: WorkingDocumentId
   private readonly surfaceId: string
   private model: editor.ITextModel | undefined
   private detachSurface: (() => void) | undefined
   private modelSubscription: IDisposable | undefined
+  private applyingModelText = false
 
   constructor(documentId: WorkingDocumentId, options: PierreEditorOptions) {
-    const { onAttach, ...editorOptions } = options
-    super({ ...editorOptions, historyMaxEntries: PIERRE_HISTORY_MAX_ENTRIES })
+    const { onAttach, onChange, ...editorOptions } = options
+    super('file-diff', {
+      ...editorOptions,
+      historyMaxEntries: PIERRE_HISTORY_MAX_ENTRIES,
+      searchPanel: 'host'
+    })
     this.documentId = documentId
     this.surfaceId = `pierre-working-document:${++nextSurfaceId}`
     this.setOptions({
-      onAttach: (editor, file) => {
+      onAttach: (editor, fileDiff) => {
         this.attachModel()
-        onAttach?.(editor, file)
+        onAttach?.(editor, fileDiff)
+      },
+      onChange: (event) => {
+        onChange?.(event)
+        if (!this.applyingModelText) {
+          // A comparison computed before the latest keystroke replaced the text; Pierre rejects edits until it returns.
+          queueMicrotask(() => this.adoptModelText())
+        }
       }
     })
   }
 
-  cleanUp(recycle = false): void {
-    this.modelSubscription?.dispose()
-    this.modelSubscription = undefined
-    this.detachSurface?.()
-    this.detachSurface = undefined
-    this.model = undefined
-    super.cleanUp(recycle)
+  cleanUp(reason?: 'discard' | 'recycle' | 'complete'): void {
+    // A recycled editor keeps its session and gets no second onAttach.
+    if (reason !== 'recycle') {
+      this.modelSubscription?.dispose()
+      this.modelSubscription = undefined
+      this.detachSurface?.()
+      this.detachSurface = undefined
+      this.model = undefined
+    }
+    super.cleanUp(reason)
   }
 
   private attachModel(): void {
@@ -84,29 +78,48 @@ class WorkingDocumentPierreEditor extends Editor<PierreDiffAnnotationData> {
     const model = acquireWorkingDocumentModel(this.documentId)
     this.model = model
     this.detachSurface = attachWorkingDocumentEditor(this.documentId, this.surfaceId)
-    this.modelSubscription = model.onDidChangeContent((event) => this.applyModelChange(event))
-    if (this.getText() !== model.getValue()) {
-      this.applyEdits([fullTextEdit(this.getText(), model.getValue())], false)
+    this.modelSubscription = model.onDidChangeContent((event) =>
+      this.applyModelEdits(
+        event.changes.map((change) => ({
+          range: {
+            start: {
+              line: change.range.startLineNumber - 1,
+              character: change.range.startColumn - 1
+            },
+            end: {
+              line: change.range.endLineNumber - 1,
+              character: change.range.endColumn - 1
+            }
+          },
+          newText: change.text
+        }))
+      )
+    )
+    this.adoptModelText()
+  }
+
+  private adoptModelText(): void {
+    const { model } = this
+    if (!model || model.isDisposed()) {
+      return
+    }
+    // Pierre positions count LF breaks whatever the file uses.
+    const current = this.getText().replace(/\r\n?/g, '\n')
+    const next = model.getValue(monaco.editor.EndOfLinePreference.LF)
+    if (current !== next) {
+      this.applyModelEdits([
+        { range: { start: { line: 0, character: 0 }, end: endPosition(current) }, newText: next }
+      ])
     }
   }
 
-  private applyModelChange(event: MonacoContentChangeEvent): void {
-    this.applyEdits(
-      event.changes.map((change) => ({
-        range: {
-          start: {
-            line: change.range.startLineNumber - 1,
-            character: change.range.startColumn - 1
-          },
-          end: {
-            line: change.range.endLineNumber - 1,
-            character: change.range.endColumn - 1
-          }
-        },
-        newText: change.text
-      })),
-      false
-    )
+  private applyModelEdits(edits: Parameters<Editor['applyEdits']>[0]): void {
+    this.applyingModelText = true
+    try {
+      this.applyEdits(edits, false)
+    } finally {
+      this.applyingModelText = false
+    }
   }
 }
 
@@ -116,32 +129,19 @@ export function usePierreWorkingDocumentEditor({
   workingDocumentId?: WorkingDocumentId
 }): {
   edit: boolean
-  editorOptions: EditorOptions<PierreDiffAnnotationData> | undefined
-  createEditor: CreateEditor<PierreDiffAnnotationData>
+  createEditor: EditorFactory<PierreDiffAnnotationData, undefined>
 } {
-  const document = useAppStore((state) =>
-    workingDocumentId ? state.workingDocuments[workingDocumentId] : undefined
-  )
-  const edit =
-    workingDocumentId !== undefined &&
-    document?.writable === true &&
-    document.loadState === 'ready' &&
-    document.content !== undefined
+  const edit = useAppStoreKey('workingDocuments', (documents) => {
+    const document = workingDocumentId ? documents[workingDocumentId] : undefined
+    return (
+      document?.writable === true &&
+      document.loadState === 'ready' &&
+      document.content !== undefined
+    )
+  })
 
-  // Stable through document revisions so Pierre preserves its selection.
-  const editorOptions = useMemo<PierreEditorOptions | undefined>(
-    () =>
-      edit && workingDocumentId
-        ? {
-            documentKey: workingDocumentId,
-            historyMaxEntries: PIERRE_HISTORY_MAX_ENTRIES
-          }
-        : undefined,
-    [edit, workingDocumentId]
-  )
-
-  const createEditor = useCallback<CreateEditor<PierreDiffAnnotationData>>(
-    (options) => {
+  const createEditor = useCallback(
+    (_type: 'file' | 'file-diff', options: PierreEditorOptions) => {
       if (!workingDocumentId) {
         throw new Error('A working document is required to create an editable Pierre diff.')
       }
@@ -150,5 +150,5 @@ export function usePierreWorkingDocumentEditor({
     [workingDocumentId]
   )
 
-  return { edit, editorOptions, createEditor }
+  return { edit, createEditor: createEditor as EditorFactory<PierreDiffAnnotationData, undefined> }
 }

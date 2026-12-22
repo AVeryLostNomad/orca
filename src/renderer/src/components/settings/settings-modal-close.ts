@@ -1,22 +1,8 @@
 import { useAppStore } from '@/store'
+import { leaveSettingsThen } from './page/settings-leave-guard'
 
-type SettingsModalCloseHandler = () => Promise<void> | void
-
-let activeHandler: SettingsModalCloseHandler | null = null
-
-/**
- * Why: the unsaved-prompt discard guard lives inside the lazily-mounted
- * Settings tree, but Escape/outside-click land on the modal shell. The shell
- * routes closes through the registered guard so both paths confirm discards.
- */
-export function registerSettingsModalCloseHandler(handler: SettingsModalCloseHandler): () => void {
-  activeHandler = handler
-  return () => {
-    if (activeHandler === handler) {
-      activeHandler = null
-    }
-  }
-}
+/** The Settings dialog itself: its own Escape and focus handling treat it as the page, not a layer above it. */
+export const SETTINGS_MODAL_SELECTOR = '[data-settings-modal-root]'
 
 // Why: the shell preventDefaults Escape to stop Radix's instant dismiss, but
 // Settings' document handler must still treat that event as unhandled — only
@@ -31,11 +17,14 @@ export function wasSettingsModalEscapePrevented(event: Event): boolean {
   return shellPreventedEscapes.has(event)
 }
 
-export function requestSettingsModalClose(): void {
-  if (activeHandler) {
-    void activeHandler()
-    return
-  }
-  // Settings still Suspense-pending: nothing to guard yet.
-  useAppStore.getState().closeSettingsPage()
+/**
+ * Closes Settings through the same unsaved-changes check as Escape and the close button. Resolves
+ * true once Settings no longer covers the window, false when the user keeps editing.
+ */
+export async function requestSettingsModalClose(): Promise<boolean> {
+  await leaveSettingsThen(
+    () => useAppStore.getState().settingsOpen,
+    () => useAppStore.getState().closeSettingsPage()
+  )
+  return !useAppStore.getState().settingsOpen
 }

@@ -1,9 +1,8 @@
-import { basename, getRelativePathInsideRoot, normalizeRelativePath } from '@/lib/path'
-import {
-  FILE_EXPLORER_FULL_ROOT,
-  type ExplorerRootOption
-} from '@/components/right-sidebar/file-explorer-display-root'
-import type { GlobalSettings } from '../../../../shared/global-settings-types'
+import { basename, getRelativePathInsideRoot } from '@/lib/path'
+import { normalizeRelativePath } from '../../../../shared/file-access/cross-platform-path'
+import type { ExplorerRootOption } from '@/components/right-sidebar/file-explorer/navigation/file-explorer-display-root'
+import { FILE_EXPLORER_FULL_ROOT } from '../../../../shared/file-listing/file-explorer-display-root'
+import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 
 // Unity's Project window shows these two roots; everything else is editor/build output.
 const UNITY_SCOPE_FOLDERS = ['Assets', 'Packages'] as const

@@ -1,8 +1,25 @@
-import type { GitBranchChangeEntry } from '../../../../../../shared/git-diff-compare-types'
-import type { GitStatusEntry } from '../../../../../../shared/git-status-types'
+import type { GitBranchChangeEntry } from '../../../../../../shared/git/diff/git-diff-compare-types'
+import type { GitStatusEntry } from '../../../../../../shared/git/status/git-status-types'
 import type { CombinedDiffFileTreeMode } from './combined-diff-section-identity'
 import { getCombinedDiffFileTreeSectionKey } from './combined-diff-section-identity'
-import type { DiffSection } from '../../diff-section-types'
+import type { DiffSection } from '../../diff/sections/diff-section-types'
+
+export function combinedDiffSectionMatchesEntryMetadata(
+  section: DiffSection,
+  entry: GitStatusEntry | GitBranchChangeEntry,
+  treeMode: CombinedDiffFileTreeMode
+): boolean {
+  return (
+    section.key === getCombinedDiffFileTreeSectionKey(treeMode, entry) &&
+    section.status === entry.status &&
+    section.area === ('area' in entry ? entry.area : undefined) &&
+    section.oldPath === entry.oldPath &&
+    section.submodule === ('submodule' in entry ? entry.submodule : undefined) &&
+    section.submoduleRoot === ('submoduleRoot' in entry ? entry.submoduleRoot : undefined) &&
+    section.added === entry.added &&
+    section.removed === entry.removed
+  )
+}
 
 export function combinedDiffSectionsMatchEntryMetadata({
   entries,
@@ -21,21 +38,7 @@ export function combinedDiffSectionsMatchEntryMetadata({
       if (!entry) {
         return false
       }
-      const entryArea = 'area' in entry ? entry.area : undefined
-      const entrySubmodule = 'submodule' in entry ? entry.submodule : undefined
-      const entrySubmoduleRoot = 'submoduleRoot' in entry ? entry.submoduleRoot : undefined
-      const entryAdded = 'added' in entry ? entry.added : undefined
-      const entryRemoved = 'removed' in entry ? entry.removed : undefined
-      return (
-        section.key === getCombinedDiffFileTreeSectionKey(treeMode, entry) &&
-        section.status === entry.status &&
-        section.area === entryArea &&
-        section.oldPath === entry.oldPath &&
-        section.submodule === entrySubmodule &&
-        section.submoduleRoot === entrySubmoduleRoot &&
-        section.added === entryAdded &&
-        section.removed === entryRemoved
-      )
+      return combinedDiffSectionMatchesEntryMetadata(section, entry, treeMode)
     })
   )
 }

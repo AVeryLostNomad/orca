@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
 import type {
   GitStashApplyResult,
   GitStashDropResult,
@@ -9,15 +10,21 @@ import type {
 } from '../../../shared/git-stash'
 import { applyStash, dropStash, listStashFiles, listStashes, pushStash } from '../../git/stash'
 import { requireReachableGitRoute } from '../../providers/execution-host-provider-dispatch'
-import { getConnectionExecutionHostId } from '../../../shared/execution-host'
-import { resolveRegisteredWorktreePath } from '../registered-worktree-roots-cache'
-import { getLocalGitOptionsForRegisteredWorktree } from '../local-worktree-runtime-options'
-import { validateFullGitObjectId, validateGitRelativeFilePath } from './filesystem-path-containment'
+import { getConnectionExecutionHostId } from '../../../shared/execution-host/execution-host'
+import { resolveRegisteredWorktreePath } from '../worktrees/removal/registered-worktree-roots-cache'
+import { getLocalGitOptionsForRegisteredWorktree } from '../worktrees/local-worktree-runtime-options'
+import {
+  validateFullGitObjectId,
+  validateGitRelativeFilePath
+} from '../../filesystem/local-file-io/filesystem-path-containment'
 import type { FilesystemHandlerContext } from './filesystem-handler-context'
 
 type StashWorktreeArgs = { worktreePath: string; connectionId?: string }
 
-export function registerFilesystemGitStashHandlers(context: FilesystemHandlerContext): void {
+export function registerFilesystemGitStashHandlers(
+  context: FilesystemHandlerContext,
+  ipc: IpcHandleRegistrar = ipcMain
+): void {
   const { store } = context
 
   async function resolveLocal(args: StashWorktreeArgs) {
@@ -35,7 +42,7 @@ export function registerFilesystemGitStashHandlers(context: FilesystemHandlerCon
     }
   }
 
-  ipcMain.handle(
+  ipc.handle(
     'git:stashList',
     async (_event, args: StashWorktreeArgs): Promise<GitStashListResult> => {
       const { worktreePath, gitOptions } = await resolveLocal(args)
@@ -43,7 +50,7 @@ export function registerFilesystemGitStashHandlers(context: FilesystemHandlerCon
     }
   )
 
-  ipcMain.handle(
+  ipc.handle(
     'git:stashFiles',
     async (_event, args: StashWorktreeArgs & { sha: string }): Promise<GitStashFilesResult> => {
       const sha = validateFullGitObjectId(args.sha, 'stash sha')
@@ -52,7 +59,7 @@ export function registerFilesystemGitStashHandlers(context: FilesystemHandlerCon
     }
   )
 
-  ipcMain.handle(
+  ipc.handle(
     'git:stashPush',
     async (
       _event,
@@ -66,7 +73,7 @@ export function registerFilesystemGitStashHandlers(context: FilesystemHandlerCon
     }
   )
 
-  ipcMain.handle(
+  ipc.handle(
     'git:stashApply',
     async (_event, args: StashWorktreeArgs & { sha: string }): Promise<GitStashApplyResult> => {
       const sha = validateFullGitObjectId(args.sha, 'stash sha')
@@ -75,7 +82,7 @@ export function registerFilesystemGitStashHandlers(context: FilesystemHandlerCon
     }
   )
 
-  ipcMain.handle(
+  ipc.handle(
     'git:stashDrop',
     async (_event, args: StashWorktreeArgs & { sha: string }): Promise<GitStashDropResult> => {
       const sha = validateFullGitObjectId(args.sha, 'stash sha')

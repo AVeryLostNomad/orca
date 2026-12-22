@@ -1,22 +1,23 @@
-import { cp, mkdir, readdir, rename, rm, rmdir, stat } from 'node:fs/promises'
+import { mkdir, readdir, rename, rm, rmdir, stat } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
-import type { Store } from '../persistence'
-import type { Repo } from '../../shared/repo-types'
+import type { Store } from '../persistence/loading-store/store'
+import type { Repo } from '../../shared/repository/repo-types'
 import type {
   PreflightPrototypePromotionResult,
   PromotePrototypeArgs,
   PromotePrototypeResult,
   PrototypePromotionTarget
 } from '../../shared/prototype-types'
-import { isPathInsideOrEqual } from '../../shared/cross-platform-path'
+import { isPathInsideOrEqual } from '../../shared/file-access/cross-platform-path'
 import {
   isValidGithubAccountRefString,
   parseGithubAccountRef
 } from '../../shared/github/github-account-ref'
-import { gitExecFileAsync, ghExecFileAsync } from '../git/runner'
-import { gitPush } from '../git/remote'
-import { listWorktreesStrict } from '../git/worktree'
-import { extractExecError } from '../github/gh-utils'
+import { gitExecFileAsync } from '../git/command-runner/git-exec-file'
+import { ghExecFileAsync } from '../git/command-runner/hosted-cli/gh-exec-file'
+import { gitPush } from '../git/remotes/remote'
+import { listWorktreesStrict } from '../git/worktrees/catalog/worktree-listing'
+import { extractExecError } from '../git/command-runner/process-capture/exec-error'
 import { addLocalRepoFromPath } from '../ipc/repos/local-repo-registration'
 import {
   findLocalPrototypeRepo,
@@ -25,6 +26,7 @@ import {
   isRegisteredRepoPath
 } from './prototype-location'
 import { stopProcessesUsingPath } from './prototype-process-release'
+import { copyPath } from '../../shared/copy-path'
 
 // Why: after stopping a leftover dev server, its npm/cmd/bash wrappers need a moment to exit too.
 const MOVE_RETRY_DELAYS_MS = [150, 400, 1000, 2000]
@@ -100,7 +102,7 @@ async function moveDirectory(sourcePath: string, targetPath: string): Promise<st
     } catch (error) {
       const code = errorCode(error)
       if (code === 'EXDEV') {
-        await cp(sourcePath, targetPath, {
+        await copyPath(sourcePath, targetPath, {
           recursive: true,
           errorOnExist: true,
           force: false,
@@ -240,8 +242,8 @@ export async function promotePrototype(
     'git',
     name,
     args.githubAccountRef && isValidGithubAccountRefString(args.githubAccountRef)
-      ? { githubAccountRef: args.githubAccountRef }
-      : {}
+      ? { newRecordFields: { githubAccountRef: args.githubAccountRef } }
+      : undefined
   )
   if ('error' in registered) {
     return {
@@ -274,7 +276,7 @@ async function restorePrototype(
     args.sourcePath,
     'git',
     args.prototypeDisplayName,
-    { isPrototype: true }
+    { newRecordFields: { isPrototype: true } }
   )
   return 'error' in restored ? {} : { restoredPrototype: restored.repo }
 }

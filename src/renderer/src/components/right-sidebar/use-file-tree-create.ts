@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { FileTreeRenameEvent, FileTreeRenamingItem } from '@pierre/trees'
-import { getRelativePathInsideRoot } from '@/lib/path'
 import { createExplorerEntryOnDisk } from './file-explorer-create-entry'
 import { getCreatePlaceholderRelativePath } from './file-explorer-create-placeholder'
 import {
@@ -9,8 +8,8 @@ import {
   treePathToAbsolute
 } from './file-explorer-tree-relative-paths'
 import type { FileExplorerTreeFileMutation } from './file-explorer-tree-watch-mutations'
-import type { FileExplorerOperationOwner } from './file-explorer-types'
-import type { FileTreeModelLike } from './use-file-explorer-tree-model'
+import type { FileExplorerOperationOwner } from './file-explorer/tree/file-explorer-types'
+import type { FileTreeModelLike } from './file-tree-model-like'
 
 type PendingCreate = {
   kind: 'file' | 'folder'
@@ -23,10 +22,11 @@ type UseFileTreeCreateParams = {
   model: FileTreeModelLike | null
   activeWorktreeId: string | null
   worktreePath: string | null
-  /** Directory tree paths are relative to; defaults to the worktree. */
-  treeRootPath?: string | null
+  /** Directory tree paths are relative to (the worktree, or its display scope). */
+  treeRootPath: string | null
   operationOwner: FileExplorerOperationOwner | undefined
   refreshFileList: () => void
+  refreshDir: (dirPath: string) => Promise<void>
   applyExternalFileMutations: (mutations: readonly FileExplorerTreeFileMutation[]) => void
 }
 
@@ -56,14 +56,17 @@ export function useFileTreeCreate({
   model,
   activeWorktreeId,
   worktreePath,
-  treeRootPath = worktreePath,
+  treeRootPath,
   operationOwner,
   refreshFileList,
+  refreshDir,
   applyExternalFileMutations
 }: UseFileTreeCreateParams): FileTreeCreateApi {
   const [pending, setPending] = useState<PendingCreate | null>(null)
   const pendingRef = useRef(pending)
-  pendingRef.current = pending
+  useLayoutEffect(() => {
+    pendingRef.current = pending
+  })
 
   const commitCreate = useCallback(
     (kind: 'file' | 'folder', destinationRelativePath: string) => {
@@ -81,7 +84,7 @@ export function useFileTreeCreate({
           relativePath: relative,
           kind,
           operationOwner,
-          refresh: refreshFileList
+          refreshDir
         })
         if (created) {
           // Why: the model already holds the committed entry; this records it
@@ -106,6 +109,7 @@ export function useFileTreeCreate({
       applyExternalFileMutations,
       model,
       operationOwner,
+      refreshDir,
       refreshFileList,
       treeRootPath,
       worktreePath
@@ -117,9 +121,7 @@ export function useFileTreeCreate({
       if (!model || !treeRootPath || pendingRef.current) {
         return
       }
-      const parentRelative = normalizeTreeRelativePath(
-        getRelativePathInsideRoot(parentAbsoluteDir, treeRootPath) ?? ''
-      )
+      const parentRelative = toWorktreeRelativePath(parentAbsoluteDir, treeRootPath)
       const placeholder = getCreatePlaceholderRelativePath(parentRelative, (candidate) =>
         Boolean(model.getItem(candidate))
       )

@@ -10,7 +10,7 @@ import {
   getWorkspaceNotesFilePath,
   getWorkspaceNotesRoot
 } from '../workspace-notes-paths'
-import { registerAppOwnedAllowedRoot } from './filesystem/filesystem-allowed-roots'
+import { registerAppOwnedAllowedRoot } from './filesystem/access/filesystem-allowed-roots'
 
 function isEEXIST(error: unknown): boolean {
   return (error as NodeJS.ErrnoException | null)?.code === 'EEXIST'

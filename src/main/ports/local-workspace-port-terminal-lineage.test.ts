@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { WorkspacePortProbe } from '../../shared/workspace-ports'
-import { enrichPort, normalizeWorkspacePortProbes } from './local-workspace-port-attribution'
+import type { WorkspacePortProbe } from '../../shared/workspace/ports/workspace-ports'
+import {
+  attributePortsToWorkspaces,
+  normalizeWorkspacePortProbes
+} from './local-workspace-port-attribution'
 import { windowsAncestorPids } from './windows-process-lineage'
-
-const noUrls = { lookup: () => undefined }
 
 const probe = (id: string, path: string): WorkspacePortProbe => ({
   id,
@@ -46,38 +47,40 @@ describe('terminal lineage attribution', () => {
   ])
 
   it('attributes a listener with no path evidence to the workspace whose terminal spawned it', () => {
-    const port = enrichPort(
-      { host: '127.0.0.1', port: 5100, pid: 30, commandLine: 'dotnet run', ancestorPids: [20, 10] },
+    const [attributed] = attributePortsToWorkspaces(
+      [
+        {
+          host: '127.0.0.1',
+          port: 5100,
+          pid: 30,
+          commandLine: 'dotnet run',
+          ancestorPids: [20, 10]
+        }
+      ],
       worktrees,
-      noUrls,
+      undefined,
       new Map([[10, 'wt-b']])
     )
-    expect(port).toMatchObject({
-      kind: 'workspace',
-      owner: { worktreeId: 'wt-b', confidence: 'terminal' }
-    })
+    expect(attributed!.owner).toMatchObject({ worktreeId: 'wt-b', confidence: 'terminal' })
   })
 
   it('prefers cwd evidence over terminal lineage', () => {
-    const port = enrichPort(
-      { host: '127.0.0.1', port: 5100, pid: 30, cwd: 'C:/work/a/app', ancestorPids: [10] },
+    const [attributed] = attributePortsToWorkspaces(
+      [{ host: '127.0.0.1', port: 5100, pid: 30, cwd: 'C:/work/a/app', ancestorPids: [10] }],
       worktrees,
-      noUrls,
+      undefined,
       new Map([[10, 'wt-b']])
     )
-    expect(port).toMatchObject({
-      kind: 'workspace',
-      owner: { worktreeId: 'wt-a', confidence: 'cwd' }
-    })
+    expect(attributed!.owner).toMatchObject({ worktreeId: 'wt-a', confidence: 'cwd' })
   })
 
   it('ignores terminals of workspaces outside the scan', () => {
-    const port = enrichPort(
-      { host: '127.0.0.1', port: 5100, pid: 30, ancestorPids: [10] },
+    const [attributed] = attributePortsToWorkspaces(
+      [{ host: '127.0.0.1', port: 5100, pid: 30, ancestorPids: [10] }],
       worktrees,
-      noUrls,
+      undefined,
       new Map([[10, 'wt-gone']])
     )
-    expect(port.kind).toBe('external')
+    expect(attributed!.owner).toBeUndefined()
   })
 })

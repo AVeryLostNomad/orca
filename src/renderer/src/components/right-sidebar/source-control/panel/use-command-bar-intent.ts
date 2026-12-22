@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react'
-import type { DropdownActionKind } from '../../../../../../shared/source-control-dropdown-item-types'
+import { useEffect, useLayoutEffect, useRef } from 'react'
+import type { DropdownActionKind } from '../../../../../../shared/source-control/dropdown/source-control-dropdown-item-types'
 import {
   consumePendingSourceControlAction,
   subscribePendingSourceControlAction
@@ -18,7 +18,9 @@ export function useCommandBarSourceControlIntent(args: {
 }): void {
   const { activeWorktreeId, remoteStatusLoaded, handleActionInvoke } = args
   const invokeRef = useRef(handleActionInvoke)
-  invokeRef.current = handleActionInvoke
+  useLayoutEffect(() => {
+    invokeRef.current = handleActionInvoke
+  })
 
   useEffect(() => {
     if (!remoteStatusLoaded) {

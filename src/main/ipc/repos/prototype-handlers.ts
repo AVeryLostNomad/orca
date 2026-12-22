@@ -1,6 +1,7 @@
 import type { BrowserWindow } from 'electron'
-import { ipcMain } from 'electron'
-import type { Store } from '../../persistence'
+import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import type { Store } from '../../persistence/loading-store/store'
+import type { RepositoryMetadataOwner } from '../../workspaces/catalog/imported-folder-project-link'
 import type {
   PromotePrototypeArgs,
   PrototypePromotionTarget
@@ -8,23 +9,21 @@ import type {
 import { createPrototype } from '../../prototypes/prototype-provisioning'
 import { preflightPrototypePromotion, promotePrototype } from '../../prototypes/prototype-promotion'
 import { deletePrototypeFiles } from '../../prototypes/prototype-removal'
-import { invalidateAuthorizedRootsCache } from '../registered-worktree-roots-cache'
+import { invalidateAuthorizedRootsCache } from '../worktrees/removal/registered-worktree-roots-cache'
 import { notifyReposChanged } from './repos-changed-notification'
 
-export const PROTOTYPE_IPC_CHANNELS = [
-  'prototypes:create',
-  'prototypes:preflightPromote',
-  'prototypes:promote',
-  'prototypes:deleteFiles'
-] as const
-
-export function registerPrototypeHandlers(mainWindow: BrowserWindow, store: Store): void {
+export function registerPrototypeHandlers(
+  mainWindow: BrowserWindow | null,
+  store: Store,
+  enqueueMetadata: RepositoryMetadataOwner['enqueueRepositoryMetadata'],
+  ipc: IpcHandleRegistrar
+): void {
   const afterCatalogChange = (): void => {
     invalidateAuthorizedRootsCache()
     notifyReposChanged(mainWindow)
   }
 
-  ipcMain.handle('prototypes:create', async () => {
+  ipc.handle('prototypes:create', async () => {
     const result = await createPrototype(store)
     if ('repo' in result) {
       afterCatalogChange()
@@ -32,19 +31,22 @@ export function registerPrototypeHandlers(mainWindow: BrowserWindow, store: Stor
     return result
   })
 
-  ipcMain.handle(
+  ipc.handle(
     'prototypes:preflightPromote',
     (_event, args: PrototypePromotionTarget & { repoId: string }) =>
       preflightPrototypePromotion(store, args)
   )
 
-  ipcMain.handle('prototypes:promote', async (_event, args: PromotePrototypeArgs) => {
+  ipc.handle('prototypes:promote', async (_event, args: PromotePrototypeArgs) => {
     const result = await promotePrototype(store, args)
     afterCatalogChange()
+    if ('repo' in result) {
+      enqueueMetadata([result.repo])
+    }
     return result
   })
 
-  ipcMain.handle('prototypes:deleteFiles', (_event, args: { path: string }) =>
+  ipc.handle('prototypes:deleteFiles', (_event, args: { path: string }) =>
     deletePrototypeFiles(store, args.path)
   )
 }

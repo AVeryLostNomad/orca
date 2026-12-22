@@ -1,8 +1,8 @@
 import type React from 'react'
-import type { GlobalSettings } from '../../../../shared/global-settings-types'
-import { SearchableSetting } from './SearchableSetting'
-import { SettingsSwitchRow } from './SettingsFormControls'
-import { getSidebarShortcutTogglesBackEntry } from './appearance-sidebar-search'
+import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
+import { SearchableSetting } from './section-layout/SearchableSetting'
+import { SettingsSwitchRow } from './form-controls/SettingsFormControls'
+import { getSidebarShortcutTogglesBackEntry } from './appearance/appearance-sidebar-search'
 
 type SidebarShortcutTogglesBackSettingProps = {
   settings: GlobalSettings

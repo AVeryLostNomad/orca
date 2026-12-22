@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createUIStore } from './ui-slice-test-harness'
+import { createUIStore } from './ui/ui-slice-test-harness'
 
 describe('left sidebar drawer cycle', () => {
   it('goes collapsed → held drawer → docked → collapsed', () => {

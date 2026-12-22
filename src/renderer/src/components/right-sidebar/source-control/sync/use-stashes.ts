@@ -1,16 +1,16 @@
 import { useCallback, useState } from 'react'
 import { toast } from 'sonner'
-import { notifyEditorExternalFileChange } from '@/components/editor/editor-autosave'
-import { getConnectionId } from '@/lib/connection-context'
-import type { RuntimeClientTarget } from '../../../../../../shared/runtime-client-target'
+import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { pushRuntimeGitStash } from '@/runtime/runtime-git-stash-client'
 import { translate } from '@/i18n/i18n'
-import type { GitStatusEntry } from '../../../../../../shared/git-status-types'
+import type { GitStatusEntry } from '../../../../../../shared/git/status/git-status-types'
 import type { GitStashPushScope } from '../../../../../../shared/git-stash'
 import type {
   SourceControlEntryGroups,
   SourceControlSectionArea
-} from '../../../../../../shared/source-control-section-order'
+} from '../../../../../../shared/source-control/listing/source-control-section-order'
+import { runGitPathMutationWithEditorsHeld } from '../commit/git-path-mutation-editor-hold'
+import { sourceControlConnectionId, useSourceControlScope } from '../panel/worktree-scope'
 import { describeStashError, suggestStashName } from './stash-naming'
 import { useSourceControlStashEntryActions } from './use-stash-entry-actions'
 import { useSourceControlStashList, type SourceControlStashGitContext } from './use-stash-list'
@@ -56,6 +56,7 @@ export function useSourceControlStashes({
   refreshActiveGitStatusAfterMutation: () => Promise<void>
   worktreeMap: ReadonlyMap<string, unknown>
 }) {
+  const sourceControlScope = useSourceControlScope()
   const [pendingStashPush, setPendingStashPush] = useState<PendingStashPush | null>(null)
   // Why: reset during render so a worktree switch never paints the previous dialog.
   const [dialogWorktreeId, setDialogWorktreeId] = useState(activeWorktreeId)
@@ -78,9 +79,9 @@ export function useSourceControlStashes({
       target: activeRepoTarget,
       worktreeId: activeWorktreeId,
       worktreePath,
-      connectionId: getConnectionId(activeWorktreeId) ?? undefined
+      connectionId: sourceControlConnectionId(sourceControlScope, activeWorktreeId)
     }
-  }, [activeRepoTarget, activeWorktreeId, worktreePath])
+  }, [activeRepoTarget, activeWorktreeId, sourceControlScope, worktreePath])
 
   const list = useSourceControlStashList({
     gitContext,
@@ -131,22 +132,20 @@ export function useSourceControlStashes({
       setPendingStashPush(null)
       setIsExecutingBulk(true)
       try {
-        const runtimeEnvironmentId =
-          context.target.kind === 'environment' ? context.target.environmentId : null
-        const result = await pushRuntimeGitStash(context, {
-          message,
-          scope,
-          paths: scope === 'all' ? undefined : [...paths]
-        })
-        // Why: the stash rewrote files under open editors; let them reload from disk.
-        for (const relativePath of paths) {
-          notifyEditorExternalFileChange({
+        const result = await runGitPathMutationWithEditorsHeld(
+          {
             worktreeId: context.worktreeId,
             worktreePath: context.worktreePath,
-            relativePath,
-            runtimeEnvironmentId
-          })
-        }
+            repoTarget: context.target
+          },
+          paths,
+          () =>
+            pushRuntimeGitStash(context, {
+              message,
+              scope,
+              paths: scope === 'all' ? undefined : [...paths]
+            })
+        )
         switch (result.status) {
           case 'stashed':
             toast.success(
@@ -184,11 +183,10 @@ export function useSourceControlStashes({
           ),
           { description: describeStashError(error) }
         )
-      } finally {
-        setIsExecutingBulk(false)
-        await refreshActiveGitStatusAfterMutation()
-        void list.refreshStashesRef.current()
       }
+      setIsExecutingBulk(false)
+      await refreshActiveGitStatusAfterMutation()
+      void list.refreshStashesRef.current()
     },
     [
       branchName,

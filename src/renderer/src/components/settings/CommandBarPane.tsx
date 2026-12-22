@@ -1,8 +1,8 @@
-import type { GlobalSettings } from '../../../../shared/global-settings-types'
+import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import { resolveCommandBarPreferences } from '../../../../shared/command-bar-preferences'
-import { translate } from '@/i18n/i18n'
-import { SearchableSetting } from './SearchableSetting'
-import { SettingsSubsectionHeader, SettingsSwitchRow } from './SettingsFormControls'
+import { useTranslate } from '@/i18n/use-translate'
+import { SearchableSetting } from './section-layout/SearchableSetting'
+import { SettingsSubsectionHeader, SettingsSwitchRow } from './form-controls/SettingsFormControls'
 import { getCommandBarSettingRows, type CommandBarSettingRow } from './command-bar-settings-copy'
 
 type CommandBarPaneProps = {
@@ -14,6 +14,7 @@ export function CommandBarPane({
   settings,
   updateSettings
 }: CommandBarPaneProps): React.JSX.Element {
+  const t = useTranslate()
   const preferences = resolveCommandBarPreferences(settings)
   const rows = getCommandBarSettingRows()
   const renderRow = (row: CommandBarSettingRow): React.JSX.Element => (
@@ -40,8 +41,8 @@ export function CommandBarPane({
     <div className="space-y-6">
       <div className="space-y-2">
         <SettingsSubsectionHeader
-          title={translate('settings.commandBar.openGroup.title', 'When the Bar Opens')}
-          description={translate(
+          title={t('settings.commandBar.openGroup.title', 'When the Bar Opens')}
+          description={t(
             'settings.commandBar.openGroup.description',
             'What the command bar lists before you type.'
           )}
@@ -50,8 +51,8 @@ export function CommandBarPane({
       </div>
       <div className="space-y-2">
         <SettingsSubsectionHeader
-          title={translate('settings.commandBar.searchGroup.title', 'While Searching')}
-          description={translate(
+          title={t('settings.commandBar.searchGroup.title', 'While Searching')}
+          description={t(
             'settings.commandBar.searchGroup.description',
             'Which kinds of results appear as you type.'
           )}

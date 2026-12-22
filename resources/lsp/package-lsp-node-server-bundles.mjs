@@ -39,9 +39,6 @@ const BUNDLES = [
     bundleId: 'vscode-langservers',
     dependencies: { 'vscode-langservers-extracted': '*' },
     servers: {
-      json: {
-        bin: { package: 'vscode-langservers-extracted', name: 'vscode-json-language-server' }
-      },
       css: { bin: { package: 'vscode-langservers-extracted', name: 'vscode-css-language-server' } },
       html: {
         bin: { package: 'vscode-langservers-extracted', name: 'vscode-html-language-server' }

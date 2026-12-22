@@ -1,7 +1,7 @@
-import type { GlobalSettings } from '../../../../shared/global-settings-types'
-import { translate } from '@/i18n/i18n'
-import { SearchableSetting } from './SearchableSetting'
-import { SettingsSwitchRow } from './SettingsFormControls'
+import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
+import { useTranslate } from '@/i18n/use-translate'
+import { SearchableSetting } from './section-layout/SearchableSetting'
+import { SettingsSwitchRow } from './form-controls/SettingsFormControls'
 
 type NewTabMenuTabTypeSettingsProps = {
   settings: GlobalSettings
@@ -14,21 +14,22 @@ export function NewTabMenuTabTypeSettings({
   settings,
   updateSettings
 }: NewTabMenuTabTypeSettingsProps): React.JSX.Element {
+  const t = useTranslate()
   const vscodeEnabled = settings.newTabVSCodeEnabled !== false
   const dataStudioEnabled = settings.newTabDataStudioEnabled !== false
-  const vscodeTitle = translate(
+  const vscodeTitle = t(
     'auto.components.settings.NewTabMenuTabTypeSettings.vscodeTitle',
     'VS Code Tab'
   )
-  const vscodeDescription = translate(
+  const vscodeDescription = t(
     'auto.components.settings.NewTabMenuTabTypeSettings.vscodeDescription',
     'Offer "New VS Code Tab" in the new tab menu.'
   )
-  const dataStudioTitle = translate(
+  const dataStudioTitle = t(
     'auto.components.settings.NewTabMenuTabTypeSettings.dataStudioTitle',
     'Data Studio Tab'
   )
-  const dataStudioDescription = translate(
+  const dataStudioDescription = t(
     'auto.components.settings.NewTabMenuTabTypeSettings.dataStudioDescription',
     'Offer "New Data Studio Tab" in the new tab menu.'
   )

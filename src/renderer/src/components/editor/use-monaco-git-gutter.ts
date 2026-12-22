@@ -1,11 +1,11 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import type { editor } from 'monaco-editor'
 import {
   isComparisonCancellationError,
   requestComparison
 } from '@/lib/diff-comparison/comparison-client'
 import type { SerializedLineChange } from '@/lib/diff-comparison/comparison-types'
-import { getLargeDiffRenderLimit } from './large-diff-render-limit'
+import { getLargeDiffRenderLimit } from '../../../../shared/source-control/diff/large-diff-render-limit'
 import type { EditorGitBaseline } from './editor-git-baseline'
 import { getMonacoModelSnapshot } from '@/lib/monaco-model-snapshot'
 import { buildMonacoGitGutterDecorations } from './monaco-git-gutter-decorations'
@@ -276,9 +276,11 @@ export function useMonacoGitGutter({
 }): void {
   const controllerRef = useRef<MonacoGitGutterController | null>(null)
   const optionsRef = useRef({ baseline, language, showWhitespace })
-  optionsRef.current = { baseline, language, showWhitespace }
   const filePathRef = useRef(filePath)
-  filePathRef.current = filePath
+  useLayoutEffect(() => {
+    optionsRef.current = { baseline, language, showWhitespace }
+    filePathRef.current = filePath
+  })
 
   useEffect(() => {
     if (!mountedEditor) {

@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { callRuntimeRpc } from '@/runtime/runtime-rpc-client'
-import type { AddRepoDialogStep } from './add-repo-dialog-types'
-import { withCreateProjectTimeout, type GitAvailability } from './create-project-defaults'
+import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import type { AddRepoDialogStep } from './project-admission/dialog/add-repo-dialog-types'
+import {
+  withCreateProjectTimeout,
+  type GitAvailability
+} from './project-admission/create/create-project-defaults'
 
 const LOCAL_GIT_AVAILABILITY_TIMEOUT_MS = 1500
 const RUNTIME_GIT_AVAILABILITY_TIMEOUT_MS = 3000

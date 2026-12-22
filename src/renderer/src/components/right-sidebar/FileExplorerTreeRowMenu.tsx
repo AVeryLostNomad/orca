@@ -10,19 +10,33 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
-import type { RuntimeFileOperationArgs } from '@/runtime/runtime-file-client-types'
+import type { RuntimeFileOperationArgs } from '@/runtime/files/runtime-file-client-types'
 import {
   FileExplorerNodeMenuItems,
   type FileExplorerMenuPrimitives
 } from './file-explorer-node-menu-items'
+import type { TreeNode } from './file-explorer/tree/file-explorer-types'
 import type { FileTreeNodeCommands } from './use-file-tree-node-commands'
+
+function TreeMenuSubContent(
+  props: React.ComponentProps<typeof DropdownMenuSubContent>
+): React.JSX.Element {
+  // Why: portaled menu clicks must not count as outside clicks for the tree.
+  return <DropdownMenuSubContent data-file-tree-context-menu-root="true" {...props} />
+}
 
 export const FILE_EXPLORER_DROPDOWN_MENU_PRIMITIVES: FileExplorerMenuPrimitives = {
   Item: DropdownMenuItem,
   Separator: DropdownMenuSeparator,
-  Shortcut: DropdownMenuShortcut
+  Shortcut: DropdownMenuShortcut,
+  Sub: DropdownMenuSub,
+  SubTrigger: DropdownMenuSubTrigger,
+  SubContent: TreeMenuSubContent
 }
 
 type FileExplorerTreeRowMenuProps = {
@@ -32,10 +46,8 @@ type FileExplorerTreeRowMenuProps = {
   selectionSize: number
   connectionId: string | null
   runtimeDownloadContext: RuntimeFileOperationArgs | null
-  supportsFolderDownload: boolean
   canOpenInOrcaBrowser: (filePath: string) => boolean
-  /** Opens a tree-model path as a preview tab. */
-  openFilePreview: (treePath: string) => void
+  onOpenNode: (node: TreeNode) => void
   onStartNew: (type: 'file' | 'folder', parentAbsoluteDir: string) => void
 }
 
@@ -50,9 +62,8 @@ export function FileExplorerTreeRowMenu({
   selectionSize,
   connectionId,
   runtimeDownloadContext,
-  supportsFolderDownload,
   canOpenInOrcaBrowser,
-  openFilePreview,
+  onOpenNode,
   onStartNew
 }: FileExplorerTreeRowMenuProps): React.JSX.Element | null {
   const node = commands.buildNode(item.path, item.kind === 'directory')
@@ -92,7 +103,6 @@ export function FileExplorerTreeRowMenu({
           node={node}
           connectionId={connectionId}
           runtimeDownloadContext={runtimeDownloadContext}
-          supportsFolderDownload={supportsFolderDownload}
           canOpenInOrcaBrowser={canOpenInOrcaBrowser(node.path)}
           targetDir={targetDir}
           selectionSize={selectionSize}
@@ -109,7 +119,7 @@ export function FileExplorerTreeRowMenu({
             deleteShortcutLabel: commands.deleteShortcutLabel,
             canCollapseFolderSubtree: true,
             canAddAsProject: commands.canAddAsProject(node),
-            onViewFile: () => openFilePreview(item.path),
+            onViewFile: () => onOpenNode(node),
             onStartRename: () => {
               // Why: focus must hand off to the inline rename input, not bounce
               // back to the row through the menu-close focus restore.

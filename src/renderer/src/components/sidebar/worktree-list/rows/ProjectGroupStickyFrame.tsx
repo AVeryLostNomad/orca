@@ -1,7 +1,7 @@
 import React from 'react'
 import type { GroupHeaderRow } from '../../../../../../shared/sidebar-list/row-types'
 import { getProjectGroupHeaderPaddingLeft } from './indentation'
-import { resolveRepoHeaderColor } from '../../project-header-color'
+import { resolveRepoHeaderColor } from './project-header-color'
 
 type ProjectGroupHeaderColors = {
   projectGroupColor: string | undefined

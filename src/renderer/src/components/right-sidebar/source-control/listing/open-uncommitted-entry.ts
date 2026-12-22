@@ -1,14 +1,17 @@
-import type { GitStatusEntry } from '../../../../../../shared/git-status-types'
+import type { GitStatusEntry } from '../../../../../../shared/git/status/git-status-types'
+import { stagedRenameSource } from '../../../../../../shared/git/status/git-status-staged-rename-source'
 import type { AppState } from '@/store/types'
-import { detectLanguage } from '@/lib/language-detect'
-import { joinPath } from '@/lib/path'
+import { detectLanguage } from '../../../../../../shared/editor-language/editor-language-detect'
+import { joinGitFilePath } from '@/lib/path'
 
 export function openUncommittedEntry(
   state: Pick<AppState, 'trackConflictPath' | 'openConflictFile' | 'openFile' | 'openDiff'>,
   worktreeId: string,
   worktreePath: string,
   entry: GitStatusEntry,
-  options: Parameters<AppState['openDiff']>[5] = {}
+  options: Parameters<AppState['openDiff']>[5] = {},
+  /** Source Control rows open added Markdown as an editable diff like every other row. */
+  addedMarkdownAs: 'file' | 'diff' = 'file'
 ): void {
   const language = detectLanguage(entry.path)
   if (entry.conflictKind && entry.conflictStatus) {
@@ -18,17 +21,29 @@ export function openUncommittedEntry(
     state.openConflictFile(worktreeId, worktreePath, entry, language, options)
     return
   }
-  const filePath = joinPath(worktreePath, entry.path)
+  const filePath = joinGitFilePath(worktreePath, entry.path)
   if (
+    addedMarkdownAs === 'file' &&
     language === 'markdown' &&
     entry.area !== 'staged' &&
     (entry.status === 'added' || entry.status === 'untracked')
   ) {
     state.openFile(
-      { filePath, relativePath: entry.path, worktreeId, language, mode: 'edit' },
+      {
+        filePath,
+        relativePath: entry.path,
+        worktreeId,
+        language,
+        mode: 'edit',
+        runtimeEnvironmentId: options.runtimeEnvironmentId
+      },
       options
     )
     return
   }
-  state.openDiff(worktreeId, filePath, entry.path, language, entry.area === 'staged', options)
+  const oldPath = stagedRenameSource(entry)
+  state.openDiff(worktreeId, filePath, entry.path, language, entry.area === 'staged', {
+    ...options,
+    ...(oldPath === undefined ? {} : { oldPath })
+  })
 }

@@ -1,26 +1,31 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StoreApi } from 'zustand'
-import type { AppState } from '@/store'
+import type { AppState } from '@/store/types'
 import type { WorkingDocumentId } from '@/store/slices/editor/working-document'
-import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../shared/constants'
-import { getDiskBaselineSignature } from '../../../../shared/disk-baseline-signature'
-import { writeRuntimeTerminalArtifactFile } from '@/runtime/runtime-terminal-artifact-write'
-import { createEditorStore } from './editor-autosave-controller-test-fixture'
-import { makeWorktree } from '@/store/slices/worktrees-slice-test-fixtures'
-import { createEditorSaveQueue } from './editor-save-queue'
-import { retainGuardedDocument, stubGuardedDisk } from './editor-save-guarded-disk-fixture'
-import { __clearSelfWriteRegistryForTests } from './editor-self-write-registry'
-import { grantRestoredHostFile } from './restored-host-file-grant'
+import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../shared/workspace/identity/floating-workspace-id'
+import { getDiskBaselineSignature } from '../../../../shared/file-write/disk-baseline-signature'
+import { writeRuntimeTerminalArtifactFile } from '@/runtime/files/grants/runtime-terminal-artifact-write'
+import { createEditorStore } from './autosave/editor-autosave-controller-test-fixture'
+import { makeWorktree } from '@/store/slices/worktrees/worktree.test-fixture'
+import { createEditorSaveQueue } from './save/queue/editor-save-queue'
+import {
+  retainGuardedDocument,
+  stubGuardedDisk
+} from './save/queue/editor-save-guarded-disk-fixture'
+import { __clearSelfWriteRegistryForTests } from './external-changes/editor-self-write-registry'
+import { grantRestoredHostFile } from './file-ownership/restored-host-file-grant'
 
 const HOST_ENVIRONMENT_ID = 'env-host'
 const HOST_FILE = '/srv/shared/notes.md'
 const HOST_WORKTREE = 'repo-1::/srv/repo'
 
-vi.mock('@/lib/connection-context', () => ({ getConnectionIdForFile: () => null }))
-vi.mock('@/runtime/runtime-terminal-artifact-write', () => ({
+vi.mock('@/lib/workspace/ownership/connection-context', () => ({
+  getConnectionIdForFile: () => null
+}))
+vi.mock('@/runtime/files/grants/runtime-terminal-artifact-write', () => ({
   writeRuntimeTerminalArtifactFile: vi.fn(async () => ({ ok: true }))
 }))
-vi.mock('./restored-host-file-grant', () => ({
+vi.mock('./file-ownership/restored-host-file-grant', () => ({
   grantRestoredHostFile: vi.fn(async () => ({ grantId: 'grant-renewed', readOnly: false }))
 }))
 /** Loads the tab's working document clean, types into it, and returns the document id. */
@@ -88,8 +93,16 @@ function withHostWorktree(store: StoreApi<AppState>): StoreApi<AppState> {
   return store
 }
 
+function openFile(store: StoreApi<AppState>, file: Parameters<AppState['openFile']>[0]): string {
+  const fileId = store.getState().openFile(file)
+  if (typeof fileId !== 'string') {
+    throw new Error('Expected a synchronous open')
+  }
+  return fileId
+}
+
 function openHostFile(store: StoreApi<AppState>, terminalArtifactGrantId?: string): string {
-  return store.getState().openFile({
+  return openFile(store, {
     filePath: HOST_FILE,
     relativePath: HOST_FILE,
     worktreeId: HOST_WORKTREE,
@@ -120,7 +133,7 @@ describe('document save file access', () => {
   it('saves a local file opened from outside every workspace as a user-named file', async () => {
     const store = withLocalWorktree(createEditorStore())
     // Open-with/drop keeps the absolute path as relativePath when the file escapes the worktree.
-    const fileId = store.getState().openFile({
+    const fileId = openFile(store, {
       filePath: '/tmp/outside.md',
       relativePath: '/tmp/outside.md',
       worktreeId: 'wt-1',
@@ -146,7 +159,7 @@ describe('document save file access', () => {
   it('saves a floating-workspace file restored after restart', async () => {
     const store = createEditorStore()
     // Restored rows carry no grant and an unresolved runtime owner.
-    const fileId = store.getState().openFile({
+    const fileId = openFile(store, {
       filePath: '/Users/me/notes.txt',
       relativePath: 'notes.txt',
       worktreeId: FLOATING_TERMINAL_WORKTREE_ID,

@@ -8,10 +8,10 @@ import { net } from 'electron'
 import { spawnProcess } from '@orca/process-host'
 import { tarExecutable } from '../data-studio/ads-server-installer'
 import { trySpawnOffWindowsMainThread } from '../worker-thread-child-process/windows-main-thread-spawn-offload'
-import type { ChildProcessHandle } from '@orca/process-host/process-spec'
+import type { ChildProcess } from 'node:child_process'
 import type { WorkerThreadChildProcess } from '../worker-thread-child-process/worker-thread-child-process'
 
-type ArchiveToolChild = ChildProcessHandle | WorkerThreadChildProcess
+type ArchiveToolChild = ChildProcess | WorkerThreadChildProcess
 
 export class LspInstallError extends Error {}
 

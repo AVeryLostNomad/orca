@@ -1,21 +1,24 @@
-import type { ProjectGroup } from '../../../../../../shared/project-group-types'
-import type { Repo } from '../../../../../../shared/repo-types'
+import type { ProjectGroup } from '../../../../../../shared/project/groups/project-group-types'
+import type { Repo } from '../../../../../../shared/repository/repo-types'
+import {
+  getProjectGroupHeaderKey,
+  PROJECTS_SECTION_GROUP_KEY
+} from '../../../../../../shared/sidebar-list/sections/group-keys'
+import type { ProjectGroupingModel } from '../../../../../../shared/sidebar-list/sections/project-section-grouping'
+import { getProjectGroupPath } from '../../../../../../shared/sidebar-list/sections/project-group-membership'
 import {
   getRepoExecutionHostId,
   type ExecutionHostId
-} from '../../../../../../shared/execution-host'
-import {
-  getProjectGroupExecutionHostId,
-  getProjectGroupHostIdentity
-} from '../../../../../../shared/project-groups'
-import { getProjectGroupHeaderKey } from '../../../../../../shared/sidebar-list/group-keys'
-import type { ProjectGroupingModel } from '../../../../../../shared/project-section-grouping'
+} from '../../../../../../shared/execution-host/execution-host'
+import { getProjectGroupExecutionHostId } from '../../../../../../shared/project/groups/project-group-host-identity'
 
 function getProjectIdFromHeaderRowKey(rowKey: string): string | null {
   if (!rowKey.startsWith('project:')) {
     return null
   }
-  return rowKey.slice('project:'.length)
+  const withoutPrefix = rowKey.slice('project:'.length)
+  const setupSeparator = withoutPrefix.indexOf('::setup:')
+  return setupSeparator === -1 ? withoutPrefix : withoutPrefix.slice(0, setupSeparator)
 }
 
 function getRepoIdsFromHeaderRowKey(
@@ -25,6 +28,11 @@ function getRepoIdsFromHeaderRowKey(
 ): string[] {
   if (rowKey.startsWith('repo:')) {
     return [rowKey.slice('repo:'.length)]
+  }
+  const setupMarker = '::setup:'
+  const setupIndex = rowKey.indexOf(setupMarker)
+  if (rowKey.startsWith('project:') && setupIndex !== -1) {
+    return [rowKey.slice(setupIndex + setupMarker.length)]
   }
   const projectId = getProjectIdFromHeaderRowKey(rowKey)
   if (!projectId) {
@@ -47,38 +55,10 @@ function getRepoIdsFromHeaderRowKey(
 
 function getProjectGroupAncestorKeys(
   projectGroupId: string | null | undefined,
-  hostId: ExecutionHostId | undefined,
+  hostId: ExecutionHostId,
   projectGroups: readonly ProjectGroup[]
 ): string[] {
-  if (!projectGroupId || !hostId) {
-    return []
-  }
-  const groupsByIdentity = new Map(
-    projectGroups.map((group) => [getProjectGroupHostIdentity(group), group])
-  )
-  const keys: string[] = []
-  const seen = new Set<string>()
-  let groupId: string | null = projectGroupId
-  while (groupId) {
-    const group = groupsByIdentity.get(
-      getProjectGroupHostIdentity({
-        id: groupId,
-        connectionId: null,
-        executionHostId: hostId
-      })
-    )
-    if (!group) {
-      break
-    }
-    const identity = getProjectGroupHostIdentity(group)
-    if (seen.has(identity)) {
-      break
-    }
-    seen.add(identity)
-    keys.unshift(getProjectGroupHeaderKey(group))
-    groupId = group.parentGroupId
-  }
-  return keys
+  return getProjectGroupPath(projectGroups, projectGroupId, hostId).map(getProjectGroupHeaderKey)
 }
 
 export function getSidebarRowRevealAncestorKeys(args: {
@@ -91,11 +71,13 @@ export function getSidebarRowRevealAncestorKeys(args: {
     const group = args.projectGroups.find(
       (candidate) => getProjectGroupHeaderKey(candidate) === args.rowKey
     )
-    return getProjectGroupAncestorKeys(
-      group?.parentGroupId,
-      group ? getProjectGroupExecutionHostId(group) : undefined,
-      args.projectGroups
-    )
+    return group
+      ? getProjectGroupAncestorKeys(
+          group.parentGroupId,
+          getProjectGroupExecutionHostId(group),
+          args.projectGroups
+        )
+      : []
   }
   const keys = new Set<string>()
   for (const repoId of getRepoIdsFromHeaderRowKey(
@@ -104,13 +86,29 @@ export function getSidebarRowRevealAncestorKeys(args: {
     args.projectGrouping
   )) {
     const repo = args.repoMap.get(repoId)
+    if (!repo) {
+      continue
+    }
     for (const key of getProjectGroupAncestorKeys(
-      repo?.projectGroupId,
-      repo ? getRepoExecutionHostId(repo) : undefined,
+      repo.projectGroupId,
+      getRepoExecutionHostId(repo),
       args.projectGroups
     )) {
       keys.add(key)
     }
   }
   return [...keys]
+}
+
+/** A found row lives in the Projects list, so a folded Projects section is its outermost collapsed
+ * ancestor: unfold it the same way, and let the reveal rerun with real geometry. True when it toggled. */
+export function unfoldProjectsSectionForReveal(args: {
+  collapsedGroups: ReadonlySet<string>
+  toggleGroup: (key: string) => void
+}): boolean {
+  if (!args.collapsedGroups.has(PROJECTS_SECTION_GROUP_KEY)) {
+    return false
+  }
+  args.toggleGroup(PROJECTS_SECTION_GROUP_KEY)
+  return true
 }

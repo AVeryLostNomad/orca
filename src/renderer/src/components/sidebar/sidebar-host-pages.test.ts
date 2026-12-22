@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { FolderWorkspace } from '../../../../shared/folder-workspace-types'
-import type { ProjectGroup } from '../../../../shared/project-group-types'
-import type { Repo } from '../../../../shared/repo-types'
+import type { FolderWorkspace } from '../../../../shared/folder-workspaces/folder-workspace-types'
+import type { ProjectGroup } from '../../../../shared/project/groups/project-group-types'
+import type { Repo } from '../../../../shared/repository/repo-types'
 import type { Worktree } from '../../../../shared/worktree/types'
-import type { ExecutionHostId } from '../../../../shared/execution-host'
-import type { SidebarHostOption } from './sidebar-host-options'
+import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import type { SidebarHostOption } from './worktree-list/controls/sidebar-host-options'
 import {
   buildSidebarHostPages,
   collectSidebarContentHostIds,

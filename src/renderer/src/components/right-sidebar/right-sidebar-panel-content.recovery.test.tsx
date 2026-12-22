@@ -3,24 +3,15 @@
 import { act, useEffect } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { create } from 'zustand'
+import { useAppStore } from '@/store'
 import { RecoverableRenderErrorBoundary } from '@/components/error-boundaries/RecoverableRenderErrorBoundary'
 import { RightSidebarPanelContent } from './right-sidebar-panel-content'
 
 const fixture = vi.hoisted(() => ({ fail: false, mounts: 0, report: vi.fn() }))
-type PanelState = { activeWorktreeId: string; rightSidebarExplorerView: string }
-const useState = create<PanelState>(() => ({
-  activeWorktreeId: 'first',
-  rightSidebarExplorerView: 'files'
-}))
-
-vi.mock('@/store', () => ({
-  useAppStore: (selector: (state: PanelState) => unknown) => useState(selector)
-}))
-vi.mock('@/lib/react-error-boundary-reporting', () => ({
+vi.mock('@/diagnostics/crash-reporting/react-error-boundary-reporting', () => ({
   reportReactErrorBoundaryCrash: fixture.report
 }))
-vi.mock('./FileExplorer', () => ({
+vi.mock('./file-explorer/panel/FileExplorer', () => ({
   default: function Explorer() {
     useEffect(() => {
       fixture.mounts++
@@ -31,7 +22,9 @@ vi.mock('./FileExplorer', () => ({
     return <div data-explorer>Files</div>
   }
 }))
-vi.mock('./SourceControl', () => ({ default: () => <div data-source-control>Changes</div> }))
+vi.mock('./source-control/panel/SourceControl', () => ({
+  default: () => <div data-source-control>Changes</div>
+}))
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
@@ -43,7 +36,7 @@ describe('right sidebar panel recovery', () => {
     fixture.fail = false
     fixture.mounts = 0
     fixture.report.mockReset()
-    useState.setState({ activeWorktreeId: 'first', rightSidebarExplorerView: 'files' })
+    useAppStore.setState({ activeWorktreeId: 'first', rightSidebarExplorerView: 'files' })
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
     container = document.createElement('div')
     document.body.appendChild(container)
@@ -61,7 +54,15 @@ describe('right sidebar panel recovery', () => {
       root.render(
         <RecoverableRenderErrorBoundary boundaryId="shell" surface="right-sidebar">
           <button data-navigation>Sidebar navigation</button>
-          {open && <RightSidebarPanelContent effectiveTab={tab} rightSidebarOpen />}
+          {open && (
+            <RightSidebarPanelContent
+              effectiveTab={tab}
+              tabTitle={undefined}
+              rightSidebarOpen
+              focusVaultSearch={false}
+              onVaultSearchFocusHandled={() => {}}
+            />
+          )}
         </RecoverableRenderErrorBoundary>
       )
     })
@@ -93,10 +94,10 @@ describe('right sidebar panel recovery', () => {
       } else {
         await act(async () => {
           if (action === 'workspace') {
-            useState.setState({ activeWorktreeId: 'folder:second' })
+            useAppStore.setState({ activeWorktreeId: 'folder:second' })
           }
           if (action === 'subview') {
-            useState.setState({ rightSidebarExplorerView: 'search' })
+            useAppStore.setState({ rightSidebarExplorerView: 'search' })
           }
           if (action === 'retry') {
             container.querySelector<HTMLButtonElement>('[role="alert"] button')!.click()
@@ -112,7 +113,7 @@ describe('right sidebar panel recovery', () => {
     await render()
     expect(fixture.mounts).toBe(1)
     await act(async () => {
-      useState.setState({ activeWorktreeId: 'second', rightSidebarExplorerView: 'search' })
+      useAppStore.setState({ activeWorktreeId: 'second', rightSidebarExplorerView: 'search' })
     })
     expect(container.querySelector('[data-explorer]')).not.toBeNull()
     expect(fixture.mounts).toBe(1)

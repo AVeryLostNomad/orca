@@ -1,5 +1,5 @@
 import { useAppStore } from '@/store'
-import { createBrowserUuid } from '@/lib/browser-uuid'
+import { createNonSecureContextUuid as createBrowserUuid } from '../../../shared/identifiers/non-secure-context-uuid'
 
 /** Opens an ephemeral terminal over a real workspace without adding a tab. */
 export function openPopupTerminal(worktreeId?: string | null): boolean {

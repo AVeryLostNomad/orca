@@ -1,8 +1,17 @@
-import { getRelativePathInsideRoot, joinPath, normalizeRelativePath } from '@/lib/path'
+import { getRelativePathInsideRoot, joinPath } from '@/lib/path'
+import { normalizeRelativePath } from '../../../../shared/file-access/cross-platform-path'
 
-/** Canonical tree paths for directories can carry a trailing slash; store paths never do. */
+/**
+ * Tree-model paths always use '/', so a backslash is part of a POSIX file name here.
+ * Directories can carry a trailing slash; store paths never do.
+ */
 export function normalizeTreeRelativePath(path: string): string {
-  return normalizeRelativePath(path).replace(/\/+$/, '')
+  return path.replace(/^\/+|\/+$/g, '')
+}
+
+export function treePathBasename(path: string): string {
+  const normalized = normalizeTreeRelativePath(path)
+  return normalized.slice(normalized.lastIndexOf('/') + 1)
 }
 
 /** Store expandedDirs hold absolute paths; the tree model speaks worktree-relative POSIX. */
@@ -12,9 +21,9 @@ export function toWorktreeRelativeDirSet(
 ): Set<string> {
   const result = new Set<string>()
   for (const absolutePath of absolutePaths) {
-    const relative = getRelativePathInsideRoot(absolutePath, worktreePath)
+    const relative = toWorktreeRelativePath(absolutePath, worktreePath)
     if (relative) {
-      result.add(normalizeTreeRelativePath(relative))
+      result.add(relative)
     }
   }
   return result
@@ -38,7 +47,10 @@ export function treePathToAbsolute(treeRootPath: string, treePath: string): stri
 
 /** Worktree-relative POSIX path of an absolute path ('' for the root or anything outside it). */
 export function toWorktreeRelativePath(absolutePath: string, worktreePath: string): string {
-  return normalizeTreeRelativePath(getRelativePathInsideRoot(absolutePath, worktreePath) ?? '')
+  return normalizeRelativePath(
+    getRelativePathInsideRoot(absolutePath, worktreePath) ?? '',
+    worktreePath
+  ).replace(/\/+$/, '')
 }
 
 /** 'a/b/c.txt' → ['a', 'a/b'] — every ancestor directory, shallowest first. */

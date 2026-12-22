@@ -2,27 +2,30 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { FileDiff as NativeFileDiff } from '@pierre/diffs'
 import type { editor } from 'monaco-editor'
-import {
-  computeDiffEditorFontSize,
-  resolveEditorBaseFontSize,
-  resolveEditorFontFamily
-} from '@/lib/editor-font-zoom'
-import { useMonacoThemeName } from '@/lib/monaco-highlighting/use-monaco-theme-name'
+import { monacoTypographyOptions } from '@/lib/editor/appearance/editor-typography'
+import { useEditorTypography } from '@/lib/editor/appearance/use-editor-typography'
+import { useMonacoTheme } from '@/lib/editor/appearance/use-monaco-theme'
 import { useLspForEditor } from '@/lib/lsp/use-lsp-for-editor'
-import { monaco } from '@/lib/monaco-setup'
-import { useAppStore } from '@/store'
+import { monaco } from '@/lib/editor/monaco/monaco-setup'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { WorkingDocumentId } from '@/store/slices/editor/working-document'
 import {
   acquireWorkingDocumentModel,
   attachWorkingDocumentEditor
 } from '../editor/working-document-model'
 import {
+  installEditorAddReviewNoteShortcut,
   installEditorSaveShortcut,
   installMonacoEditorFindShortcut
-} from '../editor/editor-shortcuts'
+} from '../editor/commands/editor-shortcuts'
+import { resolveDiffCommentShortcutTarget } from '../diff-comments/diff-comment-add-note-shortcut'
+import type { DiffCommentLineTarget } from '../diff-comments/diff-comment-line-range'
 import { EditorLspStatusChip } from '../editor/EditorLspStatusChip'
-import { isLinuxUserAgent } from '../terminal-pane/pane-helpers'
+import { buildEditorUnicodeHighlightOptions } from '../editor/monaco/editor-unicode-highlight-options'
+import { monacoFindOptions } from '../editor/monaco/monaco-find-options'
+import { isLinuxUserAgent } from '@/app-shell/platform/user-agent-platform'
 import type { PierreDiffAnnotationData } from './pierre-diff-comment-annotations'
+import { pierreDiffLineHeight } from './pierre-diff-theme'
 import { installPierreMonacoProjection } from './pierre-monaco-projection'
 import { installPierreMonacoWidgetKeybindings } from './pierre-monaco-widget-keybindings'
 
@@ -33,6 +36,7 @@ export type PierreMonacoEditorProps = {
   host: HTMLElement
   nativeFileDiff: NativeFileDiff<PierreDiffAnnotationData>
   onSave?: (content: string) => Promise<boolean>
+  onAddNote?: (target: DiffCommentLineTarget) => boolean
 }
 
 /**
@@ -44,12 +48,19 @@ export function PierreMonacoEditor({
   workingDocumentId,
   host,
   nativeFileDiff,
-  onSave
+  onSave,
+  onAddNote
 }: PierreMonacoEditorProps) {
-  const workingDocument = useAppStore((state) => state.workingDocuments[workingDocumentId])
-  const settings = useAppStore((state) => state.settings)
-  const editorFontZoomLevel = useAppStore((state) => state.editorFontZoomLevel)
-  const monacoThemeName = useMonacoThemeName()
+  const workingDocument = useAppStoreKey(
+    'workingDocuments',
+    (documents) => documents[workingDocumentId]
+  )
+  const primarySelectionPaste = useAppStoreKey(
+    'settings',
+    (settings) => settings?.primarySelectionMiddleClickPaste
+  )
+  const typography = useEditorTypography('diff')
+  const monacoThemeName = useMonacoTheme()
   const [container, setContainer] = useState<HTMLDivElement | null>(null)
   const [statusHost, setStatusHost] = useState<HTMLElement | null>(null)
   const [mountedEditor, setMountedEditor] = useState<editor.IStandaloneCodeEditor | null>(null)
@@ -57,6 +68,8 @@ export function PierreMonacoEditor({
   const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null)
   const onSaveRef = useRef(onSave)
   onSaveRef.current = onSave
+  const onAddNoteRef = useRef(onAddNote)
+  onAddNoteRef.current = onAddNote
 
   const ready =
     workingDocument?.loadState === 'ready' &&
@@ -65,12 +78,6 @@ export function PierreMonacoEditor({
   const filePath = workingDocument?.target.filePath ?? ''
   const language = workingDocument?.target.language ?? 'plaintext'
   const worktreeId = workingDocument?.target.worktreeId
-  const fontSize = computeDiffEditorFontSize(
-    resolveEditorBaseFontSize(settings),
-    editorFontZoomLevel
-  )
-  const lineHeight = Math.round(fontSize * 1.5)
-  const fontFamily = resolveEditorFontFamily(settings)
 
   useEffect(() => {
     monaco.editor.setTheme(monacoThemeName)
@@ -122,6 +129,8 @@ export function PierreMonacoEditor({
       automaticLayout: false,
       contextmenu: true,
       cursorSmoothCaretAnimation: 'off',
+      dropIntoEditor: { enabled: false },
+      find: monacoFindOptions,
       fixedOverflowWidgets: true,
       overflowWidgetsDomNode: widgetRoot,
       folding: false,
@@ -155,6 +164,13 @@ export function PierreMonacoEditor({
       }
     )
     const disposeFindShortcut = installMonacoEditorFindShortcut(editorInstance)
+    const disposeAddNoteShortcut = installEditorAddReviewNoteShortcut(
+      editorInstance.getContainerDomNode(),
+      () => {
+        const target = resolveDiffCommentShortcutTarget(editorInstance.getSelection(), null)
+        return target !== null && onAddNoteRef.current?.(target) === true
+      }
+    )
     const disposeWidgetKeybindings = installPierreMonacoWidgetKeybindings(
       widgetRoot,
       editorInstance
@@ -166,6 +182,7 @@ export function PierreMonacoEditor({
     return () => {
       container.dataset.pierreMonacoReady = 'false'
       setMountedEditor(null)
+      disposeAddNoteShortcut()
       disposeFindShortcut()
       disposeSaveShortcut()
       disposeWidgetKeybindings()
@@ -184,12 +201,12 @@ export function PierreMonacoEditor({
       return
     }
     editorInstance.updateOptions({
-      fontFamily,
-      fontSize,
-      lineHeight,
-      selectionClipboard: settings?.primarySelectionMiddleClickPaste ?? isLinuxUserAgent()
+      ...monacoTypographyOptions(typography),
+      lineHeight: pierreDiffLineHeight(typography),
+      selectionClipboard: primarySelectionPaste ?? isLinuxUserAgent(),
+      unicodeHighlight: buildEditorUnicodeHighlightOptions(language)
     })
-  }, [mountedEditor, fontFamily, fontSize, lineHeight, settings?.primarySelectionMiddleClickPaste])
+  }, [mountedEditor, typography, primarySelectionPaste, language])
 
   const lspStatus = useLspForEditor({
     mountedEditor,
@@ -209,7 +226,7 @@ export function PierreMonacoEditor({
       nativeFileDiff,
       container
     })
-  }, [container, fontSize, host, lineHeight, mountedEditor, nativeFileDiff])
+  }, [container, typography, host, mountedEditor, nativeFileDiff])
 
   return statusHost ? createPortal(<EditorLspStatusChip status={lspStatus} />, statusHost) : null
 }

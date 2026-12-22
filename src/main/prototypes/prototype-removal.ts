@@ -1,6 +1,7 @@
 import { rm } from 'node:fs/promises'
-import type { Store } from '../persistence'
-import { listWorktreesStrict, removeWorktree } from '../git/worktree'
+import type { Store } from '../persistence/loading-store/store'
+import { listWorktreesStrict } from '../git/worktrees/catalog/worktree-listing'
+import { removeWorktree } from '../git/worktrees/removal/worktree-removal'
 import { isInsidePrototypesRoot, isRegisteredRepoPath } from './prototype-location'
 
 /** Caller must have already unregistered the prototype and stopped its terminals. */

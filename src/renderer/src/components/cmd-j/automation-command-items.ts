@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react'
 import { CalendarClock, Play } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAppStore } from '@/store'
-import type { Automation } from '../../../../shared/automations-types'
+import type { Automation } from '../../../../shared/automations/automation-definition'
 import {
   listAutomationsForTarget,
   runAutomationNowForTarget
-} from '@/components/automations/automation-host-client'
+} from '@/components/automations/hosts/automation-host-client'
 import { translate } from '@/i18n/i18n'
 import type { CmdJQuickAction } from './quick-actions'
 

@@ -1,6 +1,6 @@
-import type { DirEntry } from '../../../../shared/filesystem-entry-types'
+import type { DirEntry } from '../../../../shared/file-listing/directory-entry'
 import { getParentRelativeDir } from './file-explorer-loaded-dir-scope'
-import type { TreeNode } from './file-explorer-types'
+import type { TreeNode } from './file-explorer/tree/file-explorer-types'
 import type { FileExplorerTreeFileMutation } from './file-explorer-tree-watch-mutations'
 
 /** What the explorer learned about symlinked rows; worktree-relative paths without a trailing slash. */

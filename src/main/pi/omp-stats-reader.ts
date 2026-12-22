@@ -1,9 +1,10 @@
 import { homedir } from 'node:os'
 import { runProcess } from '@orca/process-host'
-import { resolveCliCommand } from '../../shared/node-cli-command-resolution'
-import { hydrateShellPathForAgentDetection } from '../ipc/agent-detection-shell-path'
+import { resolveCliCommand } from '../../shared/shell/command-resolution/node-cli-command-resolution'
+import { hydrateShellPathForAgentDetection } from '../ipc/command-path/agent-detection-shell-path'
 import { z } from 'zod'
-import { salvagingArray } from '../../shared/zod-salvage'
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { salvagingArray } from '../../shared/validation/zod-salvage'
 import type { OmpStatsResult, OmpStatsSnapshot } from '../../shared/pane-usage-types'
 
 // `omp stats` syncs session files before printing; large histories take seconds.
@@ -18,45 +19,47 @@ const TOP_FOLDERS = 6
 let cached: { result: OmpStatsResult; at: number } | null = null
 let inFlight: Promise<OmpStatsResult> | null = null
 
-const count = z.number().nonnegative().catch(0)
-const optionalCount = z.number().nonnegative().nullable().catch(null)
-const label = z
-  .string()
-  .catch('')
-  .transform((value) => value.slice(0, 300))
-
-const OmpStatsTotalsOutput = z.object({
-  totalRequests: count,
-  failedRequests: count,
-  totalInputTokens: count,
-  totalOutputTokens: count,
-  totalCacheReadTokens: count,
-  totalCacheWriteTokens: count,
-  cacheRate: count.transform((value) => Math.min(1, value)),
-  totalCost: count,
-  avgDuration: optionalCount,
-  avgTtft: optionalCount,
-  avgTokensPerSecond: optionalCount
-})
-
 function byCostDescending<T extends { totalCost: number }>(limit: number) {
   return (entries: T[]): T[] => entries.sort((a, b) => b.totalCost - a.totalCost).slice(0, limit)
 }
 
-const OmpStatsOutput = z.object({
-  overall: OmpStatsTotalsOutput,
-  byModel: salvagingArray(OmpStatsTotalsOutput.extend({ model: label, provider: label }))
-    .catch([])
-    .transform(byCostDescending(TOP_MODELS)),
-  byFolder: salvagingArray(OmpStatsTotalsOutput.extend({ folder: label }))
-    .catch([])
-    .transform(byCostDescending(TOP_FOLDERS)),
-  byAgentType: salvagingArray(
-    z.object({ agentType: label, totalRequests: count, totalCost: count })
-  ).catch([]),
-  timeSeries: salvagingArray(
-    z.object({ timestamp: count, requests: count, tokens: count, cost: count })
-  ).catch([])
+const OmpStatsOutput = lazyZodSchema(() => {
+  const count = z.number().nonnegative().catch(0)
+  const optionalCount = z.number().nonnegative().nullable().catch(null)
+  const label = z
+    .string()
+    .catch('')
+    .transform((value) => value.slice(0, 300))
+
+  const OmpStatsTotalsOutput = z.object({
+    totalRequests: count,
+    failedRequests: count,
+    totalInputTokens: count,
+    totalOutputTokens: count,
+    totalCacheReadTokens: count,
+    totalCacheWriteTokens: count,
+    cacheRate: count.transform((value) => Math.min(1, value)),
+    totalCost: count,
+    avgDuration: optionalCount,
+    avgTtft: optionalCount,
+    avgTokensPerSecond: optionalCount
+  })
+
+  return z.object({
+    overall: OmpStatsTotalsOutput,
+    byModel: salvagingArray(OmpStatsTotalsOutput.extend({ model: label, provider: label }))
+      .catch([])
+      .transform(byCostDescending(TOP_MODELS)),
+    byFolder: salvagingArray(OmpStatsTotalsOutput.extend({ folder: label }))
+      .catch([])
+      .transform(byCostDescending(TOP_FOLDERS)),
+    byAgentType: salvagingArray(
+      z.object({ agentType: label, totalRequests: count, totalCost: count })
+    ).catch([]),
+    timeSeries: salvagingArray(
+      z.object({ timestamp: count, requests: count, tokens: count, cost: count })
+    ).catch([])
+  })
 })
 
 /** Trim `omp stats --json` to what the usage popover draws; null when it is not stats output. */

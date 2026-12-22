@@ -1,10 +1,11 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
-import { lazyWithRetry as lazy } from '@/lib/lazy-with-retry'
-import { requestEditorTabClose } from '@/components/editor/editor-autosave'
+import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
+import { requestEditorTabClose } from '@/components/editor/autosave/editor-autosave'
 import { resolveWorkspaceDisplayName } from '@/lib/floating-workspace-notes-tab'
-import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
-import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../shared/constants'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../shared/workspace/identity/floating-workspace-id'
 
 const EditorPanel = lazy(() => import('@/components/editor/EditorPanel'))
 
@@ -17,11 +18,10 @@ function requestNotesFileSaveAndClose(fileId: string): void {
  *  placeholder when no workspace is selected. The notes OpenFile is tab-less
  *  (suppressUnifiedTab) — this pane is its only surface. */
 export function WorkspaceNotesPane({ open }: { open: boolean }): React.JSX.Element {
+  const t = useTranslate()
   // The floating sentinel is not a real workspace; treat it like "nothing selected".
-  const activeWorkspaceId = useAppStore((s) =>
-    s.activeWorktreeId && s.activeWorktreeId !== FLOATING_TERMINAL_WORKTREE_ID
-      ? s.activeWorktreeId
-      : null
+  const activeWorkspaceId = useAppStoreKey('activeWorktreeId', (id) =>
+    id && id !== FLOATING_TERMINAL_WORKTREE_ID ? id : null
   )
   const [notesFile, setNotesFile] = useState<{ ownerId: string; fileId: string } | null>(null)
   const [unavailable, setUnavailable] = useState(false)
@@ -59,7 +59,7 @@ export function WorkspaceNotesPane({ open }: { open: boolean }): React.JSX.Eleme
       workspaceId: activeWorkspaceId,
       displayName: resolveWorkspaceDisplayName(state, activeWorkspaceId)
     })
-      .then((result) => {
+      .then(async (result) => {
         if (requestGenerationRef.current !== generation) {
           return
         }
@@ -68,7 +68,7 @@ export function WorkspaceNotesPane({ open }: { open: boolean }): React.JSX.Eleme
           setNotesFile(null)
           return
         }
-        const fileId = useAppStore.getState().openFile(
+        const fileId = await useAppStore.getState().openFile(
           {
             filePath: result.filePath,
             relativePath: 'notes.md',
@@ -81,7 +81,11 @@ export function WorkspaceNotesPane({ open }: { open: boolean }): React.JSX.Eleme
           },
           { preview: false, suppressUnifiedTab: true, suppressActiveRuntimeFallback: true }
         )
-        setNotesFile({ ownerId: activeWorkspaceId, fileId })
+        if (requestGenerationRef.current !== generation) {
+          return
+        }
+        setUnavailable(fileId === undefined)
+        setNotesFile(fileId === undefined ? null : { ownerId: activeWorkspaceId, fileId })
       })
       .catch(() => {
         if (requestGenerationRef.current === generation) {
@@ -98,7 +102,7 @@ export function WorkspaceNotesPane({ open }: { open: boolean }): React.JSX.Eleme
         <Suspense
           fallback={
             <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-              {translate(
+              {t(
                 'auto.components.floating.terminal.WorkspaceNotesPane.3f1c62a8d4',
                 'Loading editor...'
               )}
@@ -116,13 +120,13 @@ export function WorkspaceNotesPane({ open }: { open: boolean }): React.JSX.Eleme
       ) : (
         <div className="flex flex-1 items-center justify-center px-6 text-center text-sm text-muted-foreground">
           {unavailable
-            ? translate(
+            ? t(
                 'auto.components.floating.terminal.WorkspaceNotesPane.b74a09e1c5',
                 'Workspace notes are unavailable in this client.'
               )
             : activeWorkspaceId
               ? null
-              : translate(
+              : t(
                   'auto.components.floating.terminal.WorkspaceNotesPane.7e5d20cf91',
                   'Click on a workspace to see workspace notes'
                 )}

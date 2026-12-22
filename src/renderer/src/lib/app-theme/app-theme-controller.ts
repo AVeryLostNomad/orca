@@ -1,12 +1,14 @@
 import { useAppStore } from '@/store'
+import { subscribeAppStoreKeys } from '@/store/use-app-store-keys'
 import {
   decodeLocalEditorThemeId,
   getBundledEditorTheme,
   isLocalEditorThemeId
 } from '@/lib/monaco-highlighting/editor-theme-catalog'
-import { runWithThemeTransitionsDisabled } from '@/lib/document-theme'
+import { runWithThemeTransitionsDisabled } from '@/app-shell/appearance/document-theme'
 import { buildAppThemeTokenOverrides, type AppThemeSource } from './app-theme-token-map'
 import { buildAppThemeTerminalTheme } from './app-theme-terminal-theme'
+import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 
 export const DEFAULT_APP_THEME = 'default'
 
@@ -14,7 +16,7 @@ let controllerStarted = false
 let applyGeneration = 0
 // Tracks exactly which properties this controller set so 'default' (and theme
 // switches) clear only its own overrides — never --editor-surface or fonts.
-let appliedTokenNames: string[] = []
+let appliedTokens: Readonly<Record<string, string>> = {}
 let appliedAppThemeId: string | undefined
 // Mode matters beyond the id: the terminal override is published per-mode.
 let appliedIsDark: boolean | undefined
@@ -29,26 +31,41 @@ function resolveIsDark(theme: ThemeMode): boolean {
   return theme === 'dark' || (theme === 'system' && prefersDarkQuery().matches)
 }
 
-function selectedAppThemeId(): string {
-  const settings = useAppStore.getState().settings
-  const isDark = resolveIsDark(settings?.theme ?? 'system')
-  const id = isDark ? settings?.appThemeDark : settings?.appThemeLight
-  return id || DEFAULT_APP_THEME
+type AppThemeSelection = Pick<
+  Partial<GlobalSettings>,
+  'appThemeLight' | 'appThemeDark' | 'pluginAppThemeLight' | 'pluginAppThemeDark'
+>
+
+/** The VS Code theme painting one mode. A plugin or Match terminal choice for that mode outranks it. */
+export function selectedAppThemeId(
+  settings: AppThemeSelection | null | undefined,
+  isDark: boolean
+): string {
+  if (isDark ? settings?.pluginAppThemeDark : settings?.pluginAppThemeLight) {
+    return DEFAULT_APP_THEME
+  }
+  return (isDark ? settings?.appThemeDark : settings?.appThemeLight) || DEFAULT_APP_THEME
 }
 
 function clearAppliedTokens(): void {
-  if (appliedTokenNames.length === 0) {
-    appliedAppThemeId = DEFAULT_APP_THEME
-    return
+  const names = Object.keys(appliedTokens)
+  if (names.length > 0) {
+    const root = document.documentElement
+    runWithThemeTransitionsDisabled(() => {
+      for (const name of names) {
+        root.style.removeProperty(name)
+      }
+    })
+    appliedTokens = {}
   }
-  const root = document.documentElement
-  runWithThemeTransitionsDisabled(() => {
-    for (const name of appliedTokenNames) {
-      root.style.removeProperty(name)
-    }
-  })
-  appliedTokenNames = []
   appliedAppThemeId = DEFAULT_APP_THEME
+}
+
+/** Clearing a plugin theme removes the same properties this controller sets, so put its own back. */
+export function reapplyAppThemeTokens(): void {
+  for (const [name, value] of Object.entries(appliedTokens)) {
+    document.documentElement.style.setProperty(name, value)
+  }
 }
 
 async function loadAppThemeSource(id: string): Promise<AppThemeSource> {
@@ -90,8 +107,9 @@ function publishTerminalTheme(source: AppThemeSource | null, id: string, isDark:
 
 async function applyCurrentAppTheme(): Promise<void> {
   const generation = ++applyGeneration
-  const isDark = resolveIsDark(useAppStore.getState().settings?.theme ?? 'system')
-  const id = selectedAppThemeId()
+  const { settings } = useAppStore.getState()
+  const isDark = resolveIsDark(settings?.theme ?? 'system')
+  const id = selectedAppThemeId(settings, isDark)
   if (appliedAppThemeId === id && appliedIsDark === isDark) {
     return
   }
@@ -116,7 +134,7 @@ async function applyCurrentAppTheme(): Promise<void> {
     }
     const root = document.documentElement
     runWithThemeTransitionsDisabled(() => {
-      for (const name of appliedTokenNames) {
+      for (const name of Object.keys(appliedTokens)) {
         if (!(name in overrides)) {
           root.style.removeProperty(name)
         }
@@ -125,7 +143,7 @@ async function applyCurrentAppTheme(): Promise<void> {
         root.style.setProperty(name, value)
       }
     })
-    appliedTokenNames = Object.keys(overrides)
+    appliedTokens = overrides
     appliedAppThemeId = id
     appliedIsDark = isDark
     publishTerminalTheme(source, id, isDark)
@@ -142,14 +160,14 @@ async function applyCurrentAppTheme(): Promise<void> {
 
 function snapshotAppThemeSettings(): {
   theme: ThemeMode
-  appThemeLight?: string
-  appThemeDark?: string
+  appThemeLight: string
+  appThemeDark: string
 } {
   const settings = useAppStore.getState().settings
   return {
     theme: settings?.theme ?? 'system',
-    appThemeLight: settings?.appThemeLight,
-    appThemeDark: settings?.appThemeDark
+    appThemeLight: selectedAppThemeId(settings, false),
+    appThemeDark: selectedAppThemeId(settings, true)
   }
 }
 
@@ -160,7 +178,7 @@ export function ensureAppThemeController(): void {
   controllerStarted = true
 
   let lastSnapshot = snapshotAppThemeSettings()
-  useAppStore.subscribe(() => {
+  subscribeAppStoreKeys(['settings'], () => {
     const snapshot = snapshotAppThemeSettings()
     if (
       snapshot.theme === lastSnapshot.theme &&

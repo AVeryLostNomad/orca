@@ -1,8 +1,8 @@
 import { useMemo } from 'react'
-import { cloneFileDiffMetadata } from '@pierre/diffs'
-import type { FileDiffMetadata, FileDiffOptions, Hunk } from '@pierre/diffs'
+import type { FileDiffMetadata, Hunk } from '@pierre/diffs'
+import type { FileDiffOptions } from '@pierre/diffs/react'
 
-function createEditableContextDiff(fileDiff: FileDiffMetadata): FileDiffMetadata {
+function createWholeFileContextDiff(fileDiff: FileDiffMetadata): FileDiffMetadata {
   const lineCount = fileDiff.additionLines.length
   if (fileDiff.hunks.length > 0 || lineCount === 0 || fileDiff.deletionLines.length !== lineCount) {
     return fileDiff
@@ -36,27 +36,32 @@ function createEditableContextDiff(fileDiff: FileDiffMetadata): FileDiffMetadata
   }
 }
 
-/** Isolates worker-owned metadata before Pierre's native edit session mutates it. */
+/**
+ * Gives a file without marked changes its whole text to show: always while editing, and on request
+ * when read-only. Also keys each settled comparison, so Pierre restarts its edit session from it.
+ */
 export function useEditablePierreFileDiff<LAnnotation>(
   fileDiff: FileDiffMetadata | null,
-  options: FileDiffOptions<LAnnotation>,
+  options: FileDiffOptions<LAnnotation, undefined>,
   edit: boolean,
-  generation: number
-): { fileDiff: FileDiffMetadata | null; options: FileDiffOptions<LAnnotation> } {
+  generation: number,
+  showUnchangedFile = false
+): { fileDiff: FileDiffMetadata | null; options: FileDiffOptions<LAnnotation, undefined> } {
   return useMemo(() => {
-    const semanticFileDiff = edit && fileDiff ? createEditableContextDiff(fileDiff) : fileDiff
-    if (!edit || !semanticFileDiff) {
+    const semanticFileDiff =
+      fileDiff && (edit || showUnchangedFile) ? createWholeFileContextDiff(fileDiff) : fileDiff
+    if (!fileDiff || !semanticFileDiff || (!edit && semanticFileDiff === fileDiff)) {
       return { fileDiff: semanticFileDiff, options }
     }
-    const renderedFileDiff = cloneFileDiffMetadata(semanticFileDiff)
     const semanticCacheKey =
       semanticFileDiff.cacheKey ??
       `${semanticFileDiff.prevName ?? semanticFileDiff.name}:${semanticFileDiff.name}`
-    renderedFileDiff.cacheKey = `${semanticCacheKey}:semantic:${generation}`
+    const renderedFileDiff = {
+      ...semanticFileDiff,
+      cacheKey: `${semanticCacheKey}:semantic:${generation}`
+    }
     const effectiveOptions =
-      semanticFileDiff.hunks.length === 1 && fileDiff?.hunks.length === 0
-        ? { ...options, expandUnchanged: true }
-        : options
+      semanticFileDiff === fileDiff ? options : { ...options, expandUnchanged: true }
     return { fileDiff: renderedFileDiff, options: effectiveOptions }
-  }, [edit, fileDiff, generation, options])
+  }, [edit, fileDiff, generation, options, showUnchangedFile])
 }

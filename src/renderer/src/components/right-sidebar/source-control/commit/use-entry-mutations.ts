@@ -1,56 +1,29 @@
-import { useCallback } from 'react'
-import { requireGitOwnerTarget } from '../../worktree-git-owner-target'
-import type { RuntimeClientTarget } from '../../../../../../shared/runtime-client-target'
-import {
-  holdDocumentAutosave,
-  notifyEditorExternalFileChange
-} from '@/components/editor/editor-autosave'
-import { getConnectionId } from '@/lib/connection-context'
+import { useCallback, useRef } from 'react'
+import { requireGitOwnerTarget } from '../sync/worktree-git-owner-target'
+import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import type { GitStatusEntry } from '../../../../../../shared/git/status/git-status-types'
+import type { ConflictResolution } from '../../../../../../shared/source-control/listing/source-control-entry-actions'
+import { requestEditorDocumentSave } from '@/components/editor/autosave/editor-autosave'
+import { sourceControlConnectionId, useSourceControlScope } from '../panel/worktree-scope'
 import { basename } from '@/lib/path'
+import { useAppStore } from '@/store'
 import {
   bulkDiscardRuntimeGitPaths,
   bulkUnstageRuntimeGitPaths,
   discardRuntimeGitPath,
+  resolveRuntimeGitConflict,
   stageRuntimeGitPath,
   unstageRuntimeGitPath
-} from '@/runtime/runtime-git-working-tree-client'
-import type { RuntimeGitContext } from '@/runtime/runtime-git-client-context'
+} from '@/runtime/source-control/git/runtime-git-working-tree-client'
+import type { RuntimeGitContext } from '@/runtime/source-control/git/runtime-git-client-context'
 import {
   dismissSourceControlEntryFailureToast,
   showSourceControlEntryFailureToast
 } from './source-control-entry-failure-toast'
-import { useAppStore } from '@/store'
-
-/** Hold autosave for a path's working documents until the returned release runs. */
-async function quiesceDocumentsForPath(
-  worktreeId: string,
-  relativePath: string,
-  runtimeEnvironmentId: string | null
-): Promise<() => void> {
-  const documentIds = Object.values(useAppStore.getState().workingDocuments)
-    .filter(
-      (document) =>
-        document.target.worktreeId === worktreeId &&
-        document.target.relativePath === relativePath &&
-        document.target.owner.runtimeEnvironmentId === runtimeEnvironmentId
-    )
-    .map((document) => document.id)
-  const settled = await Promise.allSettled(documentIds.map(holdDocumentAutosave))
-  const releases = settled.flatMap((result) =>
-    result.status === 'fulfilled' ? [result.value] : []
-  )
-  const releaseAll = (): void => {
-    for (const release of releases) {
-      release()
-    }
-  }
-  const failed = settled.find((result) => result.status === 'rejected')
-  if (failed) {
-    releaseAll()
-    throw failed.reason
-  }
-  return releaseAll
-}
+import {
+  runGitPathMutationWithEditorsHeld,
+  workingDocumentsForGitPath
+} from './git-path-mutation-editor-hold'
 
 export function useSourceControlEntryMutations({
   activeRepoTarget,
@@ -64,6 +37,7 @@ export function useSourceControlEntryMutations({
   refreshActiveGitStatusAfterMutation: () => Promise<void>
 }) {
   // Name the callback so Retry can reenter the same attempt.
+  const scope = useSourceControlScope()
   const runEntryMutation = useCallback(
     async function runEntryMutation(
       operation: 'stage' | 'unstage',
@@ -74,7 +48,7 @@ export function useSourceControlEntryMutations({
         return
       }
       try {
-        const connectionId = getConnectionId(activeWorktreeId ?? null) ?? undefined
+        const connectionId = sourceControlConnectionId(scope, activeWorktreeId ?? null)
         await mutate(
           {
             // Route mutations through workspace ownership rather than focused runtime.
@@ -104,7 +78,7 @@ export function useSourceControlEntryMutations({
       // Refresh outside the mutation catch so its errors cannot be mislabeled as stage failures.
       await refreshActiveGitStatusAfterMutation()
     },
-    [activeRepoTarget, worktreePath, activeWorktreeId, refreshActiveGitStatusAfterMutation]
+    [activeRepoTarget, worktreePath, activeWorktreeId, refreshActiveGitStatusAfterMutation, scope]
   )
 
   const handleStage = useCallback(
@@ -124,44 +98,78 @@ export function useSourceControlEntryMutations({
     [runEntryMutation]
   )
 
+  const resolvingConflictKeysRef = useRef(new Set<string>())
+  const handleResolveConflict = useCallback(
+    (entry: GitStatusEntry, resolution: ConflictResolution): Promise<void> => {
+      // One resolution per file at a time: a second click could stage before an earlier delete lands.
+      const resolvingKey = `${activeWorktreeId}\0${entry.path}`
+      if (
+        !activeWorktreeId ||
+        !worktreePath ||
+        !entry.conflictKind ||
+        resolvingConflictKeysRef.current.has(resolvingKey)
+      ) {
+        return Promise.resolve()
+      }
+      // Staging drops Git's u record; tracking keeps the row's Resolved locally continuity.
+      useAppStore.getState().trackConflictPath(activeWorktreeId, entry.path, entry.conflictKind)
+      const editorTarget = {
+        worktreeId: activeWorktreeId,
+        worktreePath,
+        relativePath: entry.path,
+        runtimeEnvironmentId:
+          activeRepoTarget?.kind === 'environment' ? activeRepoTarget.environmentId : null
+      }
+      const resolve = async (context: RuntimeGitContext, filePath: string): Promise<void> => {
+        if (resolution !== 'keep_deletion') {
+          // Stage what the user sees: an unsaved resolution must reach disk before git add reads it.
+          await Promise.all(
+            workingDocumentsForGitPath(editorTarget)
+              .filter((document) => document.isDirty)
+              .map((document) => requestEditorDocumentSave({ documentId: document.id }))
+          )
+          await resolveRuntimeGitConflict(context, filePath, resolution)
+          return
+        }
+        // Hold autosave so an open tab cannot recreate the file the host removes.
+        await runGitPathMutationWithEditorsHeld(
+          { worktreeId: activeWorktreeId, worktreePath, repoTarget: activeRepoTarget },
+          [entry.path],
+          () => resolveRuntimeGitConflict(context, filePath, resolution)
+        )
+      }
+      resolvingConflictKeysRef.current.add(resolvingKey)
+      return runEntryMutation('stage', entry.path, resolve).finally(() => {
+        resolvingConflictKeysRef.current.delete(resolvingKey)
+      })
+    },
+    [activeRepoTarget, activeWorktreeId, runEntryMutation, worktreePath]
+  )
+
   // Throw for bulk callers to aggregate; per-row callers report their own failures.
   const discardSingle = useCallback(
     async (filePath: string) => {
       if (!worktreePath || !activeWorktreeId) {
         return
       }
-      const runtimeEnvironmentId =
-        activeRepoTarget?.kind === 'environment' ? activeRepoTarget.environmentId : null
-      // Hold pending autosaves so delayed writes cannot recreate edits after Git restores the file.
-      const releaseAutoSave = await quiesceDocumentsForPath(
-        activeWorktreeId,
-        filePath,
-        runtimeEnvironmentId
+      const connectionId = sourceControlConnectionId(scope, activeWorktreeId)
+      await runGitPathMutationWithEditorsHeld(
+        { worktreeId: activeWorktreeId, worktreePath, repoTarget: activeRepoTarget },
+        [filePath],
+        () =>
+          discardRuntimeGitPath(
+            {
+              // Route discard through workspace ownership rather than focused runtime.
+              target: requireGitOwnerTarget(activeRepoTarget),
+              worktreeId: activeWorktreeId,
+              worktreePath,
+              connectionId
+            },
+            filePath
+          )
       )
-      // Release in finally so every workspace holds autosave until Git finishes.
-      try {
-        const connectionId = getConnectionId(activeWorktreeId) ?? undefined
-        await discardRuntimeGitPath(
-          {
-            // Route discard through workspace ownership rather than focused runtime.
-            target: requireGitOwnerTarget(activeRepoTarget),
-            worktreeId: activeWorktreeId,
-            worktreePath,
-            connectionId
-          },
-          filePath
-        )
-        notifyEditorExternalFileChange({
-          worktreeId: activeWorktreeId,
-          worktreePath,
-          relativePath: filePath,
-          runtimeEnvironmentId
-        })
-      } finally {
-        releaseAutoSave()
-      }
     },
-    [activeRepoTarget, activeWorktreeId, worktreePath]
+    [activeRepoTarget, activeWorktreeId, scope, worktreePath]
   )
 
   const discardMany = useCallback(
@@ -169,53 +177,31 @@ export function useSourceControlEntryMutations({
       if (!worktreePath || !activeWorktreeId) {
         return
       }
-      const runtimeEnvironmentId =
-        activeRepoTarget?.kind === 'environment' ? activeRepoTarget.environmentId : null
-      // Quiesce matching editors so delayed autosaves cannot recreate edits after Git mutates files.
-      const quiesced = await Promise.allSettled(
-        filePaths.map((relativePath) =>
-          quiesceDocumentsForPath(activeWorktreeId, relativePath, runtimeEnvironmentId)
-        )
+      const connectionId = sourceControlConnectionId(scope, activeWorktreeId)
+      await runGitPathMutationWithEditorsHeld(
+        { worktreeId: activeWorktreeId, worktreePath, repoTarget: activeRepoTarget },
+        filePaths,
+        () =>
+          bulkDiscardRuntimeGitPaths(
+            {
+              // Route discard through workspace ownership rather than focused runtime.
+              target: requireGitOwnerTarget(activeRepoTarget),
+              worktreeId: activeWorktreeId,
+              worktreePath,
+              connectionId
+            },
+            filePaths
+          )
       )
-      const releases = quiesced.flatMap((result) =>
-        result.status === 'fulfilled' ? [result.value] : []
-      )
-      const failed = quiesced.find((result) => result.status === 'rejected')
-      // If any path cannot quiesce, stop the whole discard and release all holds already acquired.
-      if (failed) {
-        for (const release of releases) {
-          release()
-        }
-        throw failed.reason
-      }
-      try {
-        const connectionId = getConnectionId(activeWorktreeId) ?? undefined
-        await bulkDiscardRuntimeGitPaths(
-          {
-            // Route discard through workspace ownership rather than focused runtime.
-            target: requireGitOwnerTarget(activeRepoTarget),
-            worktreeId: activeWorktreeId,
-            worktreePath,
-            connectionId
-          },
-          filePaths
-        )
-        for (const relativePath of filePaths) {
-          notifyEditorExternalFileChange({
-            worktreeId: activeWorktreeId,
-            worktreePath,
-            relativePath,
-            runtimeEnvironmentId
-          })
-        }
-      } finally {
-        for (const release of releases) {
-          release()
-        }
-      }
     },
-    [activeRepoTarget, activeWorktreeId, worktreePath]
+    [activeRepoTarget, activeWorktreeId, scope, worktreePath]
   )
 
-  return { handleStage, handleUnstage, discardSingle, discardMany }
+  return {
+    handleStage,
+    handleUnstage,
+    handleResolveConflict,
+    discardSingle,
+    discardMany
+  }
 }

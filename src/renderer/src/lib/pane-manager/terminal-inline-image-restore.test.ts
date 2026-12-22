@@ -7,7 +7,7 @@ import {
   plainInlineImageRestorePayload,
   type InlineImageRestoreRecord
 } from '../../../../shared/terminal-inline-image-restore'
-import { buildInlineImageAddonOptions } from './terminal-inline-image-options'
+import { buildInlineImageAddonOptions } from './terminal-rendering/terminal-inline-image-options'
 import {
   flushPendingInlineImageRestores,
   installInlineImageRestoreHandler,

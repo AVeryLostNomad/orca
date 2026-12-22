@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Loader2, SquareCode } from 'lucide-react'
-import { useAppStore } from '../../store'
+import { useAppStoreEntry, useAppStoreKey } from '@/store/use-app-store-keys'
+import { appStoreActions } from '@/store/actions'
+import { useWorktreeById } from '@/store/workspaces/selection/use-selected-worktree'
 import type { CodeServerStatusEvent } from '../../../../shared/code-server-types'
 import { Progress } from '../ui/progress'
 import {
@@ -12,6 +14,7 @@ import {
 import { CodeServerImportModal } from './CodeServerImportModal'
 import { useCodeServerImport } from './useCodeServerImport'
 import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 
 type Props = {
   codeServerTabId: string
@@ -19,19 +22,16 @@ type Props = {
 }
 
 export default function CodeServerPane({ codeServerTabId, worktreeId }: Props): React.JSX.Element {
+  const t = useTranslate()
   const containerRef = useRef<HTMLDivElement | null>(null)
-  const tab = useAppStore((s) =>
-    (s.codeServerTabsByWorktree[worktreeId] ?? []).find((t) => t.id === codeServerTabId)
+  const tab = useAppStoreEntry('codeServerTabsByWorktree', worktreeId, (tabs) =>
+    tabs?.find((tab) => tab.id === codeServerTabId)
   )
+  const repoId = useWorktreeById(worktreeId)?.repoId
   // Per-repo setting: open a pinned `.code-workspace` file instead of the folder.
-  const workspaceFilePath = useAppStore((s) => {
-    const worktree = s.getKnownWorktreeById(worktreeId)
-    if (!worktree) {
-      return undefined
-    }
-    return s.repos.find((r) => r.id === worktree.repoId)?.codeServerWorkspaceFile
-  })
-  const setCodeServerStatus = useAppStore((s) => s.setCodeServerStatus)
+  const workspaceFilePath = useAppStoreKey('repos', (repos) =>
+    repoId ? repos.find((r) => r.id === repoId)?.codeServerWorkspaceFile : undefined
+  )
   const [status, setStatus] = useState<CodeServerStatusEvent>({ status: 'starting', port: null })
   // Tracks the URL last written to webview.src so a crash-restart on a new
   // port (ready -> error -> ready) reloads the webview without thrashing
@@ -53,10 +53,10 @@ export default function CodeServerPane({ codeServerTabId, worktreeId }: Props): 
   useEffect(() => {
     const unsubscribe = window.api.codeServer.onStatusChanged((event) => {
       setStatus(event)
-      setCodeServerStatus(event)
+      appStoreActions.setCodeServerStatus(event)
     })
     return unsubscribe
-  }, [setCodeServerStatus])
+  }, [])
 
   // Acquire on mount, release on unmount (refcount drives shared-server lifetime).
   useEffect(() => {
@@ -150,7 +150,7 @@ export default function CodeServerPane({ codeServerTabId, worktreeId }: Props): 
           {status.status === 'installing' ? (
             <div className="flex w-48 flex-col items-center gap-2">
               <span className="text-sm">
-                {translate(
+                {t(
                   'auto.components.code.server.pane.CodeServerPane.4a8a282725',
                   'Installing VS Code…'
                 )}{' '}
@@ -163,13 +163,13 @@ export default function CodeServerPane({ codeServerTabId, worktreeId }: Props): 
               <SquareCode className="size-8" />
               <span>
                 {status.error ??
-                  translate(
+                  t(
                     'auto.components.code.server.pane.CodeServerPane.f96baddbc8',
                     'Something went wrong.'
                   )}
               </span>
               <button className="underline" onClick={retry}>
-                {translate('auto.components.code.server.pane.CodeServerPane.1d7589e99e', 'Retry')}
+                {t('auto.components.code.server.pane.CodeServerPane.1d7589e99e', 'Retry')}
               </button>
               <a
                 className="text-xs underline"
@@ -177,7 +177,7 @@ export default function CodeServerPane({ codeServerTabId, worktreeId }: Props): 
                 target="_blank"
                 rel="noreferrer"
               >
-                {translate(
+                {t(
                   'auto.components.code.server.pane.CodeServerPane.3d3fe86c25',
                   'Manual install instructions'
                 )}
@@ -187,7 +187,7 @@ export default function CodeServerPane({ codeServerTabId, worktreeId }: Props): 
             <div className="flex items-center gap-2">
               <Loader2 className="size-4 animate-spin" />
               <span className="text-sm">
-                {translate(
+                {t(
                   'auto.components.code.server.pane.CodeServerPane.6f17119460',
                   'Starting VS Code…'
                 )}

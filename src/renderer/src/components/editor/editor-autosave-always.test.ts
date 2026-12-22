@@ -3,7 +3,7 @@ import type { WorkingDocument } from '@/store/slices/editor/working-document'
 import {
   canAutoSaveWorkingDocument,
   isAutosaveSuspendedForWorkingDocument
-} from './editor-autosave'
+} from './autosave/editor-autosave'
 
 const document = {
   id: 'document' as WorkingDocument['id'],
@@ -26,6 +26,8 @@ const document = {
 describe('document autosave gates', () => {
   it('honors per-document autosave and holds a live external conflict', () => {
     expect(canAutoSaveWorkingDocument(document)).toBe(true)
-    expect(isAutosaveSuspendedForWorkingDocument({ externalMutation: 'changed' })).toBe(true)
+    expect(
+      isAutosaveSuspendedForWorkingDocument({ ...document, externalMutation: 'changed' })
+    ).toBe(true)
   })
 })

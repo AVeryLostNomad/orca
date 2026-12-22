@@ -1,12 +1,13 @@
 import { existsSync } from 'node:fs'
-import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { UnityEditorPackageResult } from '../../shared/unity-types'
-import { getAppEnvironment } from '../../shared/app-environment'
-import { getBundledLauncherPath } from '../cli/bundled-cli-launcher-path'
-import { DEV_COMMAND_NAME } from '../cli/cli-install-constants'
+import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
+import { getBundledLauncherPath } from '../cli/packaged-assets/bundled-cli-launcher-path'
+import { DEV_COMMAND_NAME } from '../cli/installation/cli-install-constants'
 import { NOT_A_PROJECT_ERROR, isLocalUnityProject, runEditorCommand } from './unity-editor-bridge'
 import { readPipelineEndpoint } from './unity-pipeline-http'
+import { copyPath } from '../../shared/copy-path'
 
 export const UNITY_EDITOR_PACKAGE_NAME = 'com.stablyai.orca.ide'
 
@@ -131,7 +132,7 @@ export async function ensureUnityEditorPackage(
     )
     if (outcome !== 'current') {
       await rm(packagePath, { recursive: true, force: true })
-      await cp(source, packagePath, { recursive: true })
+      await copyPath(source, packagePath, { recursive: true })
       // A background editor resolves new embedded packages only on focus; resolve now when Pipeline can.
       if (await readPipelineEndpoint(projectRoot)) {
         await runEditorCommand(projectRoot, 'package resolve', {}, 60_000)

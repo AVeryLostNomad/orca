@@ -34,20 +34,29 @@ export function ProjectGroupFrameLayer({
   )
 }
 
+/** How far a row's content stays from the list's right edge to clear the innermost frame around it. */
+export function getProjectGroupFrameRightInset(
+  index: number,
+  frames: readonly ProjectGroupFrame[]
+): number {
+  const containingFrame = frames.findLast(
+    (frame) => index > frame.startIndex && index < frame.endIndex
+  )
+  return containingFrame ? containingFrame.right + 4 : 0
+}
+
 /** Insets a row inside a frame so its content clears the frame's right edge and closing bottom edges. */
 export function insetRowWithinProjectGroupFrames(
   element: React.JSX.Element | null,
   index: number,
   frames: readonly ProjectGroupFrame[]
 ): React.JSX.Element | null {
-  const containingFrame = frames.findLast(
-    (frame) => index > frame.startIndex && index < frame.endIndex
-  )
-  return element && containingFrame
+  const paddingRight = getProjectGroupFrameRightInset(index, frames)
+  return element && paddingRight > 0
     ? React.cloneElement(element as React.ReactElement<{ style?: React.CSSProperties }>, {
         style: {
           ...element.props.style,
-          paddingRight: containingFrame.right + 4,
+          paddingRight,
           paddingBottom: frames.filter((frame) => frame.endIndex === index + 1).length * 4
         }
       })

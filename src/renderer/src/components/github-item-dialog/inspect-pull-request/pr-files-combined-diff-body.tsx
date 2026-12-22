@@ -1,16 +1,22 @@
+import type { GitHubImageIntake } from '@/components/github/use-github-image-uploads'
+import {
+  combinedDiffViewportAttributes,
+  combinedDiffRowAttributes
+} from '@/components/editor/combined-diff/scroll-viewport/combined-diff-viewport'
 import React from 'react'
 import type { Virtualizer } from '@tanstack/react-virtual'
-import { PierreDiffSection } from '@/components/pierre-diff/PierreDiffSection'
-import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import type { DecoratedDiffComment } from '@/components/diff-comments/decorated-diff-comment'
 import { CombinedDiffFileTree } from '../../editor/combined-diff/browse-files/combined-diff-file-tree'
-import type { DiffSection } from '@/components/editor/diff-section-types'
+import type { DiffSection } from '@/components/editor/diff/sections/diff-section-types'
 import type { CombinedDiffFileTreeEntry } from '../../editor/combined-diff/resolve-changes/combined-diff-section-identity'
-import type { GitHubPRFile } from '../../../../../shared/github/pull-request-types'
-import type { GitBranchChangeEntry } from '../../../../../shared/git-diff-compare-types'
+import type { GitHubPRFile } from '../../../../../shared/github/pull-requests/pull-request-types'
+import type { GitBranchChangeEntry } from '../../../../../shared/git/diff/git-diff-compare-types'
 import { PRFilesCombinedDiffToolbar } from './pr-files-combined-diff-toolbar'
+import { PierreDiffSection } from '@/components/pierre-diff/PierreDiffSection'
 
 export function PRFilesCombinedDiffBody({
+  imageUploadAddress,
   files,
   repoPath,
   repoId,
@@ -38,6 +44,7 @@ export function PRFilesCombinedDiffBody({
   handleAddLineComment,
   getCommentableLineNumbers
 }: {
+  imageUploadAddress?: GitHubImageIntake['address']
   files: GitHubPRFile[]
   repoPath: string
   repoId: string
@@ -69,6 +76,7 @@ export function PRFilesCombinedDiffBody({
   // Keep this callback stable or every row’s comment decorator is re-keyed.
   getCommentableLineNumbers: (section: DiffSection) => readonly number[] | undefined
 }): React.JSX.Element {
+  const t = useTranslate()
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
       <PRFilesCombinedDiffToolbar
@@ -92,7 +100,11 @@ export function PRFilesCombinedDiffBody({
           onCollapsedChange={setFileTreeCollapsed}
           onNavigate={handleTreeNavigate}
         />
-        <div ref={scrollContainerRef} className="min-w-0 flex-1 overflow-auto scrollbar-editor">
+        <div
+          {...combinedDiffViewportAttributes}
+          ref={scrollContainerRef}
+          className="min-w-0 flex-1 overflow-auto scrollbar-editor"
+        >
           <div className="relative w-full" style={{ height: `${virtualizer.getTotalSize()}px` }}>
             {virtualizer.getVirtualItems().map((virtualItem) => {
               const section = sections[virtualItem.index]
@@ -102,6 +114,7 @@ export function PRFilesCombinedDiffBody({
               return (
                 <div
                   key={virtualItem.key}
+                  {...combinedDiffRowAttributes}
                   data-index={virtualItem.index}
                   ref={virtualizer.measureElement}
                   className="absolute left-0 top-0 w-full"
@@ -118,15 +131,20 @@ export function PRFilesCombinedDiffBody({
                     retrySection={retrySection}
                     toggleSection={toggleSection}
                     openSection={openFilesOnGitHub}
-                    openSectionTitle={translate(
+                    openSectionTitle={t(
                       'auto.components.GitHubItemDialog.85a2b66f54',
                       'Open files on GitHub'
                     )}
                     renderHeaderTrailingContent={renderViewedCheckbox}
+                    imageUploadAddress={imageUploadAddress}
                     onAddLineComment={handleAddLineComment}
-                    addLineCommentLabel={translate(
+                    addLineCommentLabel={t(
                       'auto.components.GitHubItemDialog.bf43425540',
                       'Comment'
+                    )}
+                    addLineCommentPlaceholder={t(
+                      'auto.components.GitHubItemDialog.86d84a17ca',
+                      'Add a review comment'
                     )}
                     getCommentableLineNumbers={getCommentableLineNumbers}
                   />

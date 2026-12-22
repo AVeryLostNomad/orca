@@ -3,14 +3,14 @@ import { useAppStore } from '@/store'
 import {
   ORCA_EDITOR_DOCUMENT_SAVED_EVENT,
   type EditorDocumentSavedDetail
-} from '@/components/editor/editor-autosave'
+} from '@/components/editor/autosave/editor-autosave'
 import {
   ORCA_WORKTREE_FILE_CHANGE_EVENT,
   isWorktreeCatchUpPayload
-} from '@/hooks/worktree-file-change-event'
-import type { FsChangeEvent } from '../../../../shared/filesystem-entry-types'
-import { isLocalExecutionHost } from '../../../../shared/execution-host'
-import { relativePathInsideRoot } from '../../../../shared/cross-platform-path'
+} from '@/runtime/files/watching/worktree-file-change-event'
+import type { FsChangeEvent } from '../../../../shared/file-watch/filesystem-change-event'
+import { isLocalExecutionHost } from '../../../../shared/execution-host/execution-host'
+import { relativePathInsideRoot } from '../../../../shared/file-access/cross-platform-path'
 import {
   getUnityEditorStateSnapshot,
   isUnityIntegrationEnabled,

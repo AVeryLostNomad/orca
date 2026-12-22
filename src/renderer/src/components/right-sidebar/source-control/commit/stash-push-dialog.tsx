@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import { getStashScopeLabel, suggestStashName } from '../sync/stash-naming'
 import type { PendingStashPush, StashPushSubmission } from '../sync/use-stashes'
 
@@ -78,6 +79,7 @@ function StashPushForm({
   onCancel: () => void
   onSubmit: (submission: StashPushSubmission) => void
 }): React.JSX.Element {
+  const t = useTranslate()
   const [scope, setScope] = useState<StashPushSubmission['scope']>('area')
   const suggested = suggestStashName(scope === 'all' ? 'all' : pending.area, branchName)
   const [message, setMessage] = useState(suggested)
@@ -105,13 +107,10 @@ function StashPushForm({
     <DialogContent className="sm:max-w-md">
       <DialogHeader>
         <DialogTitle className="text-sm">
-          {translate(
-            'auto.components.right.sidebar.SourceControl.stashDialogTitle',
-            'Stash changes'
-          )}
+          {t('auto.components.right.sidebar.SourceControl.stashDialogTitle', 'Stash changes')}
         </DialogTitle>
         <DialogDescription className="text-xs">
-          {translate(
+          {t(
             'auto.components.right.sidebar.SourceControl.stashDialogDescription',
             'Saves the selected changes to the git stash and restores the files to their last commit.'
           )}
@@ -120,7 +119,7 @@ function StashPushForm({
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="source-control-stash-name" className="text-xs">
-            {translate('auto.components.right.sidebar.SourceControl.stashNameLabel', 'Name')}
+            {t('auto.components.right.sidebar.SourceControl.stashNameLabel', 'Name')}
           </Label>
           <Input
             id="source-control-stash-name"
@@ -142,7 +141,7 @@ function StashPushForm({
         </div>
         <div className="flex flex-col gap-1.5">
           <Label className="text-xs">
-            {translate('auto.components.right.sidebar.SourceControl.stashScopeLabel', 'Include')}
+            {t('auto.components.right.sidebar.SourceControl.stashScopeLabel', 'Include')}
           </Label>
           <ToggleGroup
             type="single"
@@ -169,13 +168,13 @@ function StashPushForm({
       </div>
       <DialogFooter>
         <Button type="button" variant="outline" size="sm" disabled={isExecuting} onClick={onCancel}>
-          {translate('auto.components.right.sidebar.SourceControl.05bb8f4a48', 'Cancel')}
+          {t('auto.components.right.sidebar.SourceControl.05bb8f4a48', 'Cancel')}
         </Button>
         <Button type="button" size="sm" disabled={isExecuting} onClick={submit}>
           <Archive className="size-4" />
           {isExecuting
-            ? translate('auto.components.right.sidebar.SourceControl.stashSubmitting', 'Stashing…')
-            : translate('auto.components.right.sidebar.SourceControl.stashSubmit', 'Stash')}
+            ? t('auto.components.right.sidebar.SourceControl.stashSubmitting', 'Stashing…')
+            : t('auto.components.right.sidebar.SourceControl.stashSubmit', 'Stash')}
         </Button>
       </DialogFooter>
     </DialogContent>

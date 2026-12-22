@@ -6,7 +6,7 @@ import { win32 as pathWin32 } from 'node:path'
 import type { BrowserWindow } from 'electron'
 import type { SpawnBlock } from '../diagnostics/spawn-block-observer'
 import { classifySubprocessCommand } from '../diagnostics/main-thread-churn-probe'
-import { subscribeSystemPowerLifecycle } from '../system-power-lifecycle'
+import { subscribeSystemPowerLifecycle } from '../power/system-power-lifecycle'
 import { startSpan } from './tracer'
 
 const TICK_MS = 100

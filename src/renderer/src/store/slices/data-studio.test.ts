@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { createTestStore, makeWorktree } from './store-test-helpers'
+import { createTestStore } from '../testing/app-store-test-fixture'
+import { makeWorktree } from './worktrees/worktree.test-fixture'
 
 describe('data-studio slice', () => {
   it('creates one tab per worktree and focuses the existing one on repeat', () => {

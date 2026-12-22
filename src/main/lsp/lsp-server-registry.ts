@@ -139,37 +139,6 @@ const REGISTRY: LspServerRegistryEntry[] = [
     }
   },
   {
-    id: 'json',
-    displayName: 'JSON',
-    acquisition: { kind: 'node-bundle', bundleId: 'vscode-langservers' },
-    args: ['--stdio'],
-    initializationOptions: () => ({ provideFormatter: true }),
-    workspaceConfiguration: {
-      json: {
-        validate: { enable: true },
-        format: { enable: true },
-        schemas: [
-          { fileMatch: ['*.asmdef'], url: 'https://www.schemastore.org/asmdef.json' },
-          // SchemaStore has no asmref schema; the format is a single reference.
-          {
-            fileMatch: ['*.asmref'],
-            schema: {
-              type: 'object',
-              properties: {
-                reference: {
-                  type: 'string',
-                  description:
-                    'Assembly Definition this folder joins: its name, or "GUID:<asmdef guid>".'
-                }
-              },
-              required: ['reference']
-            }
-          }
-        ]
-      }
-    }
-  },
-  {
     id: 'css',
     displayName: 'CSS',
     acquisition: { kind: 'node-bundle', bundleId: 'vscode-langservers' },

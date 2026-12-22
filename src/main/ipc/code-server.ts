@@ -1,5 +1,5 @@
 import { BrowserWindow, ipcMain, webContents } from 'electron'
-import type { KeybindingOverrides } from '../../shared/keybindings'
+import type { KeybindingOverrides } from '../../shared/keybindings/types'
 import type {
   CodeServerImportRequest,
   CodeServerImportResult,
@@ -15,17 +15,22 @@ import {
 import { importExtensionsFromEditor } from '../code-server/code-server-extension-import'
 import { openFileInCodeServer } from '../code-server/code-server-open-file'
 import { mirrorEditorUserConfig } from '../code-server/code-server-editor-user-config'
-import {
-  registerCodeServerGuest,
-  unregisterCodeServerGuest
-} from '../code-server/code-server-guest-shortcut-registry'
-import { browserManager } from '../browser/browser-manager'
+import { getLoadedBrowserHub } from '../browser/hub/browser-hub-loader'
+import { admitEmbeddedWorkbenchPartition } from '../window/security/embedded-workbench-partitions'
+import { ORCA_VSCODE_PARTITION } from '../../shared/browser/browser-session-partition'
 
 type CodeServerGuestRegistrationArgs = {
   codeServerTabId: string
   webContentsId: number
   nativeContextMenu?: boolean
 }
+
+const admitCodeServerPartition = (): Promise<void> =>
+  admitEmbeddedWorkbenchPartition({
+    id: 'vscode',
+    label: 'VS Code',
+    partition: ORCA_VSCODE_PARTITION
+  })
 
 export function registerCodeServerHandlers(options?: {
   getKeybindings?: () => KeybindingOverrides | undefined
@@ -43,6 +48,7 @@ export function registerCodeServerHandlers(options?: {
 
   ipcMain.handle('codeServer:ensureRunning', async () => {
     try {
+      await admitCodeServerPartition()
       return await service.acquire()
     } catch (error) {
       return { error: error instanceof Error ? error.message : String(error) }
@@ -53,6 +59,7 @@ export function registerCodeServerHandlers(options?: {
   // mount, so retrying must not take a second ref (see CodeServerManager.retry).
   ipcMain.handle('codeServer:retry', async () => {
     try {
+      await admitCodeServerPartition()
       return await service.retry()
     } catch (error) {
       return { error: error instanceof Error ? error.message : String(error) }
@@ -105,10 +112,13 @@ export function registerCodeServerHandlers(options?: {
       ) {
         return false
       }
+      // Every webview attach goes through the hub's policy, so a real guest implies a loaded hub.
+      const hub = getLoadedBrowserHub()
       const guest = webContents.fromId(args.webContentsId)
       // Why: hostWebContents must be the invoking renderer, or a compromised
       // renderer could attach forwarding to another window's guest.
       if (
+        !hub ||
         !guest ||
         guest.isDestroyed() ||
         guest.getType() !== 'webview' ||
@@ -116,14 +126,14 @@ export function registerCodeServerHandlers(options?: {
       ) {
         return false
       }
-      registerCodeServerGuest({
+      hub.registerCodeServerGuest({
         codeServerTabId: args.codeServerTabId,
         guest,
         rendererWebContentsId: event.sender.id,
         nativeContextMenu: args.nativeContextMenu === true,
         getKeybindings: options?.getKeybindings,
         shouldForwardDictationShortcut: () =>
-          browserManager.shouldForwardDictationShortcutToGuests()
+          hub.browserManager.shouldForwardDictationShortcutToGuests()
       })
       return true
     }
@@ -131,7 +141,7 @@ export function registerCodeServerHandlers(options?: {
 
   ipcMain.handle('codeServer:unregisterGuest', (_event, args: { codeServerTabId: string }) => {
     if (args && typeof args.codeServerTabId === 'string') {
-      unregisterCodeServerGuest(args.codeServerTabId)
+      getLoadedBrowserHub()?.unregisterCodeServerGuest(args.codeServerTabId)
     }
   })
 

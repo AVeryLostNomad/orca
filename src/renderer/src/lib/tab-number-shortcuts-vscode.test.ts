@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { useAppStore } from '@/store'
 import type { CodeServerTab } from '../../../shared/code-server-types'
-import type { Tab, TabGroup } from '../../../shared/tab-types'
-import { activateTabNumberShortcut } from './tab-number-shortcuts'
+import type { TabGroup, Tab } from '../../../shared/workspace-layout/tab-groups/tab-types'
+import { activateTabNumberShortcut } from './keyboard/tab-number-shortcuts'
 
 const WORKTREE_ID = 'wt-1'
 const GROUP_ID = 'group-a'

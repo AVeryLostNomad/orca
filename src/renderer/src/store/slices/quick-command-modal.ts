@@ -1,6 +1,6 @@
 import type { StateCreator } from 'zustand'
 import type { AppState } from '../types'
-import type { TerminalCommandQuickCommand } from '../../../../shared/terminal-quick-command-types'
+import type { TerminalCommandQuickCommand } from '../../../../shared/terminal/quick-commands/terminal-quick-command-types'
 
 export type QuickCommandModalRequest = {
   /** UUID per launch: remounts the modal content and suffixes the ephemeral tab's worktree id. */

@@ -1,4 +1,4 @@
-import { recordRendererCrashBreadcrumb } from './crash-breadcrumb-recorder'
+import { recordRendererCrashBreadcrumb } from '../diagnostics/crash-reporting/crash-breadcrumb-recorder'
 
 // Records renderer frames long enough to read as a UI hang, with script
 // attribution and time since the last worktree switch, into the trace sink.

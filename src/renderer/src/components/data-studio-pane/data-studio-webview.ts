@@ -1,4 +1,4 @@
-import { ORCA_BROWSER_GUEST_WEB_PREFERENCES_ATTRIBUTE } from '../../../../shared/browser-guest-web-preferences'
+import { ORCA_BROWSER_GUEST_WEB_PREFERENCES_ATTRIBUTE } from '../../../../shared/browser/guest-lifecycle/browser-guest-web-preferences'
 import { normalizeCodeServerPathParam } from '../code-server-pane/code-server-webview'
 
 // Keyed by data-studio tab id, so the pane can re-attach the same guest

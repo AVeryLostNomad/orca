@@ -8,7 +8,7 @@ import type {
   WorkingDocumentId,
   WorkingDocumentTarget
 } from '@/store/slices/editor/working-document'
-import { getDiskBaselineSignature } from './diff-content-signature'
+import { getDiskBaselineSignature } from './diff/sections/diff-content-signature'
 
 const context = vi.hoisted(() => ({
   store: null as unknown as StoreApi<AppState>,
@@ -23,8 +23,8 @@ vi.mock('@/store', () => ({
   }
 }))
 // The hoisted mock factory runs before static imports initialize.
-vi.mock('@/lib/monaco-setup', async () => ({ monaco: await import('monaco-editor') }))
-vi.mock('./editor-save-queue', () => ({
+vi.mock('@/lib/editor/monaco/monaco-setup', async () => ({ monaco: await import('monaco-editor') }))
+vi.mock('./save/queue/editor-save-queue', () => ({
   isWorkingDocumentSavePending: () => context.saving,
   subscribeWorkingDocumentSaveSettled: (listener: (id: WorkingDocumentId) => void) => {
     context.settled = listener
@@ -53,6 +53,7 @@ beforeEach(() => {
       ({
         openFiles: [],
         unifiedTabsByWorktree: {},
+        makePreviewFilePermanent: () => {},
         ...createWorkingDocumentState(set, get)
       }) as unknown as AppState
   )
@@ -156,5 +157,47 @@ describe('shared working document Monaco lifetime', () => {
     context.saving = false
     context.settled?.(id)
     expect(model.isDisposed()).toBe(true)
+  })
+})
+
+describe('line endings of a shared model', () => {
+  function openDocument(disk: string) {
+    const state = context.store.getState()
+    const id = state.retainWorkingDocument('tab', target())
+    state.acceptWorkingDocumentLoad(id, 0, disk, getDiskBaselineSignature(disk))
+    const document = () => context.store.getState().workingDocuments[id]
+    return { id, document, model: acquireWorkingDocumentModel(id) }
+  }
+
+  it.each([
+    ['changed only the ending', 'one\ntwo\n'],
+    ['changed text and the ending', 'one\nTWO\n']
+  ])('takes the file’s own ending when a clean reload %s', (_change, disk) => {
+    const { id, document, model } = openDocument('one\r\ntwo\r\n')
+    context.store
+      .getState()
+      .acceptWorkingDocumentLoad(id, document().revision, disk, getDiskBaselineSignature(disk))
+
+    expect([model.getEOL(), model.getValue()]).toEqual(['\n', disk])
+    expect(document().isDirty).toBe(false)
+  })
+
+  it('keeps its own ending under unsaved edits', () => {
+    const { id, model } = openDocument('one\r\ntwo\r\n')
+    context.store.getState().setWorkingDocumentContent(id, 'one\nTWO\n')
+
+    expect(model.getValue()).toBe('one\r\nTWO\r\n')
+  })
+
+  it('is clean again once Undo returns to a file with mixed endings', async () => {
+    const disk = 'one\r\ntwo\n'
+    const { document, model } = openDocument(disk)
+    model.pushStackElement()
+    model.pushEditOperations([], [{ range: new monaco.Range(1, 1, 1, 1), text: 'x' }], () => null)
+    model.pushStackElement()
+    expect(document().isDirty).toBe(true)
+
+    await model.undo()
+    expect(document()).toMatchObject({ isDirty: false, content: disk })
   })
 })

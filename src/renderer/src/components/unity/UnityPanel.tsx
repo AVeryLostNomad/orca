@@ -3,10 +3,11 @@ import { useEffect, useState } from 'react'
 import { Unplug } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { LoadingSpinner } from '@/components/LoadingSpinner'
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { basename } from '@/lib/path'
-import { cn } from '@/lib/utils'
+import { cn } from '@/lib/class-names'
 import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import type { UnityEditorState } from '../../../../shared/unity-types'
 import { useActiveUnityProject, type ActiveUnityProject } from './unity-workbench-store'
 import { setUnityPanelSection, type UnityPanelSection } from './unity-panel-section'
@@ -21,14 +22,12 @@ type UnityPanelProps = {
 }
 
 export default function UnityPanel({ isVisible, section }: UnityPanelProps): React.JSX.Element {
+  const t = useTranslate()
   const project = useActiveUnityProject()
   if (!project) {
     return (
       <div className="px-3 py-6 text-center text-xs text-muted-foreground">
-        {translate(
-          'auto.components.unity.UnityPanel.noProject',
-          'No Unity project in this workspace.'
-        )}
+        {t('auto.components.unity.UnityPanel.noProject', 'No Unity project in this workspace.')}
       </div>
     )
   }
@@ -65,6 +64,7 @@ export function UnityPanelContent({
   isVisible,
   section
 }: UnityPanelProps & { project: ActiveUnityProject }): React.JSX.Element {
+  const t = useTranslate()
   const editorState = project.editorState
   const connected = editorState?.connected === true
 
@@ -100,17 +100,14 @@ export function UnityPanelContent({
                 setUnityPanelSection(value)
               }
             }}
-            aria-label={translate(
-              'auto.components.unity.UnityPanel.section',
-              'Unity panel section'
-            )}
+            aria-label={t('auto.components.unity.UnityPanel.section', 'Unity panel section')}
             className="h-6 w-full"
           >
             <ToggleGroupItem value="console" className="min-w-0 flex-1">
-              {translate('auto.components.unity.UnityPanel.console', 'Console')}
+              {t('auto.components.unity.UnityPanel.console', 'Console')}
             </ToggleGroupItem>
             <ToggleGroupItem value="tests" className="min-w-0 flex-1">
-              {translate('auto.components.unity.UnityPanel.tests', 'Tests')}
+              {t('auto.components.unity.UnityPanel.tests', 'Tests')}
             </ToggleGroupItem>
           </ToggleGroup>
         </div>
@@ -133,6 +130,7 @@ function UnityDisconnectedState({
   projectRoot: string
   editorState: UnityEditorState | null
 }): React.JSX.Element | null {
+  const t = useTranslate()
   const [opening, setOpening] = useState(false)
   const [showOpeningFeedback, setShowOpeningFeedback] = useState(false)
   const [result, setResult] = useState<{ ok: true } | { ok: false; error: string } | null>(null)
@@ -170,18 +168,15 @@ function UnityDisconnectedState({
       <Unplug className="size-6 text-muted-foreground" />
       <div className="space-y-1">
         <p className="text-sm text-foreground">
-          {translate(
-            'auto.components.unity.UnityPanel.disconnectedTitle',
-            'Unity editor is not running'
-          )}
+          {t('auto.components.unity.UnityPanel.disconnectedTitle', 'Unity editor is not running')}
         </p>
         <p className="text-xs text-muted-foreground">
           {editorState.cliAvailable
-            ? translate(
+            ? t(
                 'auto.components.unity.UnityPanel.disconnectedBody',
                 'Open the project in Unity to see its console and run tests.'
               )
-            : translate(
+            : t(
                 'auto.components.unity.UnityPanel.cliMissing',
                 'The Unity CLI was not found. Install it to connect Orca to the editor.'
               )}
@@ -190,12 +185,12 @@ function UnityDisconnectedState({
       <Button type="button" size="sm" disabled={opening} onClick={() => void openInUnity()}>
         {showOpeningFeedback ? <LoadingSpinner className="size-4" /> : null}
         {showOpeningFeedback
-          ? translate('auto.components.unity.UnityPanel.opening', 'Opening…')
-          : translate('auto.components.unity.UnityPanel.openInUnity', 'Open in Unity')}
+          ? t('auto.components.unity.UnityPanel.opening', 'Opening…')
+          : t('auto.components.unity.UnityPanel.openInUnity', 'Open in Unity')}
       </Button>
       {result?.ok ? (
         <p className="text-xs text-muted-foreground">
-          {translate(
+          {t(
             'auto.components.unity.UnityPanel.waitingForEditor',
             'Waiting for the editor to connect…'
           )}

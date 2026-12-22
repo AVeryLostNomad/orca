@@ -1,19 +1,19 @@
-import type { AppState } from '@/store'
-import type { OpenFile } from '@/store/slices/editor'
+import type { AppState } from '@/store/types'
+import type { OpenFile } from '@/store/slices/editor/types/open-file'
 import type { WorkingDocument } from '@/store/slices/editor/working-document'
 import { getWorkingDocumentForFile } from '@/store/slices/editor/working-document-state'
 import type {
   FileWriteDiskPrecondition,
   FileWriteResult
-} from '../../../../shared/file-write-disk-precondition'
-import type { LocalFileAccess } from '../../../../shared/local-file-access'
-import type { RuntimeFileOperationArgs } from '@/runtime/runtime-file-client-types'
-import { writeRuntimeFile } from '@/runtime/runtime-file-mutation-client'
-import { writeRuntimeTerminalArtifactFile } from '@/runtime/runtime-terminal-artifact-write'
-import { getRelativePathInsideWorktree } from '@/runtime/runtime-file-routing'
-import { chatScratchFileAddress } from '@/runtime/runtime-chat-scratch-file-address'
-import { captureRuntimeEnvironmentRequestRevision } from '@/runtime/runtime-environment-revision'
-import { grantRestoredHostFile } from './restored-host-file-grant'
+} from '../../../../shared/file-write/file-write-disk-precondition'
+import type { LocalFileAccess } from '../../../../shared/file-access/local-file-access'
+import type { RuntimeFileOperationArgs } from '@/runtime/files/runtime-file-client-types'
+import { writeRuntimeFile } from '@/runtime/files/mutations/runtime-file-mutation-client'
+import { writeRuntimeTerminalArtifactFile } from '@/runtime/files/grants/runtime-terminal-artifact-write'
+import { getRelativePathInsideWorktree } from '@/runtime/files/runtime-file-routing'
+import { chatScratchFileAddress } from '@/runtime/files/addressing/runtime-chat-scratch-file-address'
+import { captureRuntimeEnvironmentRequestRevision } from '@/runtime/rpc/environment-revisions/runtime-environment-revision'
+import { grantRestoredHostFile } from './file-ownership/restored-host-file-grant'
 
 type DocumentTab = Pick<
   OpenFile,

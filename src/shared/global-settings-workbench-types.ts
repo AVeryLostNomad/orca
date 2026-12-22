@@ -2,7 +2,7 @@ import type { BottomBrowserTabsSettings } from './bottom-browser-tabs'
 import type { CommandBarSettings } from './command-bar-preferences'
 import type { SidebarShortcutSettings } from './sidebar-shortcut-settings'
 import type { GithubPatAccountMeta } from './github/github-account-ref'
-import type { GlobalSettingsBase } from './global-settings-base'
+import type { GlobalSettingsBase } from './settings/global-settings-base'
 
 /** App/editor theming, language servers, extra tab kinds and stored GitHub accounts. */
 export type WorkbenchSettings = {
@@ -15,15 +15,6 @@ export type WorkbenchSettings = {
   /** When an app theme is active, terminals use its terminal/editor colors
    *  instead of the selected terminal theme. Unset means true. */
   terminalFollowsAppTheme?: boolean
-  /** Opt-in code-editor font size; unset (the default) keeps following `terminalFontSize`. */
-  editorFontSize?: number
-  /** Editor color theme used while the app is in light mode. Bundled shiki
-   *  theme id, or `local:...` for a theme scanned from an installed VS Code /
-   *  Cursor / VSCodium theme extension. */
-  editorThemeLight?: string
-  /** Editor color theme used while the app is in dark mode. Same id space as
-   *  `editorThemeLight`. */
-  editorThemeDark?: string
   /** Master switch for language-server intellisense in the embedded editor.
    *  Servers download on demand when a matching file opens. */
   lspEnabled?: boolean

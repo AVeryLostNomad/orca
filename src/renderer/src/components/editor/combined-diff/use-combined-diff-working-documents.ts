@@ -1,14 +1,39 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useAppStore } from '@/store'
-import { detectLanguage } from '@/lib/language-detect'
-import { joinPath } from '@/lib/path'
-import type { OpenFile } from '@/store/slices/editor'
+import { useAppStoreFields } from '@/store/use-app-store-keys'
+import { appStoreActions } from '@/store/actions'
+import { detectLanguage } from '../../../../../shared/editor-language/editor-language-detect'
+import { joinGitFilePath } from '@/lib/path'
+import type { OpenFile } from '@/store/slices/editor/types/open-file'
 import {
   buildWorkingDocumentTarget,
   type WorkingDocumentId
 } from '@/store/slices/editor/working-document'
-import type { DiffSection } from '../diff-section-types'
+import { isEditableDiffSection, type DiffSection } from '../diff/sections/diff-section-types'
 import { loadWorkingDocument } from '../working-document-loader'
+
+const NO_UNSAVED_PATHS: ReadonlySet<string> = new Set()
+
+/** Paths this tab edited whose text is not on disk yet; the review keeps a row for each. */
+export function useUnsavedCombinedDiffPaths(file: OpenFile, tabId: string): ReadonlySet<string> {
+  const unsavedPaths = useAppStoreFields(
+    ['workingDocuments', 'workingDocumentIdsByTab'],
+    (state) => {
+      let paths = ''
+      for (const id of state.workingDocumentIdsByTab[tabId] ?? []) {
+        const document = state.workingDocuments[id]
+        if (document?.isDirty && document.target.worktreeId === file.worktreeId) {
+          paths += `${document.target.relativePath}\0`
+        }
+      }
+      return paths
+    }
+  )
+  return useMemo(
+    () => (unsavedPaths === '' ? NO_UNSAVED_PATHS : new Set(unsavedPaths.split('\0').slice(0, -1))),
+    [unsavedPaths]
+  )
+}
 
 /**
  * Combined tabs own retained working-document membership. A row only joins after its text diff
@@ -24,7 +49,6 @@ export function useCombinedDiffWorkingDocuments({
   sections: readonly DiffSection[]
   tabId: string
 }): Readonly<Record<string, WorkingDocumentId>> {
-  const retainWorkingDocument = useAppStore((state) => state.retainWorkingDocument)
   const [documentIdsBySectionKey, setDocumentIdsBySectionKey] = useState<
     Readonly<Record<string, WorkingDocumentId>>
   >({})
@@ -38,9 +62,7 @@ export function useCombinedDiffWorkingDocuments({
     const state = useAppStore.getState()
     for (const section of sections) {
       if (
-        (section.area !== 'unstaged' && section.area !== 'untracked') ||
-        section.submodule !== undefined ||
-        section.submoduleRoot !== undefined ||
+        !isEditableDiffSection(section) ||
         section.error !== undefined ||
         section.diffResult?.kind !== 'text' ||
         section.largeDiffRenderLimit?.limited
@@ -51,11 +73,11 @@ export function useCombinedDiffWorkingDocuments({
       try {
         const target = buildWorkingDocumentTarget(state, {
           ...file,
-          filePath: joinPath(file.filePath, section.path),
+          filePath: joinGitFilePath(file.filePath, section.path),
           relativePath: section.path,
           language: detectLanguage(section.path)
         })
-        const documentId = retainWorkingDocument(tabId, target)
+        const documentId = appStoreActions.retainWorkingDocument(tabId, target)
         admitted[section.key] = documentId
         const document = useAppStore.getState().workingDocuments[documentId]
         if (document?.loadState === 'unloaded') {
@@ -80,7 +102,7 @@ export function useCombinedDiffWorkingDocuments({
       }
       return changed ? next : current
     })
-  }, [file, retainWorkingDocument, sections, tabId])
+  }, [file, sections, tabId])
 
   return documentIdsBySectionKey
 }

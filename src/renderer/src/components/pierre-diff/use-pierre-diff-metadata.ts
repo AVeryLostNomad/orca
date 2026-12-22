@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FileContents, FileDiffMetadata } from '@pierre/diffs'
-import { getDiffContentSignature } from '../editor/diff-content-signature'
+import { getDiffContentSignature } from '../editor/diff/sections/diff-content-signature'
 import type { PierreComparisonInput } from '@/lib/diff-comparison/comparison-types'
 import {
   getComparisonRequestKey,

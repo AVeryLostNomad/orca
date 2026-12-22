@@ -8,9 +8,10 @@ import {
   ContextMenuTrigger
 } from '@/components/ui/context-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { cn } from '@/lib/utils'
+import { cn } from '@/lib/class-names'
 import { translate } from '@/i18n/i18n'
-import type { GitBranchChangeEntry } from '../../../../../../shared/git-diff-compare-types'
+import { useTranslate } from '@/i18n/use-translate'
+import type { GitBranchChangeEntry } from '../../../../../../shared/git/diff/git-diff-compare-types'
 import type { GitStashEntry } from '../../../../../../shared/git-stash'
 import { describeStashEntry } from '../commit/stash-entry-dialog'
 import {
@@ -34,6 +35,7 @@ const StashRow = React.forwardRef<HTMLDivElement, StashRowProps>(function StashR
   { stash, expanded, fileCount, onToggleExpand, onOpenStash, className, ...rootProps },
   ref
 ): React.JSX.Element {
+  const t = useTranslate()
   const meta = describeStashEntry(stash)
   return (
     <div
@@ -51,12 +53,12 @@ const StashRow = React.forwardRef<HTMLDivElement, StashRowProps>(function StashR
         aria-expanded={expanded}
         aria-label={
           expanded
-            ? translate(
+            ? t(
                 'auto.components.right.sidebar.SourceControl.stashHideFiles',
                 'Hide files in stash {{name}}',
                 { name: stash.message }
               )
-            : translate(
+            : t(
                 'auto.components.right.sidebar.SourceControl.stashShowFiles',
                 'Show files in stash {{name}}',
                 { name: stash.message }
@@ -118,6 +120,7 @@ export function SourceControlStashSection({
   onApplyStash: (stash: GitStashEntry) => void
   onDeleteStash: (stash: GitStashEntry) => void
 }): React.JSX.Element {
+  const t = useTranslate()
   const isCollapsed = collapsedSections.has('stashes')
   const loading = state.status === 'loading' || state.status === 'refreshing'
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
@@ -173,7 +176,7 @@ export function SourceControlStashSection({
   return (
     <div>
       <SectionHeader
-        label={translate('auto.components.right.sidebar.SourceControl.stashesSection', 'Stashes')}
+        label={t('auto.components.right.sidebar.SourceControl.stashesSection', 'Stashes')}
         count={stashes.length}
         isCollapsed={isCollapsed}
         onToggle={() => toggleSection('stashes')}
@@ -181,7 +184,7 @@ export function SourceControlStashSection({
           <div className="flex items-center can-hover:opacity-0 transition-opacity group-hover/section:opacity-100 focus-within:opacity-100">
             <ActionButton
               icon={loading ? SpinningRefreshIcon : RefreshCw}
-              title={translate(
+              title={t(
                 'auto.components.right.sidebar.SourceControl.stashRefresh',
                 'Refresh stashes'
               )}
@@ -214,12 +217,12 @@ export function SourceControlStashSection({
                 <ContextMenuContent className="w-48">
                   <ContextMenuItem onSelect={() => onApplyStash(stash)}>
                     <ArchiveRestore className="size-3.5" />
-                    {translate('auto.components.right.sidebar.SourceControl.stashApply', 'Apply')}
+                    {t('auto.components.right.sidebar.SourceControl.stashApply', 'Apply')}
                   </ContextMenuItem>
                   <ContextMenuSeparator />
                   <ContextMenuItem variant="destructive" onSelect={() => onDeleteStash(stash)}>
                     <Trash2 className="size-3.5" />
-                    {translate('auto.components.right.sidebar.SourceControl.stashDelete', 'Delete')}
+                    {t('auto.components.right.sidebar.SourceControl.stashDelete', 'Delete')}
                   </ContextMenuItem>
                 </ContextMenuContent>
               </ContextMenu>

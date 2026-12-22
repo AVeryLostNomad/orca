@@ -10,7 +10,7 @@ import {
   normalizeRuntimeGitRelativePath,
   requireRuntimeGitProvider,
   type RuntimeGitCommandHost
-} from './runtime-git-command-target'
+} from './integrations/git/runtime-git-command-target'
 
 export class RuntimeGitStashCommands {
   constructor(private readonly host: RuntimeGitCommandHost) {}

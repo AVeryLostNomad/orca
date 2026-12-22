@@ -21,7 +21,7 @@ vi.mock('electron', () => ({
   ipcMain: { handle: vi.fn() }
 }))
 
-vi.mock('./ipc/filesystem/filesystem-allowed-roots', () => ({
+vi.mock('./ipc/filesystem/access/filesystem-allowed-roots', () => ({
   registerAppOwnedAllowedRoot: registerAppOwnedAllowedRootMock
 }))
 
@@ -31,8 +31,8 @@ import {
   schedulePendingWorkspaceNotesRemovals
 } from './workspace-notes-deletion'
 import { getWorkspaceNotesDir, getWorkspaceNotesRoot } from './workspace-notes-paths'
-import { flushPendingWorktreeHistoryDeletions } from './terminal-history-deletion'
-import { PENDING_DELETE_DIR_NAME } from './terminal-history-paths'
+import { flushPendingWorktreeHistoryDeletions } from './pty/history/terminal-history-deletion'
+import { PENDING_DELETE_DIR_NAME } from './pty/history/terminal-history-paths'
 
 describe('workspace notes storage', () => {
   let userDataDir: string

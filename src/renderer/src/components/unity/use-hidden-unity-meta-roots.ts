@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useUnityWorkspaceProjectRoots } from './unity-workbench-store'
 import { isHiddenUnityMetaPath, toWorktreeRelativeUnityRoots } from './unity-meta-paths'
 
@@ -10,7 +10,10 @@ export function useHiddenUnityMetaRoots(
   worktreeId: string | null | undefined,
   worktreePath: string | null | undefined
 ): readonly string[] {
-  const hideMetaFiles = useAppStore((s) => s.settings?.unityHideMetaFiles !== false)
+  const hideMetaFiles = useAppStoreKey(
+    'settings',
+    (settings) => settings?.unityHideMetaFiles !== false
+  )
   const projectRoots = useUnityWorkspaceProjectRoots(worktreeId)
   return useMemo(() => {
     if (!hideMetaFiles || !worktreePath || projectRoots.length === 0) {

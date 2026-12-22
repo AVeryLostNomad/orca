@@ -9,11 +9,11 @@ import {
 import {
   getTerminalQuickCommandBody,
   isTerminalAgentQuickCommand
-} from '../../../../shared/terminal-quick-commands'
-import { getAgentLabel } from '@/lib/agent-catalog'
-import { translate } from '@/i18n/i18n'
-import type { HostedTerminalQuickCommand } from '@/hooks/use-terminal-quick-command-hosts'
-import type { TerminalQuickCommandMode } from '../../../../shared/terminal-quick-command-types'
+} from '../../../../shared/terminal/quick-commands/terminal-quick-commands'
+import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
+import { useTranslate } from '@/i18n/use-translate'
+import type { HostedTerminalQuickCommand } from '@/lib/terminal/quick-commands/use-terminal-quick-command-hosts'
+import type { TerminalQuickCommandMode } from '../../../../shared/terminal/quick-commands/terminal-quick-command-types'
 
 /** Split-button play half: click runs the most recent command; right-click picks tab or popup. */
 export function TabBarQuickCommandRunButton({
@@ -25,6 +25,7 @@ export function TabBarQuickCommandRunButton({
   className: string
   onRun: (entry: HostedTerminalQuickCommand, mode?: TerminalQuickCommandMode) => void
 }): React.JSX.Element {
+  const t = useTranslate()
   return (
     <ContextMenu>
       <Tooltip>
@@ -37,12 +38,12 @@ export function TabBarQuickCommandRunButton({
               className={className}
               aria-label={
                 mostRecent
-                  ? translate(
+                  ? t(
                       'auto.components.tab.bar.TabBarQuickCommandsButton.b775303755',
                       'Run quick command: {{value0}}',
                       { value0: mostRecent.command.label }
                     )
-                  : translate(
+                  : t(
                       'auto.components.tab.bar.TabBarQuickCommandsButton.85482c57bc',
                       'Run quick command'
                     )
@@ -52,7 +53,7 @@ export function TabBarQuickCommandRunButton({
               {/* Why: keyed to the strip's width, not focus, so narrow split groups stay icon-only without reflowing. */}
               <span className="max-w-[160px] truncate text-[12px] font-medium @max-[480px]/tab-strip:hidden">
                 {mostRecent?.command.label ??
-                  translate('auto.components.tab.bar.TabBarQuickCommandsButton.7b1c9d6ae1', 'Run')}
+                  t('auto.components.tab.bar.TabBarQuickCommandsButton.7b1c9d6ae1', 'Run')}
               </span>
             </button>
           </ContextMenuTrigger>
@@ -60,7 +61,7 @@ export function TabBarQuickCommandRunButton({
         <TooltipContent side="bottom" sideOffset={6}>
           {mostRecent
             ? isTerminalAgentQuickCommand(mostRecent.command)
-              ? translate(
+              ? t(
                   'auto.components.tab.bar.TabBarQuickCommandsButton.77ac113df0',
                   'Start {{value0}}: {{value1}}',
                   {
@@ -68,12 +69,12 @@ export function TabBarQuickCommandRunButton({
                     value1: getTerminalQuickCommandBody(mostRecent.command)
                   }
                 )
-              : translate(
+              : t(
                   'auto.components.tab.bar.TabBarQuickCommandsButton.37e1bb90ce',
                   'Run: {{value0}}',
                   { value0: getTerminalQuickCommandBody(mostRecent.command) }
                 )
-            : translate(
+            : t(
                 'auto.components.tab.bar.TabBarQuickCommandsButton.85482c57bc',
                 'Run quick command'
               )}
@@ -96,17 +97,18 @@ function TabBarQuickCommandRunModeMenuContent({
   entry: HostedTerminalQuickCommand
   onRun: (mode: TerminalQuickCommandMode) => void
 }): React.JSX.Element {
+  const t = useTranslate()
   // Agent launches always open their own tab; the popup only hosts plain shell commands.
   const canRunInPopup = !isTerminalAgentQuickCommand(entry.command)
   return (
     <ContextMenuContent className="min-w-48">
       <ContextMenuItem onSelect={() => onRun('tab')}>
         <SquareTerminal className="size-3.5" />
-        {translate('auto.components.tab.bar.TabBarQuickCommandsButton.runInTab', 'Run in new tab')}
+        {t('auto.components.tab.bar.TabBarQuickCommandsButton.runInTab', 'Run in new tab')}
       </ContextMenuItem>
       <ContextMenuItem disabled={!canRunInPopup} onSelect={() => onRun('modal')}>
         <PanelTop className="size-3.5" />
-        {translate('auto.components.tab.bar.TabBarQuickCommandsButton.runInPopup', 'Run in popup')}
+        {t('auto.components.tab.bar.TabBarQuickCommandsButton.runInPopup', 'Run in popup')}
       </ContextMenuItem>
     </ContextMenuContent>
   )

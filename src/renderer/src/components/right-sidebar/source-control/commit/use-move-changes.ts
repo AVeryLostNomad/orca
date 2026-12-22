@@ -1,40 +1,32 @@
 import { useCallback, useState } from 'react'
 import { toast } from 'sonner'
-import {
-  notifyEditorExternalFileChange,
-  quiesceDocumentSave
-} from '@/components/editor/editor-autosave'
-import { getConnectionId } from '@/lib/connection-context'
-import { activateAndRevealWorktree } from '@/lib/worktree-activation'
-import { requireGitOwnerTarget } from '../../worktree-git-owner-target'
-import type { RuntimeClientTarget } from '../../../../../../shared/runtime-client-target'
-import { moveRuntimeGitChangesToWorktree } from '@/runtime/runtime-git-sync-client'
+import { activateAndRevealWorktree } from '@/lib/workspace/activation/worktree-activation'
+import { requireGitOwnerTarget } from '../sync/worktree-git-owner-target'
+import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import { moveRuntimeGitChangesToWorktree } from '@/runtime/source-control/git/runtime-git-move-changes-client'
 import { translate } from '@/i18n/i18n'
-import { useAppStore } from '@/store'
-import type { GitStatusEntry } from '../../../../../../shared/git-status-types'
-
-function quiesceDocumentsForPaths(
-  worktreeId: string,
-  relativePaths: readonly string[],
-  runtimeEnvironmentId: string | null
-): Promise<void[]> {
-  const pathSet = new Set(relativePaths)
-  const documentIds = Object.values(useAppStore.getState().workingDocuments)
-    .filter(
-      (document) =>
-        document.target.worktreeId === worktreeId &&
-        document.target.owner.runtimeEnvironmentId === runtimeEnvironmentId &&
-        pathSet.has(document.target.relativePath)
-    )
-    .map((document) => document.id)
-  return Promise.all(documentIds.map((documentId) => quiesceDocumentSave(documentId)))
-}
+import type { GitStatusEntry } from '../../../../../../shared/git/status/git-status-types'
+import { sourceControlConnectionId, useSourceControlScope } from '../panel/worktree-scope'
+import { runGitPathMutationWithEditorsHeld } from './git-path-mutation-editor-hold'
 
 export type MoveChangesTarget = {
   worktreeId: string
   worktreePath: string
   /** Display name for toasts. */
   label: string
+}
+
+/** Blocks other bulk actions until `move` settles, even when it throws. */
+async function moveWhileBulkBlocked(
+  setIsExecutingBulk: (value: boolean) => void,
+  move: () => Promise<void>
+): Promise<void> {
+  setIsExecutingBulk(true)
+  try {
+    await move()
+  } finally {
+    setIsExecutingBulk(false)
+  }
 }
 
 /** Owns the "Move changes to another worktree" dialog and its execution. */
@@ -61,6 +53,7 @@ export function useSourceControlMoveChanges({
   clearSelection: () => void
   refreshActiveGitStatusAfterMutation: () => Promise<void>
 }) {
+  const scope = useSourceControlScope()
   const [moveChangesDialogOpen, setMoveChangesDialogOpen] = useState(false)
   // Why: reset during render so a worktree switch never paints the previous dialog.
   const [moveDialogWorktreeId, setMoveDialogWorktreeId] = useState(activeWorktreeId)
@@ -90,107 +83,98 @@ export function useSourceControlMoveChanges({
         return
       }
       setMoveChangesDialogOpen(false)
-      setIsExecutingBulk(true)
-      const paths = entries.map((entry) => entry.path)
-      try {
-        const runtimeEnvironmentId =
-          activeRepoTarget?.kind === 'environment' ? activeRepoTarget.environmentId : null
-        await quiesceDocumentsForPaths(activeWorktreeId, paths, runtimeEnvironmentId)
-        const connectionId = getConnectionId(activeWorktreeId) ?? undefined
-        const result = await moveRuntimeGitChangesToWorktree(
-          {
-            // Why: route the move by the repo OWNER host, not the focused runtime.
-            target: requireGitOwnerTarget(activeRepoTarget),
-            worktreeId: activeWorktreeId,
-            worktreePath,
-            connectionId
-          },
-          { worktreeId: target.worktreeId, worktreePath: target.worktreePath }
-        )
-        for (const relativePath of paths) {
-          notifyEditorExternalFileChange({
-            worktreeId: activeWorktreeId,
-            worktreePath,
-            relativePath,
-            runtimeEnvironmentId
-          })
-        }
-        switch (result.status) {
-          case 'moved':
-            toast.success(
-              translate(
-                'auto.components.right.sidebar.SourceControl.moveChangesMoved',
-                'Moved changes to {{value0}}',
-                { value0: target.label }
-              ),
-              {
-                action: {
-                  label: translate(
-                    'auto.components.right.sidebar.SourceControl.moveChangesOpen',
-                    'Open'
-                  ),
-                  onClick: () => activateAndRevealWorktree(target.worktreeId)
-                }
-              }
-            )
-            clearSelection()
-            break
-          case 'conflicts':
-            toast.warning(
-              translate(
-                'auto.components.right.sidebar.SourceControl.moveChangesConflicts',
-                'Moved changes to {{value0}} with conflicts',
-                { value0: target.label }
-              ),
-              {
-                description: translate(
-                  'auto.components.right.sidebar.SourceControl.moveChangesConflictsDetail',
-                  'Resolve them there — a backup copy is kept in the git stash.'
-                ),
-                action: {
-                  label: translate(
-                    'auto.components.right.sidebar.SourceControl.moveChangesOpen',
-                    'Open'
-                  ),
-                  onClick: () => activateAndRevealWorktree(target.worktreeId)
-                }
-              }
-            )
-            clearSelection()
-            break
-          case 'nothing-to-move':
-            toast.info(
-              translate(
-                'auto.components.right.sidebar.SourceControl.moveChangesNothing',
-                'No changes to move'
+      await moveWhileBulkBlocked(setIsExecutingBulk, async () => {
+        try {
+          const result = await runGitPathMutationWithEditorsHeld(
+            { worktreeId: activeWorktreeId, worktreePath, repoTarget: activeRepoTarget },
+            entries.map((entry) => entry.path),
+            () =>
+              moveRuntimeGitChangesToWorktree(
+                {
+                  // Why: route the move by the repo OWNER host, not the focused runtime.
+                  target: requireGitOwnerTarget(activeRepoTarget),
+                  worktreeId: activeWorktreeId,
+                  worktreePath,
+                  connectionId: sourceControlConnectionId(scope, activeWorktreeId)
+                },
+                { worktreeId: target.worktreeId, worktreePath: target.worktreePath }
               )
-            )
-            break
-          case 'blocked':
-          case 'failed':
-            toast.error(
-              translate(
-                'auto.components.right.sidebar.SourceControl.moveChangesFailed',
-                'Failed to move changes'
-              ),
-              { description: result.message }
-            )
+          )
+          switch (result.status) {
+            case 'moved':
+              toast.success(
+                translate(
+                  'auto.components.right.sidebar.SourceControl.moveChangesMoved',
+                  'Moved changes to {{value0}}',
+                  { value0: target.label }
+                ),
+                {
+                  action: {
+                    label: translate(
+                      'auto.components.right.sidebar.SourceControl.moveChangesOpen',
+                      'Open'
+                    ),
+                    onClick: () => activateAndRevealWorktree(target.worktreeId)
+                  }
+                }
+              )
+              clearSelection()
+              break
+            case 'conflicts':
+              toast.warning(
+                translate(
+                  'auto.components.right.sidebar.SourceControl.moveChangesConflicts',
+                  'Moved changes to {{value0}} with conflicts',
+                  { value0: target.label }
+                ),
+                {
+                  description: translate(
+                    'auto.components.right.sidebar.SourceControl.moveChangesConflictsDetail',
+                    'Resolve them there — a backup copy is kept in the git stash.'
+                  ),
+                  action: {
+                    label: translate(
+                      'auto.components.right.sidebar.SourceControl.moveChangesOpen',
+                      'Open'
+                    ),
+                    onClick: () => activateAndRevealWorktree(target.worktreeId)
+                  }
+                }
+              )
+              clearSelection()
+              break
+            case 'nothing-to-move':
+              toast.info(
+                translate(
+                  'auto.components.right.sidebar.SourceControl.moveChangesNothing',
+                  'No changes to move'
+                )
+              )
+              break
+            case 'blocked':
+            case 'failed':
+              toast.error(
+                translate(
+                  'auto.components.right.sidebar.SourceControl.moveChangesFailed',
+                  'Failed to move changes'
+                ),
+                { description: result.message }
+              )
+          }
+          await refreshActiveGitStatusAfterMutation()
+        } catch (error) {
+          console.error('[SourceControl] move changes failed', error)
+          toast.error(
+            translate(
+              'auto.components.right.sidebar.SourceControl.moveChangesFailed',
+              'Failed to move changes'
+            ),
+            { description: error instanceof Error ? error.message : undefined }
+          )
+          // Why: the transfer may have partially advanced before the error; re-read rather than trust the cached status.
+          await refreshActiveGitStatusAfterMutation()
         }
-        await refreshActiveGitStatusAfterMutation()
-      } catch (error) {
-        console.error('[SourceControl] move changes failed', error)
-        toast.error(
-          translate(
-            'auto.components.right.sidebar.SourceControl.moveChangesFailed',
-            'Failed to move changes'
-          ),
-          { description: error instanceof Error ? error.message : undefined }
-        )
-        // Why: the transfer may have partially advanced before the error; re-read rather than trust the cached status.
-        await refreshActiveGitStatusAfterMutation()
-      } finally {
-        setIsExecutingBulk(false)
-      }
+      })
     },
     [
       activeRepoTarget,
@@ -199,6 +183,7 @@ export function useSourceControlMoveChanges({
       entries,
       isExecutingBulk,
       refreshActiveGitStatusAfterMutation,
+      scope,
       setIsExecutingBulk,
       worktreePath
     ]

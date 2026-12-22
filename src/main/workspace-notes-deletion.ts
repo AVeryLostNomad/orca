@@ -2,8 +2,8 @@ import { join } from 'node:path'
 import {
   schedulePendingHistoryTreeRemovals,
   scheduleWorktreeHistoryTreeDeletion
-} from './terminal-history-deletion'
-import { hashWorktreeId } from './terminal-history-paths'
+} from './pty/history/terminal-history-deletion'
+import { hashWorktreeId } from './pty/history/terminal-history-id'
 import { getWorkspaceNotesRoot } from './workspace-notes-paths'
 
 /** Delete the notes directory for a removed workspace. Non-fatal; never blocks on recursive rm. */

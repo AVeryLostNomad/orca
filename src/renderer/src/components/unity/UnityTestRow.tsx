@@ -1,9 +1,10 @@
 import type React from 'react'
 import { ChevronRight, Circle, CircleAlert, CircleCheck, CircleSlash, CircleX } from 'lucide-react'
 import { Checkbox } from '@/components/ui/checkbox'
-import { cn } from '@/lib/utils'
+import { cn } from '@/lib/class-names'
 import { basename } from '@/lib/path'
 import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import type { UnityTestCaseResult } from '../../../../shared/unity-types'
 import type { UnityTestStatus, UnityTestTreeNode } from './unity-test-tree'
 import { openUnityFileLocation } from './unity-open-location'
@@ -61,6 +62,7 @@ export function UnityTestRow({
   measureRef: (element: HTMLElement | null) => void
   index: number
 }): React.JSX.Element {
+  const t = useTranslate()
   const StatusIcon = STATUS_ICON[status]
   const isLeaf = node.kind === 'test'
   const hasDetails = isLeaf && Boolean(result?.message || result?.stackTrace)
@@ -82,8 +84,8 @@ export function UnityTestRow({
             aria-expanded={open}
             aria-label={
               open
-                ? translate('auto.components.unity.UnityTestRow.collapse', 'Collapse')
-                : translate('auto.components.unity.UnityTestRow.expand', 'Expand')
+                ? t('auto.components.unity.UnityTestRow.collapse', 'Collapse')
+                : t('auto.components.unity.UnityTestRow.expand', 'Expand')
             }
           >
             <ChevronRight className={cn('size-3.5 transition-transform', open && 'rotate-90')} />
@@ -94,7 +96,7 @@ export function UnityTestRow({
         <Checkbox
           checked={checked}
           onCheckedChange={(value) => onCheckedChange(value === true)}
-          aria-label={translate('auto.components.unity.UnityTestRow.select', 'Select {{name}}', {
+          aria-label={t('auto.components.unity.UnityTestRow.select', 'Select {{name}}', {
             name: node.label
           })}
           className="size-3.5"

@@ -63,61 +63,62 @@ type PierreHunk = {
   collapsedBefore: number
 }
 
+type PierreRenderedDiff = {
+  isPartial: boolean
+  additionLines: readonly string[]
+  hunks: readonly PierreHunk[]
+}
+
 type NativeExpansionState = {
-  fileDiff?: {
-    isPartial: boolean
-    hunks: readonly PierreHunk[]
-  }
+  getRenderedDiff: () => PierreRenderedDiff | undefined
   options: {
     collapsedContextThreshold?: number
     expandUnchanged?: boolean
   }
-  hunksRenderer?: {
+  hunksRenderer: {
     getExpandedHunksMap: () => ReadonlyMap<number, { fromEnd: number; fromStart: number }>
   }
 }
 
 export type NativeHiddenAreasSnapshot = {
   areas: IRange[]
+  fileDiff: PierreRenderedDiff | undefined
   key: string
 }
 
-// Pierre exposes the renderability oracle publicly but not its expansion map.
-// This read-only renderer state is the same state that its own layout uses;
-// using it avoids confusing virtualized-away rows with collapsed context.
+// Pierre exposes the renderability oracle publicly but not its expansion map or the diff an edit
+// session keeps live (`fileDiff` stays the input). This read-only renderer state is the same state
+// that its own layout uses; using it avoids confusing virtualized-away rows with collapsed context.
 export function getNativeHiddenAreasSnapshot<LAnnotation>(
   nativeFileDiff: NativeFileDiff<LAnnotation>,
   modelLineCount: number
 ): NativeHiddenAreasSnapshot {
   const nativeExpansionState = nativeFileDiff as unknown as NativeExpansionState
-  const fileDiff = nativeExpansionState.fileDiff
-  const expandedHunks = nativeExpansionState.hunksRenderer?.getExpandedHunksMap()
+  const fileDiff = nativeExpansionState.getRenderedDiff()
+  const expandedHunks = nativeExpansionState.hunksRenderer.getExpandedHunksMap()
   const threshold = nativeExpansionState.options.collapsedContextThreshold ?? 1
-  const expansionKey = expandedHunks
-    ? [...expandedHunks]
-        .map(([index, region]) => `${index}:${region.fromStart}:${region.fromEnd}`)
-        .join(',')
-    : ''
+  const expansionKey = [...expandedHunks]
+    .map(([index, region]) => `${index}:${region.fromStart}:${region.fromEnd}`)
+    .join(',')
   const hunkKey = fileDiff?.hunks
     .map((hunk) => `${hunk.additionStart}:${hunk.additionCount}:${hunk.collapsedBefore}`)
     .join(',')
   const key = `${modelLineCount}:${fileDiff?.isPartial === true}:${nativeExpansionState.options.expandUnchanged === true}:${threshold}:${hunkKey}:${expansionKey}`
   if (!fileDiff || fileDiff.isPartial || nativeExpansionState.options.expandUnchanged === true) {
-    return { areas: [], key }
+    return { areas: [], fileDiff, key }
   }
 
   const areas: IRange[] = []
   const addCollapsedRange = (
     startLineNumber: number,
     rangeSize: number,
-    expansion: { fromEnd: number; fromStart: number } | undefined,
-    trailing = false
+    expansion: { fromEnd: number; fromStart: number } | undefined
   ): void => {
     if (rangeSize <= threshold) {
       return
     }
     const fromStart = Math.min(Math.max(expansion?.fromStart ?? 0, 0), rangeSize)
-    const fromEnd = trailing ? 0 : Math.min(Math.max(expansion?.fromEnd ?? 0, 0), rangeSize)
+    const fromEnd = Math.min(Math.max(expansion?.fromEnd ?? 0, 0), rangeSize)
     const endLineNumber = startLineNumber + rangeSize - fromEnd - 1
     const collapsedStart = startLineNumber + fromStart
     if (collapsedStart > endLineNumber) {
@@ -131,21 +132,26 @@ export function getNativeHiddenAreasSnapshot<LAnnotation>(
     addCollapsedRange(
       hunkStart - hunk.collapsedBefore,
       hunk.collapsedBefore,
-      expandedHunks?.get(index)
+      expandedHunks.get(index)
     )
   }
   const lastHunk = fileDiff.hunks.at(-1)
   if (lastHunk) {
     const trailingStart =
       lastHunk.additionStart + lastHunk.additionCount + (lastHunk.additionCount === 0 ? 1 : 0)
-    addCollapsedRange(
-      trailingStart,
-      modelLineCount - trailingStart + 1,
-      expandedHunks?.get(fileDiff.hunks.length),
-      true
-    )
+    const trailingSize = fileDiff.additionLines.length - trailingStart + 1
+    const fromStart = Math.max(expandedHunks.get(fileDiff.hunks.length)?.fromStart ?? 0, 0)
+    if (trailingSize > threshold && fromStart < trailingSize) {
+      // Pierre draws the empty line after a final line break only below fully shown context.
+      areas.push({
+        startLineNumber: trailingStart + fromStart,
+        startColumn: 1,
+        endLineNumber: modelLineCount,
+        endColumn: 1
+      })
+    }
   }
-  return { areas, key }
+  return { areas, fileDiff, key }
 }
 
 export function getProjectionBounds(

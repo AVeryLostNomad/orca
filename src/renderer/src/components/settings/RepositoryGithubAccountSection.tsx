@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import type { Repo } from '../../../../shared/repo-types'
-import type { GhAuthAccount } from '../../../../shared/github/auth-types'
+import type { Repo } from '../../../../shared/repository/repo-types'
+import type { GhAuthAccount } from '../../../../shared/github/accounts/auth-types'
 import {
   formatGithubAccountRef,
   parseGithubAccountRef
@@ -25,11 +25,11 @@ import {
   SelectTrigger,
   SelectValue
 } from '../ui/select'
-import { SearchableSetting } from './SearchableSetting'
-import { useAppStore } from '../../store'
-import { translate } from '@/i18n/i18n'
-import { searchKeywords } from './settings-search-keywords'
-import { getRepoExecutionHostId } from '../../../../shared/execution-host'
+import { SearchableSetting } from './section-layout/SearchableSetting'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { useTranslate } from '@/i18n/use-translate'
+import { searchKeywords } from './search/settings-search-keywords'
+import { getRepoExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { resolveGroupAccountPin } from '../../../../shared/project-account-pins'
 import { describeAccountPinFallback } from '../project-accounts/ProjectAccountPinSelect'
 
@@ -38,7 +38,10 @@ const ADD_PAT_VALUE = 'add-pat'
 
 type RepositoryGithubAccountSectionProps = {
   repo: Repo
-  updateRepo: (repoId: string, updates: { githubAccountRef?: string | null }) => void
+  updateRepo: (
+    repoId: string,
+    updates: { githubAccountRef: string | null; ghAccount: null }
+  ) => void
   forceVisible?: boolean
 }
 
@@ -47,7 +50,8 @@ export function RepositoryGithubAccountSection({
   updateRepo,
   forceVisible
 }: RepositoryGithubAccountSectionProps): React.JSX.Element {
-  const settings = useAppStore((state) => state.settings)
+  const t = useTranslate()
+  const settings = useAppStoreKey('settings')
   const patAccounts = settings?.githubPatAccounts ?? []
   const [ghAccounts, setGhAccounts] = useState<GhAuthAccount[]>([])
   const [patDialogOpen, setPatDialogOpen] = useState(false)
@@ -73,7 +77,7 @@ export function RepositoryGithubAccountSection({
     }
   }, [])
 
-  const projectGroups = useAppStore((state) => state.projectGroups)
+  const projectGroups = useAppStoreKey('projectGroups')
   const inheritedPin = resolveGroupAccountPin(
     projectGroups,
     repo.projectGroupId,
@@ -95,7 +99,13 @@ export function RepositoryGithubAccountSection({
     }))
   ]
 
-  const currentRef = repo.githubAccountRef ?? null
+  // A gh login bound before account pins still applies, so show it where it can be changed or cleared.
+  const unpinnedBinding = inheritedPin.value ? undefined : repo.ghAccount
+  const currentRef =
+    repo.githubAccountRef ??
+    (unpinnedBinding ? formatGithubAccountRef({ kind: 'gh-cli', ...unpinnedBinding }) : null)
+  const setPin = (githubAccountRef: string | null): void =>
+    updateRepo(repo.id, { githubAccountRef, ghAccount: null })
   const parsedCurrent = parseGithubAccountRef(currentRef)
   // Keep a stale pin visible (e.g. gh account logged out) so the user can see and clear it.
   const currentIsListed =
@@ -111,9 +121,7 @@ export function RepositoryGithubAccountSection({
       setPatDialogOpen(true)
       return
     }
-    updateRepo(repo.id, {
-      githubAccountRef: value === DEFAULT_VALUE ? null : value
-    })
+    setPin(value === DEFAULT_VALUE ? null : value)
   }
 
   const savePat = async (): Promise<void> => {
@@ -127,31 +135,27 @@ export function RepositoryGithubAccountSection({
         host: patHost.trim() || undefined,
         token: patToken.trim()
       })
-      updateRepo(repo.id, { githubAccountRef: `pat:${meta.id}` })
+      setPin(`pat:${meta.id}`)
       setPatDialogOpen(false)
       setPatLabel('')
       setPatToken('')
     } catch (error) {
       toast.error(
-        translate(
+        t(
           'auto.components.settings.RepositoryGithubAccountSection.patSaveFailed',
           'Could not save token'
         ),
         { description: error instanceof Error ? error.message : String(error) }
       )
-    } finally {
-      setSavingPat(false)
     }
+    setSavingPat(false)
   }
 
-  const title = translate(
-    'auto.components.settings.RepositoryGithubAccountSection.title',
-    'GitHub Account'
-  )
+  const title = t('auto.components.settings.RepositoryGithubAccountSection.title', 'GitHub Account')
   return (
     <SearchableSetting
       title={title}
-      description={translate(
+      description={t(
         'auto.components.settings.RepositoryGithubAccountSection.description',
         'Pin the GitHub account Orca uses for this project.'
       )}
@@ -177,7 +181,7 @@ export function RepositoryGithubAccountSection({
     >
       <Label className="text-sm font-semibold">{title}</Label>
       <p className="text-sm text-muted-foreground">
-        {translate(
+        {t(
           'auto.components.settings.RepositoryGithubAccountSection.explainer',
           "Issues, pull requests, and terminals opened in this project authenticate as the pinned account. Terminals get a scoped GH_TOKEN, so `gh auth switch` inside them has no effect. Unset projects inherit their project group's account."
         )}
@@ -191,7 +195,7 @@ export function RepositoryGithubAccountSection({
             {describeAccountPinFallback(
               inheritedPin,
               inheritedOptions,
-              translate(
+              t(
                 'auto.components.settings.RepositoryGithubAccountSection.defaultOption',
                 'Default (active gh account)'
               )
@@ -216,7 +220,7 @@ export function RepositoryGithubAccountSection({
           ))}
           {currentRef && !currentIsListed ? (
             <SelectItem value={currentRef}>
-              {translate(
+              {t(
                 'auto.components.settings.RepositoryGithubAccountSection.unavailableOption',
                 '{{ref}} (unavailable)',
                 { ref: currentRef }
@@ -225,7 +229,7 @@ export function RepositoryGithubAccountSection({
           ) : null}
           <SelectSeparator />
           <SelectItem value={ADD_PAT_VALUE}>
-            {translate(
+            {t(
               'auto.components.settings.RepositoryGithubAccountSection.addPatOption',
               'Add personal access token…'
             )}
@@ -239,10 +243,10 @@ export function RepositoryGithubAccountSection({
           size="sm"
           onClick={() => {
             void window.api.gh.removePatAccount({ id: parsedCurrent.id })
-            updateRepo(repo.id, { githubAccountRef: null })
+            setPin(null)
           }}
         >
-          {translate(
+          {t(
             'auto.components.settings.RepositoryGithubAccountSection.removePat',
             'Remove stored token'
           )}
@@ -252,13 +256,13 @@ export function RepositoryGithubAccountSection({
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>
-              {translate(
+              {t(
                 'auto.components.settings.RepositoryGithubAccountSection.patDialogTitle',
                 'Add Personal Access Token'
               )}
             </DialogTitle>
             <DialogDescription>
-              {translate(
+              {t(
                 'auto.components.settings.RepositoryGithubAccountSection.patDialogDescription',
                 'The token is stored encrypted on this machine and never synced.'
               )}
@@ -268,7 +272,7 @@ export function RepositoryGithubAccountSection({
             <Input
               value={patLabel}
               onChange={(e) => setPatLabel(e.target.value)}
-              placeholder={translate(
+              placeholder={t(
                 'auto.components.settings.RepositoryGithubAccountSection.patLabelPlaceholder',
                 'Label (e.g. Work account)'
               )}
@@ -276,7 +280,7 @@ export function RepositoryGithubAccountSection({
             <Input
               value={patHost}
               onChange={(e) => setPatHost(e.target.value)}
-              placeholder={translate(
+              placeholder={t(
                 'auto.components.settings.RepositoryGithubAccountSection.patHostPlaceholder',
                 'github.com'
               )}
@@ -285,7 +289,7 @@ export function RepositoryGithubAccountSection({
               type="password"
               value={patToken}
               onChange={(e) => setPatToken(e.target.value)}
-              placeholder={translate(
+              placeholder={t(
                 'auto.components.settings.RepositoryGithubAccountSection.patTokenPlaceholder',
                 'ghp_…'
               )}
@@ -293,17 +297,14 @@ export function RepositoryGithubAccountSection({
           </div>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => setPatDialogOpen(false)}>
-              {translate(
-                'auto.components.settings.RepositoryGithubAccountSection.cancel',
-                'Cancel'
-              )}
+              {t('auto.components.settings.RepositoryGithubAccountSection.cancel', 'Cancel')}
             </Button>
             <Button
               type="button"
               disabled={savingPat || !patLabel.trim() || !patToken.trim()}
               onClick={() => void savePat()}
             >
-              {translate('auto.components.settings.RepositoryGithubAccountSection.save', 'Save')}
+              {t('auto.components.settings.RepositoryGithubAccountSection.save', 'Save')}
             </Button>
           </DialogFooter>
         </DialogContent>

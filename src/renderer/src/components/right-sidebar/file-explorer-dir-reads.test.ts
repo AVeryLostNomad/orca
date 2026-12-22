@@ -1,13 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { DirEntry } from '../../../../shared/filesystem-entry-types'
+import type { DirEntry } from '../../../../shared/file-listing/directory-entry'
+import {
+  dirEntryPageAfter,
+  dirListingTooLargeForRemoteMessage,
+  type DirEntryCursor
+} from '../../../../shared/file-listing/file-dir-page'
 
-const mocks = vi.hoisted(() => ({ readUserOpenedDirectory: vi.fn() }))
+const mocks = vi.hoisted(() => ({ readUserOpenedDirectory: vi.fn(), readPage: vi.fn() }))
 
-vi.mock('@/lib/user-opened-local-path', () => ({
+vi.mock('@/lib/files/access/user-opened-local-path', () => ({
   readUserOpenedDirectory: mocks.readUserOpenedDirectory
 }))
-vi.mock('@/runtime/runtime-git-status-client', () => ({ getRuntimeGitIgnoredPaths: vi.fn() }))
-vi.mock('./file-explorer-operation-owner', () => ({
+vi.mock('@/runtime/files/reads/runtime-directory-page-client', () => ({
+  readRuntimeDirectoryPage: mocks.readPage,
+  runtimeDirectoryPagesSupported: () => true
+}))
+vi.mock('@/runtime/source-control/git/runtime-git-status-client', () => ({
+  getRuntimeGitIgnoredPaths: vi.fn()
+}))
+vi.mock('./file-explorer/navigation/file-explorer-operation-owner', () => ({
   getFileExplorerOperationRoute: () => ({ target: { kind: 'local' } })
 }))
 
@@ -87,5 +98,42 @@ describe('readFileExplorerDirs through folder links', () => {
     const { listings } = await readFileExplorerDirs(read, [''])
 
     expect(listings.get('')?.find((child) => child.name === 'linked')?.isDirectory).toBe(true)
+  })
+})
+
+describe('readFileExplorerDirs for a folder too big for one remote reply', () => {
+  const big = Array.from({ length: 12_000 }, (_, index) =>
+    entry(`f${String(index).padStart(5, '0')}`, false)
+  )
+  beforeEach(() => {
+    mocks.readUserOpenedDirectory.mockRejectedValue(
+      new Error(dirListingTooLargeForRemoteMessage(big.length))
+    )
+    mocks.readPage.mockImplementation(
+      async (_context: unknown, _dir: string, page: { after?: DirEntryCursor; limit: number }) =>
+        dirEntryPageAfter(big, page.after, page.limit)
+    )
+  })
+
+  it('lists the first page, then every remaining entry exactly once', async () => {
+    const reader = makeReader()
+    const { listings, partialDirs } = await readFileExplorerDirs(reader, [''])
+    const names = (listings.get('') ?? []).map((child) => child.name)
+    expect(names).toHaveLength(5_000)
+
+    let after = partialDirs.get('')
+    while (after) {
+      const { entries, more } = await reader.readMore('', after)
+      names.push(...entries.map((child) => child.name))
+      after = more
+    }
+    expect(names).toEqual(big.map((child) => child.name))
+  })
+
+  it('re-reads as many entries as are already shown on refresh', async () => {
+    const { listings } = await readFileExplorerDirs(makeReader(), [''], {
+      pagedEntryCounts: new Map([['', 10_000]])
+    })
+    expect(listings.get('')).toHaveLength(10_000)
   })
 })

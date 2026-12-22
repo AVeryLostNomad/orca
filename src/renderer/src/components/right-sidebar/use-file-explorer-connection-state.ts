@@ -1,9 +1,9 @@
 import { useMemo } from 'react'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import {
   getFileExplorerOperationOwner,
   getFileExplorerOperationRoute
-} from './file-explorer-operation-owner'
+} from './file-explorer/navigation/file-explorer-operation-owner'
 
 /** SSH state of the explorer's owner; listing waits out (re)connects and re-runs once connected. */
 export function useFileExplorerConnectionState(activeWorktreeId: string | null): {
@@ -16,8 +16,8 @@ export function useFileExplorerConnectionState(activeWorktreeId: string | null):
       getFileExplorerOperationRoute(getFileExplorerOperationOwner(activeWorktreeId))?.connectionId,
     [activeWorktreeId]
   )
-  const connectionStatus = useAppStore((state) =>
-    connectionId ? state.sshConnectionStates.get(connectionId)?.status : undefined
+  const connectionStatus = useAppStoreKey('sshConnectionStates', (states) =>
+    connectionId ? states.get(connectionId)?.status : undefined
   )
   const connectionPending =
     connectionStatus === 'connecting' ||

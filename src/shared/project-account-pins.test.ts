@@ -4,9 +4,9 @@ import {
   resolveGroupAccountPin,
   resolveProjectAccountPin
 } from './project-account-pins'
-import { createProjectGroup, normalizeProjectGroups } from './project-groups'
-import type { ProjectGroup } from './project-group-types'
-import type { Repo } from './repo-types'
+import { createProjectGroup, normalizeProjectGroups } from './project/groups/project-groups'
+import type { ProjectGroup } from './project/groups/project-group-types'
+import type { Repo } from './repository/repo-types'
 
 function repo(overrides: Partial<Repo>): Repo {
   return {

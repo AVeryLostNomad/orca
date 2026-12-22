@@ -1,12 +1,16 @@
 import type { AppState } from '../types'
-import { FOLDER_WORKSPACE_PATH_STATUS_TTL_MS } from '../../../../shared/folder-workspace-path-status'
-import type {
-  FolderWorkspacePathStatus,
-  FolderWorkspacePathStatusRequest
-} from '../../../../shared/folder-workspace-path-status'
-import { getProjectGroupSubtreeIds } from '../../../../shared/project-groups'
-import { isPathInsideOrEqual } from '../../../../shared/cross-platform-path'
-import { getRepoExecutionHostId, type ExecutionHostId } from '../../../../shared/execution-host'
+import {
+  FOLDER_WORKSPACE_PATH_STATUS_TTL_MS,
+  type FolderWorkspacePathStatus,
+  type FolderWorkspacePathStatusRequest
+} from '../../../../shared/folder-workspaces/folder-workspace-path-status'
+
+import { getProjectGroupSubtreeIds } from '../../../../shared/project/groups/project-groups'
+import { isPathInsideOrEqual } from '../../../../shared/file-access/cross-platform-path'
+import {
+  getRepoExecutionHostId,
+  type ExecutionHostId
+} from '../../../../shared/execution-host/execution-host'
 import type {
   FolderWorkspacePathStatusCacheEntry,
   FolderWorkspacePathStatusRouteOptions
@@ -14,10 +18,10 @@ import type {
 import {
   getRuntimeTargetHostId,
   runtimeTargetForOwnerEnvironment
-} from '../../runtime/runtime-client-target'
-import { catalogOwnsHost, getProjectGroupHostId } from '../slices/project-group-owner-routing'
-import { getFolderWorkspaceHostId } from '../../../../shared/folder-workspace-execution-host'
-import { selectFolderWorkspaces } from '../workspace-record-selectors'
+} from '../../runtime/rpc/targets/runtime-client-target'
+import { catalogOwnsHost } from '../project-groups/project-group-owner-routing'
+import { getFolderWorkspaceHostId } from '../../../../shared/folder-workspaces/folder-workspace-host-id'
+import { selectFolderWorkspaceCopies } from './folder-workspace-record-index'
 
 type FolderPathStatusSnapshotState = Pick<
   AppState,
@@ -48,7 +52,7 @@ function getFolderPathStatusScope(
     const groups = state.projectGroups.filter(
       (group) =>
         group.id === request.projectGroupId &&
-        catalogOwnsHost(ownerHostId, getProjectGroupHostId(group))
+        catalogOwnsHost(ownerHostId, getRepoExecutionHostId(group))
     )
     const group = groups.length === 1 ? groups[0] : null
     return group?.parentPath
@@ -56,13 +60,12 @@ function getFolderPathStatusScope(
           path: group.parentPath,
           projectGroupId: group.id,
           connectionId: group.connectionId ?? null,
-          executionHostId: getProjectGroupHostId(group)
+          executionHostId: getRepoExecutionHostId(group)
         }
       : null
   }
-  const folders = selectFolderWorkspaces(state).filter(
+  const folders = selectFolderWorkspaceCopies(state, request.folderWorkspaceId).filter(
     (workspace) =>
-      workspace.id === request.folderWorkspaceId &&
       catalogOwnsHost(ownerHostId, getFolderWorkspaceHostId(workspace, state.projectGroups))
   )
   const folder = folders.length === 1 ? folders[0] : null
@@ -72,7 +75,8 @@ function getFolderPathStatusScope(
   const executionHostId = getFolderWorkspaceHostId(folder, state.projectGroups)
   const group = state.projectGroups.find(
     (candidate) =>
-      candidate.id === folder.projectGroupId && getProjectGroupHostId(candidate) === executionHostId
+      candidate.id === folder.projectGroupId &&
+      getRepoExecutionHostId(candidate) === executionHostId
   )
   return {
     path: folder.folderPath,
@@ -82,11 +86,11 @@ function getFolderPathStatusScope(
   }
 }
 
-export function getFolderWorkspaceStatusRequestSnapshot(
+export function getFolderWorkspaceStatusRequestDependencies(
   state: FolderPathStatusSnapshotState,
   request: FolderWorkspacePathStatusRequest,
   options: FolderWorkspacePathStatusRouteOptions
-): string | null {
+) {
   const ownerHostId = getRuntimeTargetHostId(
     runtimeTargetForOwnerEnvironment(options.runtimeEnvironmentId)
   )
@@ -95,7 +99,7 @@ export function getFolderWorkspaceStatusRequestSnapshot(
     return null
   }
   const projectGroups = state.projectGroups.filter((group) =>
-    catalogOwnsHost(ownerHostId, getProjectGroupHostId(group))
+    catalogOwnsHost(ownerHostId, getRepoExecutionHostId(group))
   )
   const groupIds = scope.projectGroupId
     ? getProjectGroupSubtreeIds(projectGroups, scope.projectGroupId, scope.executionHostId)
@@ -115,17 +119,30 @@ export function getFolderWorkspaceStatusRequestSnapshot(
       relevantConnectionIds.add(repo.connectionId)
     }
   }
-  const sshFingerprint = [...relevantConnectionIds]
-    .map(
-      (connectionId) =>
-        `${connectionId}:${state.sshConnectionStates.get(connectionId)?.status ?? 'missing'}`
-    )
-    .sort()
-    .join('|')
   const repoFingerprint = candidateRepos
     .map(
       (repo) =>
         `${repo.id}:${repo.path}:${repo.projectGroupId ?? ''}:${repo.connectionId ?? ''}:${getRepoExecutionHostId(repo)}`
+    )
+    .sort()
+    .join('|')
+  return { scope, relevantConnectionIds, repoFingerprint }
+}
+
+export function getFolderWorkspaceStatusRequestSnapshot(
+  state: FolderPathStatusSnapshotState,
+  request: FolderWorkspacePathStatusRequest,
+  options: FolderWorkspacePathStatusRouteOptions
+): string | null {
+  const dependencies = getFolderWorkspaceStatusRequestDependencies(state, request, options)
+  if (!dependencies) {
+    return null
+  }
+  const { scope, relevantConnectionIds, repoFingerprint } = dependencies
+  const sshFingerprint = [...relevantConnectionIds]
+    .map(
+      (connectionId) =>
+        `${connectionId}:${state.sshConnectionStates.get(connectionId)?.status ?? 'missing'}`
     )
     .sort()
     .join('|')

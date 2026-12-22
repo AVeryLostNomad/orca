@@ -1,66 +1,49 @@
-import type { PersistedState } from '../../../shared/persisted-state-types'
-import type { ProjectGroup } from '../../../shared/project-group-types'
-import type { WorkspaceSessionState } from '../../../shared/workspace-session-state-types'
+import type { ProfileSaveDomains } from '../profile-save-domains'
+import { WORKSPACE_SESSION_DOMAINS } from '../workspace-session-domains'
+import type { PersistedState } from '../../../shared/orca-profiles/persisted-state-types'
+import type {
+  ProjectGroup,
+  ProjectGroupMutation,
+  ProjectGroupParentMove,
+  ProjectGroupUpdate
+} from '../../../shared/project/groups/project-group-types'
 import {
   createProjectGroup,
-  getProjectGroupExecutionHostId,
   getProjectGroupSubtreeIds,
   normalizeProjectGroupName
-} from '../../../shared/project-groups'
-import { sanitizeRepoIcon } from '../../../shared/repo-icon'
-import { getRepoExecutionHostId } from '../../../shared/execution-host'
+} from '../../../shared/project/groups/project-groups'
+import { getNextRootProjectOrder } from '../../../shared/sidebar-list/sections/root-project-order'
+import { getFolderWorkspaceHostId } from '../../../shared/folder-workspaces/folder-workspace-host-id'
 import {
-  PROJECT_ACCOUNT_PIN_FIELDS,
-  type ProjectAccountPinField,
-  type ProjectAccountPins
-} from '../../../shared/project-account-pin-types'
-import { folderWorkspaceKey } from '../../../shared/workspace-scope'
+  getRepoHostIdentity,
+  getRepoHostIdentityForParts
+} from '../../../shared/repository/repo-host-identity'
+import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
 import { projectGroupWorkspaceKey } from '../../../shared/project-group-workspace'
 import { removeWorkspaceSessionOwnersEverywhere } from '../restoring-sessions/session-owner-removal'
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
-}
-
-/** Cheap presence check over owner-keyed maps and owner-tagged rows. */
-function sessionMentionsOwnerKey(
-  session: WorkspaceSessionState | undefined,
-  ownerKey: string
-): boolean {
-  if (!session) {
-    return false
-  }
-  if (session.activeWorkspaceKey === ownerKey || session.activeWorktreeId === ownerKey) {
-    return true
-  }
-  const values: unknown[] = Object.values(session)
-  for (const value of values) {
-    if (!value || typeof value !== 'object') {
-      continue
-    }
-    if (Array.isArray(value)) {
-      if (value.some((entry: unknown) => entry === ownerKey)) {
-        return true
-      }
-      continue
-    }
-    if (ownerKey in value) {
-      return true
-    }
-    const rows: unknown[] = Object.values(value)
-    if (rows.some((row) => isRecord(row) && row.worktreeId === ownerKey)) {
-      return true
-    }
-  }
-  return false
-}
+import { keepsWslMovedFolderSessions } from '../moving-wsl-projects/desktop-state/wsl-moved-chat-record-lookup'
+import { assertWslMoveProjectGroupsDeletable } from '../moving-wsl-projects/quiescence/wsl-move-project-group-fence'
+import { migrateFolderWorkspaceToWorktreeMeta } from '../loading-store/profile-loading/folder-workspace-to-worktree-migration'
+import { sessionMentionsOwnerKey } from '../restoring-sessions/session-owner-mention'
+import { sanitizeRepoIcon } from '../../../shared/repository/appearance/repo-icon'
+import type { ProjectAccountPinField } from '../../../shared/project-account-pin-types'
+import {
+  applyProjectGroupAccountPins,
+  clearDescendantAccountPins,
+  type ClearedAccountPinCounts
+} from './project-group-account-pins'
 
 export type ProjectGroupMutationOperations = {
   state: PersistedState
-  scheduleSave: () => void
-  removeWorkspaceLineageForFolderParent: (folderWorkspaceId: string) => void
+  scheduleSave: (domains: ProfileSaveDomains) => void
+  removeWorkspaceLineageForRemovedFolder: (folderWorkspaceId: string) => void
   pruneMobileClientTabSelections: (matchesWorktreeId: (worktreeId: string) => boolean) => void
 }
+
+const projectGroupIndexes = new WeakMap<
+  readonly ProjectGroup[],
+  { length: number; byId: Map<string, ProjectGroup> }
+>()
 
 export class ProjectGroupPersistenceOperations {
   constructor(private readonly operations: ProjectGroupMutationOperations) {}
@@ -69,16 +52,31 @@ export class ProjectGroupPersistenceOperations {
     return this.operations.state
   }
 
-  private scheduleSave(): void {
-    this.operations.scheduleSave()
+  private scheduleSave(domains: ProfileSaveDomains): void {
+    this.operations.scheduleSave(domains)
   }
 
-  private removeWorkspaceLineageForFolderParent(folderWorkspaceId: string): void {
-    this.operations.removeWorkspaceLineageForFolderParent(folderWorkspaceId)
+  private removeWorkspaceLineageForRemovedFolder(folderWorkspaceId: string): void {
+    this.operations.removeWorkspaceLineageForRemovedFolder(folderWorkspaceId)
   }
 
   private pruneMobileClientTabSelections(matchesWorktreeId: (worktreeId: string) => boolean): void {
     this.operations.pruneMobileClientTabSelections(matchesWorktreeId)
+  }
+
+  /** One group by id, without copying and sorting the whole list. */
+  getProjectGroup(id: string): ProjectGroup | undefined {
+    const groups = this.state.projectGroups
+    if (!groups) {
+      return undefined
+    }
+    // Rebuilt when the list is replaced or appended to in place; renames edit the indexed objects.
+    let index = projectGroupIndexes.get(groups)
+    if (!index || index.length !== groups.length) {
+      index = { length: groups.length, byId: new Map(groups.map((group) => [group.id, group])) }
+      projectGroupIndexes.set(groups, index)
+    }
+    return index.byId.get(id)
   }
 
   getProjectGroups(): ProjectGroup[] {
@@ -103,20 +101,73 @@ export class ProjectGroupPersistenceOperations {
       ...input,
       tabOrder: maxOrder + 1
     })
+    const rootProjectOrder = !group.parentGroupId
+      ? getNextRootProjectOrder(this.state.repos, this.state.projectGroups ?? [])
+      : undefined
+    if (rootProjectOrder !== undefined) {
+      group.rootProjectOrder = rootProjectOrder
+    }
     this.state.projectGroups = [...(this.state.projectGroups ?? []), group]
-    this.scheduleSave()
+    this.scheduleSave(['projectGroups'])
     return group
   }
 
-  updateProjectGroup(
-    groupId: string,
-    updates: Partial<Pick<ProjectGroup, 'name' | 'isCollapsed' | 'tabOrder' | 'color' | 'icon'>> &
-      ProjectAccountPins
-  ): ProjectGroup | null {
+  updateProjectGroup(groupId: string, updates: ProjectGroupUpdate): ProjectGroup | null {
     const group = (this.state.projectGroups ?? []).find((entry) => entry.id === groupId)
     if (!group) {
       return null
     }
+    this.applyGroupUpdate(group, updates)
+    this.scheduleSave(['projectGroups'])
+    return group
+  }
+
+  updateProjectGroups(mutations: readonly ProjectGroupMutation[]): ProjectGroup[] | null {
+    const byId = new Map((this.state.projectGroups ?? []).map((group) => [group.id, group]))
+    if (mutations.some(({ groupId }) => !byId.has(groupId))) {
+      return null
+    }
+    const updated = mutations.map(({ groupId, updates }) => {
+      const group = byId.get(groupId)!
+      this.applyGroupUpdate(group, updates)
+      return group
+    })
+    if (updated.length > 0) {
+      this.scheduleSave(['projectGroups'])
+    }
+    return updated
+  }
+
+  /** Moves nested groups under other groups in order, skipping unknown groups and moves that would form a cycle. */
+  setProjectGroupParents(moves: readonly ProjectGroupParentMove[]): ProjectGroup[] {
+    const byId = new Map((this.state.projectGroups ?? []).map((group) => [group.id, group]))
+    const moved: ProjectGroup[] = []
+    for (const { groupId, parentGroupId } of moves) {
+      const group = byId.get(groupId)
+      if (!group || !byId.has(parentGroupId) || group.parentGroupId === parentGroupId) {
+        continue
+      }
+      // A cycle exists if the group is the new parent or one of its ancestors.
+      const visited = new Set<string>()
+      let ancestor = byId.get(parentGroupId)
+      while (ancestor && ancestor.id !== groupId && !visited.has(ancestor.id)) {
+        visited.add(ancestor.id)
+        ancestor = ancestor.parentGroupId ? byId.get(ancestor.parentGroupId) : undefined
+      }
+      if (ancestor?.id === groupId) {
+        continue
+      }
+      group.parentGroupId = parentGroupId
+      group.updatedAt = Date.now()
+      moved.push(group)
+    }
+    if (moved.length > 0) {
+      this.scheduleSave(['projectGroups'])
+    }
+    return moved
+  }
+
+  private applyGroupUpdate(group: ProjectGroup, updates: ProjectGroupUpdate): void {
     if (updates.name !== undefined) {
       group.name = normalizeProjectGroupName(updates.name, group.name)
     }
@@ -126,84 +177,44 @@ export class ProjectGroupPersistenceOperations {
     if (updates.tabOrder !== undefined && Number.isFinite(updates.tabOrder)) {
       group.tabOrder = updates.tabOrder
     }
+    if (updates.rootProjectOrder === null) {
+      delete group.rootProjectOrder
+    } else if (
+      updates.rootProjectOrder !== undefined &&
+      Number.isFinite(updates.rootProjectOrder)
+    ) {
+      group.rootProjectOrder = updates.rootProjectOrder
+    }
     if (updates.color !== undefined) {
       group.color = typeof updates.color === 'string' ? updates.color : null
     }
     if (updates.icon !== undefined) {
       group.icon = sanitizeRepoIcon(updates.icon) ?? null
     }
-    for (const field of PROJECT_ACCOUNT_PIN_FIELDS) {
-      if (!(field in updates)) {
-        continue
-      }
-      const value = updates[field]
-      if (typeof value === 'string' && value.trim()) {
-        group[field] = value
-      } else {
-        delete group[field]
-      }
+    applyProjectGroupAccountPins(group, updates)
+    if (updates.hookSettings !== undefined) {
+      group.hookSettings = updates.hookSettings
     }
     group.updatedAt = Date.now()
-    this.scheduleSave()
-    return group
   }
 
-  /** Clears `field` on every project and subgroup below `groupId` so they all inherit its value. */
   clearProjectGroupDescendantAccountPins(
     groupId: string,
     field: ProjectAccountPinField
-  ): { clearedProjects: number; clearedGroups: number } | null {
-    const rootGroup = (this.state.projectGroups ?? []).find((group) => group.id === groupId)
-    if (!rootGroup) {
-      return null
+  ): ClearedAccountPinCounts | null {
+    const cleared = clearDescendantAccountPins(this.state, groupId, field)
+    if (cleared && (cleared.clearedGroups > 0 || cleared.clearedProjects > 0)) {
+      this.scheduleSave(['projectGroups', 'repos'])
     }
-    const hostId = getProjectGroupExecutionHostId(rootGroup)
-    const subtreeIds = getProjectGroupSubtreeIds(this.state.projectGroups ?? [], groupId, hostId)
-    let clearedGroups = 0
-    for (const group of this.state.projectGroups ?? []) {
-      if (
-        group.id !== groupId &&
-        subtreeIds.has(group.id) &&
-        getProjectGroupExecutionHostId(group) === hostId &&
-        group[field]
-      ) {
-        delete group[field]
-        group.updatedAt = Date.now()
-        clearedGroups += 1
-      }
-    }
-    let clearedProjects = 0
-    this.state.repos = this.state.repos.map((repo) => {
-      if (
-        !repo.projectGroupId ||
-        !subtreeIds.has(repo.projectGroupId) ||
-        getRepoExecutionHostId(repo) !== hostId ||
-        !repo[field]
-      ) {
-        return repo
-      }
-      clearedProjects += 1
-      const next = { ...repo }
-      delete next[field]
-      return next
-    })
-    if (clearedGroups > 0 || clearedProjects > 0) {
-      this.scheduleSave()
-    }
-    return { clearedProjects, clearedGroups }
+    return cleared
   }
 
   deleteProjectGroup(groupId: string): boolean {
-    const before = this.state.projectGroups?.length ?? 0
-    const rootGroup = (this.state.projectGroups ?? []).find((group) => group.id === groupId)
-    const deletedGroupIds = getProjectGroupSubtreeIds(
-      this.state.projectGroups ?? [],
-      groupId,
-      rootGroup ? getProjectGroupExecutionHostId(rootGroup) : 'local'
-    )
-    this.state.projectGroups = (this.state.projectGroups ?? []).filter(
-      (group) => !deletedGroupIds.has(group.id)
-    )
+    const existingGroups = this.state.projectGroups ?? []
+    const before = existingGroups.length
+    const deletedGroupIds = getProjectGroupSubtreeIds(existingGroups, groupId)
+    assertWslMoveProjectGroupsDeletable(this.state, deletedGroupIds)
+    this.state.projectGroups = existingGroups.filter((group) => !deletedGroupIds.has(group.id))
     if ((this.state.projectGroups?.length ?? 0) === before) {
       return false
     }
@@ -224,19 +235,62 @@ export class ProjectGroupPersistenceOperations {
         // Skip the clone-and-prune pass when no session ever opened the group workspace.
         .filter((key) => sessions.some((session) => sessionMentionsOwnerKey(session, key)))
     )
+    const repoByHostIdentity = new Map(
+      this.state.repos.map((repo) => [getRepoHostIdentity(repo), repo])
+    )
+    const retainedFolderWorkspaces: NonNullable<PersistedState['folderWorkspaces']> = []
+    let migratedProjectWorkspaces = false
     for (const workspace of this.state.folderWorkspaces ?? []) {
-      if (deletedGroupIds.has(workspace.projectGroupId)) {
+      if (!deletedGroupIds.has(workspace.projectGroupId)) {
+        retainedFolderWorkspaces.push(workspace)
+        continue
+      }
+      if (workspace.projectId) {
+        const workspaceHostId = getFolderWorkspaceHostId(workspace, existingGroups)
+        const matchingSetups = (this.state.projectHostSetups ?? []).filter(
+          (entry) => entry.projectId === workspace.projectId
+        )
+        const setup = matchingSetups.find((entry) =>
+          repoByHostIdentity.has(getRepoHostIdentityForParts(entry.repoId, workspaceHostId))
+        )
+        const anchorRepo = setup
+          ? repoByHostIdentity.get(getRepoHostIdentityForParts(setup.repoId, workspaceHostId))
+          : undefined
+        // A moved folder's chats stay keyed `folder:<id>`, where its record finds them.
+        if (anchorRepo && !keepsWslMovedFolderSessions(workspace)) {
+          migrateFolderWorkspaceToWorktreeMeta({
+            state: this.state,
+            workspace,
+            anchorRepo,
+            projectId: workspace.projectId,
+            setupId: setup?.id
+          })
+          migratedProjectWorkspaces = true
+          continue
+        }
+        retainedFolderWorkspaces.push({ ...workspace, projectGroupId: '' })
+        continue
+      }
+      // A moved folder loses its local row only; its chats and the host's live copy stay.
+      if (!keepsWslMovedFolderSessions(workspace)) {
         removedFolderWorkspaceKeys.add(folderWorkspaceKey(workspace.id))
-        this.removeWorkspaceLineageForFolderParent(workspace.id)
+        this.removeWorkspaceLineageForRemovedFolder(workspace.id)
       }
     }
     // Remove all partition copies or folder layouts could resurrect on load.
     removeWorkspaceSessionOwnersEverywhere(this.state, removedFolderWorkspaceKeys)
-    this.state.folderWorkspaces = (this.state.folderWorkspaces ?? []).filter(
-      (workspace) => !deletedGroupIds.has(workspace.projectGroupId)
-    )
+    this.state.folderWorkspaces = retainedFolderWorkspaces
     this.pruneMobileClientTabSelections((worktreeId) => removedFolderWorkspaceKeys.has(worktreeId))
-    this.scheduleSave()
+    this.scheduleSave([
+      'projectGroups',
+      'repos',
+      'folderWorkspaces',
+      ...(migratedProjectWorkspaces ? (['worktreeMeta', 'worktreeLineageById'] as const) : []),
+      'workspaceLineageByChildKey',
+      'crossStoreLineageByChildKey',
+      ...WORKSPACE_SESSION_DOMAINS,
+      'mobileClientTabSelectionsByDeviceId'
+    ])
     return true
   }
 }

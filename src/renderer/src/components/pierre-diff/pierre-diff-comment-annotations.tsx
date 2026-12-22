@@ -1,22 +1,20 @@
+import { useEffect, useRef, type RefObject } from 'react'
 import type { DiffLineAnnotation } from '@pierre/diffs/react'
+import type { GitHubImageIntake } from '@/components/github/use-github-image-uploads'
 import type { DecoratedDiffComment } from '../diff-comments/decorated-diff-comment'
-import { getDiffCommentLineLabel } from '@/lib/diff-comment-compat'
+import type { DiffCommentLineTarget } from '../diff-comments/diff-comment-line-range'
+import { useActiveEditorTransientDraft } from '../diff-comments/active-diff-comment-drafts'
 import { DiffCommentCard } from '../diff-comments/DiffCommentCard'
-import { PierreDiffCommentComposer } from './PierreDiffCommentComposer'
-
-export type PierreDiffDraft = { lineNumber: number; startLine?: number }
+import { DiffCommentDraftCard } from '../diff-comments/DiffCommentDraftCard'
 
 export type PierreDiffAnnotationData =
   | { kind: 'comment'; comment: DecoratedDiffComment }
-  | { kind: 'draft'; draft: PierreDiffDraft }
+  | { kind: 'draft'; draft: DiffCommentLineTarget }
 
-/**
- * Saved notes always anchor to the modified side ('additions'); the draft
- * composer anchors wherever the user clicked the gutter "+".
- */
+/** Notes and the draft composer always anchor to the modified side ('additions'). */
 export function buildPierreDiffAnnotations(
   comments: readonly DecoratedDiffComment[],
-  draft: PierreDiffDraft | null
+  draft: DiffCommentLineTarget | null
 ): DiffLineAnnotation<PierreDiffAnnotationData>[] {
   const annotations: DiffLineAnnotation<PierreDiffAnnotationData>[] = comments.map((comment) => ({
     side: 'additions',
@@ -33,40 +31,74 @@ export function buildPierreDiffAnnotations(
   return annotations
 }
 
-export function PierreDiffCommentAnnotation({
-  data,
-  onDeleteComment,
-  onUpdateComment,
-  onCancelDraft,
-  onSubmitDraft
+export function PierreDiffDraftAnnotation({
+  draft,
+  bodyRef,
+  submitLabel,
+  placeholder,
+  imageUploadAddress,
+  onCancel,
+  onSubmit
 }: {
-  data: PierreDiffAnnotationData
+  draft: DiffCommentLineTarget
+  /** Outlives this card: Pierre re-creates it when notes above the draft are added or removed. */
+  bodyRef: RefObject<string>
+  submitLabel?: string
+  placeholder?: string
+  imageUploadAddress?: GitHubImageIntake['address']
+  onCancel: () => void
+  onSubmit: (body: string) => Promise<boolean>
+}): React.JSX.Element {
+  const rootRef = useRef<HTMLDivElement | null>(null)
+  useActiveEditorTransientDraft(true, rootRef)
+  useEffect(() => {
+    // Pierre gives the annotation its row after React commits; until then it cannot take focus.
+    const frame = requestAnimationFrame(() => {
+      rootRef.current?.querySelector('textarea')?.focus({ preventScroll: true })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [])
+  return (
+    <div ref={rootRef} className="orca-diff-comment-inline">
+      <DiffCommentDraftCard
+        lineNumber={draft.lineNumber}
+        startLine={draft.startLine}
+        imageUploadAddress={imageUploadAddress}
+        placeholder={placeholder}
+        submitLabel={submitLabel}
+        initialBody={bodyRef.current}
+        onBodyChange={(body) => {
+          bodyRef.current = body
+        }}
+        onCancel={onCancel}
+        onSubmit={onSubmit}
+      />
+    </div>
+  )
+}
+
+export function PierreDiffCommentAnnotation({
+  comment,
+  headerActions,
+  onDeleteComment,
+  onUpdateComment
+}: {
+  comment: DecoratedDiffComment
+  headerActions?: React.ReactNode
   onDeleteComment?: (id: string) => void
   onUpdateComment?: (id: string, body: string) => Promise<boolean>
-  onCancelDraft: () => void
-  onSubmitDraft: (draft: PierreDiffDraft, body: string) => Promise<void>
 }): React.JSX.Element {
-  if (data.kind === 'draft') {
-    return (
-      <PierreDiffCommentComposer
-        lineNumber={data.draft.lineNumber}
-        startLine={data.draft.startLine}
-        onCancel={onCancelDraft}
-        onSubmit={(body) => onSubmitDraft(data.draft, body)}
-      />
-    )
-  }
-  const comment = data.comment
   return (
-    <div data-diff-comment-id={comment.id} className="my-1">
+    <div data-diff-comment-id={comment.id} className="orca-diff-comment-inline">
       <DiffCommentCard
         lineNumber={comment.lineNumber}
         startLine={comment.startLine}
-        label={getDiffCommentLineLabel(comment)}
         body={comment.body}
+        sentAt={comment.sentAt}
         author={comment.author}
         createdAtLabel={comment.createdAtLabel}
         url={comment.url}
+        headerActions={headerActions}
         onDelete={
           onDeleteComment && comment.canDelete !== false
             ? () => onDeleteComment(comment.id)

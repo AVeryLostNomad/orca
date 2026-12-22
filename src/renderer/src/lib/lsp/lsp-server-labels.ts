@@ -1,7 +1,6 @@
 const SERVER_LABELS: Record<string, string> = {
   typescript: 'TypeScript',
   angular: 'Angular',
-  json: 'JSON',
   css: 'CSS',
   html: 'HTML',
   yaml: 'YAML',

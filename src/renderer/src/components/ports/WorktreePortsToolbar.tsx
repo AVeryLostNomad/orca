@@ -10,11 +10,13 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useAppStore } from '@/store'
-import { getWorkspacePortsByWorktreeId } from '@/lib/workspace-port-groups'
-import { refreshWorkspacePortScanForTarget } from '@/lib/workspace-port-scan-refresh'
-import { useWorktreeRuntimeTarget } from '@/runtime/use-worktree-runtime-target'
-import { translate } from '@/i18n/i18n'
-import type { WorkspacePort } from '../../../../shared/workspace-ports'
+import { appStoreActions } from '@/store/actions'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
+import { getWorkspacePortsByWorktreeId } from '@/lib/workspace-ports/workspace-port-groups'
+import { refreshWorkspacePortScanForTarget } from '@/lib/workspace-ports/workspace-port-scan-refresh'
+import { useWorktreeRuntimeTarget } from '@/runtime/rpc/targets/use-worktree-runtime-target'
+import { useTranslate } from '@/i18n/use-translate'
+import type { WorkspacePort } from '../../../../shared/workspace/ports/workspace-ports'
 import { useWorkspacePortActions } from './use-workspace-port-actions'
 
 const EMPTY_PORTS: readonly WorkspacePort[] = []
@@ -37,13 +39,13 @@ export function WorktreePortsToolbar({
 }: {
   worktreeId: string
 }): React.JSX.Element | null {
-  const visible = useAppStore(
+  const visible = useAppStoreFields(
+    ['activeView', 'activeWorktreeId'],
     (s) => s.activeView === 'terminal' && s.activeWorktreeId === worktreeId
   )
-  const ports = useAppStore(
-    (s) =>
-      getWorkspacePortsByWorktreeId(s.workspacePortScan?.result ?? null).get(worktreeId) ??
-      EMPTY_PORTS
+  const ports = useAppStoreKey(
+    'workspacePortScan',
+    (scan) => getWorkspacePortsByWorktreeId(scan?.result ?? null).get(worktreeId) ?? EMPTY_PORTS
   )
   const devServers = useMemo(() => ports.filter(isLikelyDevServer), [ports])
   if (!visible || devServers.length === 0) {
@@ -59,15 +61,16 @@ export function WorktreePortsToolbarView({
   worktreeId: string
   ports: readonly WorkspacePort[]
 }): React.JSX.Element {
+  const t = useTranslate()
   const [open, setOpen] = useState(false)
   const runtimeTarget = useWorktreeRuntimeTarget(worktreeId)
-  const replaceWorkspacePortScans = useAppStore((s) => s.replaceWorkspacePortScans)
+  const replaceWorkspacePortScans = appStoreActions.replaceWorkspacePortScans
   const sorted = [...ports].sort((a, b) => a.port - b.port)
   const first = sorted[0]!
   const summary =
     sorted.length === 1
       ? `:${first.port}`
-      : translate('auto.components.ports.WorktreePortsToolbar.serverCount', '{{value0}} servers', {
+      : t('auto.components.ports.WorktreePortsToolbar.serverCount', '{{value0}} servers', {
           value0: sorted.length
         })
 
@@ -103,7 +106,7 @@ export function WorktreePortsToolbarView({
             </DropdownMenuTrigger>
           </TooltipTrigger>
           <TooltipContent side="bottom" sideOffset={6}>
-            {translate(
+            {t(
               'auto.components.ports.WorktreePortsToolbar.tooltip',
               'Web servers running in this workspace'
             )}
@@ -123,6 +126,7 @@ export function WorktreePortsToolbarView({
 }
 
 function PortMenuSection({ port }: { port: WorkspacePort }): React.JSX.Element {
+  const t = useTranslate()
   const { open, copy, stop, canStop, address } = useWorkspacePortActions(port)
   const processLabel = port.processName ?? (port.pid ? `PID ${port.pid}` : null)
   return (
@@ -135,22 +139,19 @@ function PortMenuSection({ port }: { port: WorkspacePort }): React.JSX.Element {
       </DropdownMenuLabel>
       <DropdownMenuItem onSelect={() => open('orca')}>
         <AppWindow className="size-3.5" />
-        {translate('auto.components.ports.WorktreePortsToolbar.openInOrca', 'Open in browser tab')}
+        {t('auto.components.ports.WorktreePortsToolbar.openInOrca', 'Open in browser tab')}
       </DropdownMenuItem>
       <DropdownMenuItem onSelect={() => open('system')}>
         <ExternalLink className="size-3.5" />
-        {translate(
-          'auto.components.ports.WorktreePortsToolbar.openInSystem',
-          'Open in system browser'
-        )}
+        {t('auto.components.ports.WorktreePortsToolbar.openInSystem', 'Open in system browser')}
       </DropdownMenuItem>
       <DropdownMenuItem onSelect={copy}>
         <Copy className="size-3.5" />
-        {translate('auto.components.ports.WorktreePortsToolbar.copyAddress', 'Copy address')}
+        {t('auto.components.ports.WorktreePortsToolbar.copyAddress', 'Copy address')}
       </DropdownMenuItem>
       <DropdownMenuItem variant="destructive" disabled={!canStop} onSelect={stop}>
         <Square className="size-3.5" />
-        {translate('auto.components.ports.WorktreePortsToolbar.stop', 'Stop process')}
+        {t('auto.components.ports.WorktreePortsToolbar.stop', 'Stop process')}
       </DropdownMenuItem>
     </div>
   )

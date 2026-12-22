@@ -1,4 +1,4 @@
-import { getDiskBaselineSignature } from '@/components/editor/diff-content-signature'
+import { getDiskBaselineSignature } from '@/components/editor/diff/sections/diff-content-signature'
 import { COMPARISON_POLICY_VERSION, type ComparisonInput } from './comparison-types'
 
 function sourceIdentity(input: ComparisonInput): readonly unknown[] {

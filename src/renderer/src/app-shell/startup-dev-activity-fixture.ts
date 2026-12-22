@@ -6,6 +6,7 @@ export async function seedDevActivityFixtureIfRequested(): Promise<void> {
     return
   }
   // Why: the development-only fixture must remain outside production startup chunks.
-  const { seedDevActivityFixture } = await import('../components/activity/dev-activity-fixture')
+  const { seedDevActivityFixture } =
+    await import('../components/activity/development/dev-activity-fixture')
   seedDevActivityFixture()
 }

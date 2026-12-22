@@ -1,5 +1,7 @@
 import type * as Monaco from 'monaco-editor'
 import type { ThemeRegistrationResolved } from '@shikijs/core'
+import { getForcedColorsPalette } from '@/hooks/theme/use-forced-colors-palette'
+import { pluginMonacoTokenRules } from '@/lib/editor/appearance/plugin-monaco-token-rules'
 import { getShikiHighlighter } from './shiki-highlighter'
 import { synthesizeSemanticTokenThemeRules } from './semantic-token-theme-rules'
 
@@ -22,10 +24,6 @@ const currentApplication: MonacoShikiThemeApplication = {
 
 export function getMonacoShikiThemeApplication(): MonacoShikiThemeApplication {
   return currentApplication
-}
-
-export function isMonacoShikiThemeApplied(): boolean {
-  return currentApplication.colorMap.length > 0
 }
 
 export function normalizeThemeColor(color: string | string[] | undefined): string | undefined {
@@ -64,6 +62,22 @@ export function colorStyleKey(color: string, fontStyle: string): string {
   return fontStyle ? `${color}|${fontStyle}` : color
 }
 
+// Monarch languages, Pierre-tokenized ones and plugin syntax overlays emit Monaco or `md.` token
+// names instead of raw scopes, so the theme needs a rule for each of those too.
+function monacoTokenNameRules(
+  theme: ThemeRegistrationResolved,
+  themed: ReadonlySet<string>
+): Monaco.editor.ITokenThemeRule[] {
+  const tokenColors = (theme.settings ?? []).flatMap(({ scope, settings }) =>
+    scope && settings
+      ? [{ scope, settings: { foreground: settings.foreground, fontStyle: settings.fontStyle } }]
+      : []
+  )
+  return pluginMonacoTokenRules(tokenColors, (color) => normalizeThemeColor(color) ?? null)
+    .filter((rule) => !themed.has(rule.token))
+    .map((rule) => ({ ...rule, fontStyle: normalizeThemeFontStyle(rule.fontStyle) || undefined }))
+}
+
 export function convertShikiThemeToMonaco(
   theme: ThemeRegistrationResolved
 ): Monaco.editor.IStandaloneThemeData {
@@ -96,6 +110,7 @@ export function convertShikiThemeToMonaco(
   rules.push(
     ...synthesizeSemanticTokenThemeRules(theme, normalizeThemeColor, normalizeThemeFontStyle)
   )
+  rules.push(...monacoTokenNameRules(theme, new Set(rules.map((rule) => rule.token))))
 
   const colors: Monaco.editor.IColors = {}
   for (const [key, value] of Object.entries(theme.colors ?? {})) {
@@ -121,18 +136,13 @@ export function convertShikiThemeToMonaco(
   }
 }
 
-export type AppliedMonacoShikiTheme = {
-  monacoThemeName: string
-  themeData: Monaco.editor.IStandaloneThemeData
-}
-
 // Ordering matters: the highlighter's active theme and the reverse color→scope
 // index must both be current *before* Monaco retokenizes, so setTheme is last.
 export async function applyShikiMonacoTheme(
   monaco: MonacoModule,
   shikiThemeName: string,
   monacoThemeName: string
-): Promise<AppliedMonacoShikiTheme> {
+): Promise<Monaco.editor.IStandaloneThemeData> {
   const highlighter = await getShikiHighlighter()
   const { colorMap } = highlighter.setTheme(shikiThemeName)
   const themeData = convertShikiThemeToMonaco(highlighter.getTheme(shikiThemeName))
@@ -151,6 +161,9 @@ export async function applyShikiMonacoTheme(
   }
 
   monaco.editor.defineTheme(monacoThemeName, themeData)
-  monaco.editor.setTheme(monacoThemeName)
-  return { monacoThemeName, themeData }
+  // Monaco's theme is global; under OS forced colors its high-contrast theme must stay.
+  if (!getForcedColorsPalette()) {
+    monaco.editor.setTheme(monacoThemeName)
+  }
+  return themeData
 }

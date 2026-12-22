@@ -1,10 +1,10 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { joinPath } from '@/lib/path'
 import {
   normalizeTreeRelativePath,
   toWorktreeRelativeDirSet
 } from './file-explorer-tree-relative-paths'
-import type { FileTreeModelLike } from './use-file-explorer-tree-model'
+import type { FileTreeModelLike } from './file-tree-model-like'
 
 const EMPTY_SELECTION = new Set<string>()
 
@@ -27,9 +27,14 @@ export function useFileTreeSelectionBridge({
 }): UseFileTreeSelectionBridgeResult {
   const [selectedPaths, setSelectedPaths] = useState<Set<string>>(EMPTY_SELECTION)
   const treeRootPathRef = useRef(treeRootPath)
-  treeRootPathRef.current = treeRootPath
   const modelRef = useRef(model)
-  modelRef.current = model
+  useLayoutEffect(() => {
+    treeRootPathRef.current = treeRootPath
+    modelRef.current = model
+  })
+
+  // A tree recreated for another root or folder grouping starts with nothing selected.
+  useEffect(() => setSelectedPaths(EMPTY_SELECTION), [model])
 
   const handleSelectionChange = useCallback((relativePaths: readonly string[]) => {
     const root = treeRootPathRef.current

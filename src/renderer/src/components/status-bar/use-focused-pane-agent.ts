@@ -1,10 +1,20 @@
-import { useAppStore } from '../../store'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import type { AppState } from '../../store/types'
-import { getActiveTerminalNoteTarget } from '@/lib/active-agent-note-target'
-import { makePaneKey } from '../../../../shared/stable-pane-id'
-import { normalizeAgentProviderSession } from '../../../../shared/agent-session-resume'
+import { getActiveTerminalNoteTarget } from '@/lib/agent-session/messaging/terminal/active-agent-note-target'
+import { makePaneKey } from '../../../../shared/workspace-layout/stable-pane-id'
+import { normalizeAgentProviderSession } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
 
-function selectFocusedPaneKey(state: AppState): string | null {
+type FocusedPaneState = Pick<
+  AppState,
+  | 'activeWorktreeId'
+  | 'activeTabType'
+  | 'activeTabId'
+  | 'activeTabIdByWorktree'
+  | 'tabsByWorktree'
+  | 'terminalLayoutsByTabId'
+>
+
+function selectFocusedPaneKey(state: FocusedPaneState): string | null {
   const worktreeId = state.activeWorktreeId
   if (!worktreeId) {
     return null
@@ -27,21 +37,33 @@ export function useFocusedPaneAgent(): {
   agent: string | null
   transcriptPath: string | undefined
 } {
-  const paneKey = useAppStore(selectFocusedPaneKey)
-  const agent = useAppStore((state) => {
-    if (!paneKey) {
-      return null
+  const paneKey = useAppStoreFields(
+    [
+      'activeWorktreeId',
+      'activeTabType',
+      'activeTabId',
+      'activeTabIdByWorktree',
+      'tabsByWorktree',
+      'terminalLayoutsByTabId'
+    ],
+    selectFocusedPaneKey
+  )
+  const agent = useAppStoreFields(
+    ['agentStatusByPaneKey', 'paneForegroundAgentByPaneKey'],
+    (state) => {
+      if (!paneKey) {
+        return null
+      }
+      return (
+        state.agentStatusByPaneKey.get(paneKey)?.agentType ??
+        state.paneForegroundAgentByPaneKey[paneKey]?.agent ??
+        null
+      )
     }
-    return (
-      state.agentStatusByPaneKey[paneKey]?.agentType ??
-      state.paneForegroundAgentByPaneKey[paneKey]?.agent ??
-      null
-    )
-  })
-  const transcriptPath = useAppStore((state) =>
+  )
+  const transcriptPath = useAppStoreKey('agentStatusByPaneKey', (statuses) =>
     paneKey
-      ? normalizeAgentProviderSession(state.agentStatusByPaneKey[paneKey]?.providerSession)
-          ?.transcriptPath
+      ? normalizeAgentProviderSession(statuses.get(paneKey)?.providerSession)?.transcriptPath
       : undefined
   )
   return { paneKey, agent, transcriptPath }

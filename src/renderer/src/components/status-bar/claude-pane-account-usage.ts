@@ -1,8 +1,12 @@
-import type { ClaudeManagedAccount } from '../../../../shared/managed-account-types'
-import type { ProviderRateLimits, RateLimitState } from '../../../../shared/rate-limit-types'
-import { resolveClaudePaneFolder } from '@/lib/claude-pane-account-folder'
+import type { ClaudeManagedAccount } from '../../../../shared/agent-accounts/managed-account-types'
+import type {
+  ProviderRateLimits,
+  RateLimitState
+} from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
+import { resolveClaudePaneFolder } from '../../../../shared/agent-accounts/claude/claude-pane-account-folder'
+import { getRendererAppPlatform } from '@/app-shell/platform/renderer-app-platform'
 import type { FocusedPaneUsage } from './focused-pane-usage'
-import { createPendingProviderSnapshot } from './status-bar-provider-visibility'
+import { createPendingProviderSnapshot } from './composition/status-bar-provider-visibility'
 
 export type ClaudePaneAccountUsage = {
   usage: FocusedPaneUsage
@@ -26,7 +30,12 @@ export function resolveClaudePaneAccountUsage(args: {
   if (rateLimits.claudeTarget.runtime !== 'host') {
     return null
   }
-  const folder = resolveClaudePaneFolder(args.transcriptPath, savedAccounts)
+  const folder = resolveClaudePaneFolder(
+    args.transcriptPath,
+    savedAccounts,
+    undefined,
+    getRendererAppPlatform()
+  )
   if (folder?.kind !== 'account' && folder?.kind !== 'system-default') {
     return null
   }

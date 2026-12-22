@@ -5,12 +5,8 @@ import type {
   FileTreeRenameEvent,
   FileTreeRenamingItem
 } from '@pierre/trees'
-import { useAppStore } from '@/store'
-import {
-  useRuntimeFileListForWorktree,
-  type RuntimeFileListState
-} from '@/components/quick-open-file-list'
-import { isFileNameFilterQueryTooLarge } from '../../../../shared/file-name-filter-tokens'
+import { useAppStore } from '@/store/index'
+import type { RuntimeFileListState } from '@/components/file-actions/quick-open/quick-open-file-list'
 import {
   buildFileExplorerTreeInputPaths,
   passesFileExplorerTreeFilters,
@@ -21,10 +17,12 @@ import { getFileExplorerFolderLinks, openFolderLinkAsDirectory } from './file-ex
 import { buildTreeModelBatchOps } from './file-explorer-tree-batch-operations'
 import { createFileExplorerTree } from './create-file-explorer-tree'
 import {
+  normalizeTreeRelativePath,
   toWorktreeRelativeDirSet,
   toWorktreeRelativePath
 } from './file-explorer-tree-relative-paths'
 import { scopeTreeInputPaths, scopeTreeMutations } from './file-explorer-tree-scope'
+import { moveStoredExpandedDirs } from './file-explorer-expanded-dir-moves'
 import {
   expandRestoredTreeDirs,
   useFileTreeContentReset,
@@ -32,33 +30,11 @@ import {
 } from './use-file-tree-model-sync'
 import {
   useFileExplorerLoadedListing,
-  type FileExplorerDirsLoadedEvent
+  type FileExplorerLoadedListingApi
 } from './use-file-explorer-loaded-listing'
+import type { FileExplorerDirsLoadedEvent } from './use-file-explorer-listing-state'
+import { useFileTreeLoadMore } from './use-file-tree-load-more'
 import { useHiddenUnityMetaRoots } from '@/components/unity/use-hidden-unity-meta-roots'
-
-/** Narrow model surface the explorer hooks depend on, so tests can mock it. */
-export type FileTreeModelLike = Pick<
-  FileTree,
-  | 'getItem'
-  | 'getVisibleCount'
-  | 'getVisibleRows'
-  | 'getSelectedPaths'
-  | 'getFocusedPath'
-  | 'subscribe'
-  | 'scrollToPath'
-  | 'focusPath'
-  | 'setSearch'
-  | 'getSearchValue'
-  | 'getSearchMatchingPaths'
-  | 'setGitStatus'
-  | 'resetPaths'
-  | 'startRenaming'
-  | 'add'
-  | 'remove'
-  | 'move'
-  | 'batch'
-  | 'getFileTreeContainer'
->
 
 type UseFileExplorerTreeModelParams = {
   activeWorktreeId: string | null
@@ -69,35 +45,31 @@ type UseFileExplorerTreeModelParams = {
   activeRepoSupportsGit: boolean
   showDotfiles: boolean
   showGitIgnoredFiles: boolean
-  /** Trimmed name-filter query; non-empty lists the whole worktree so matches outside loaded folders show. */
-  nameFilterQuery: string
+  /** Show a chain of single-child folders as one row. */
+  compactFolders: boolean
   onSelectionChange: (relativePaths: readonly string[]) => void
   onRename: (event: FileTreeRenameEvent) => void
   canRename: (item: FileTreeRenamingItem) => boolean
   canDrag: (paths: readonly string[]) => boolean
+  canDrop: (paths: readonly string[], directoryPath: string | null) => boolean
   onDropComplete: (event: FileTreeDropResult) => void
 }
 
-type UseFileExplorerTreeModelResult = {
+type UseFileExplorerTreeModelResult = Pick<
+  FileExplorerLoadedListingApi,
+  'startingWslDistro' | 'isDirLoaded' | 'loadDirs' | 'readOnInDir' | 'getKnownFiles'
+> & {
   model: FileTree | null
   fileList: RuntimeFileListState
   ignoredSet: Set<string>
-  /** Whole-worktree listing backing the name filter. */
-  nameFilterLoading: boolean
   refreshFileList: () => void
-  /** Manual refresh: resolves once the root and every loaded folder are re-read. */
-  refreshLoadedDirs: () => Promise<void>
+  /** Resolves once the root and every loaded folder are re-read. */
+  refreshLoadedDirs: FileExplorerLoadedListingApi['refresh']
   /** Reconcile watcher/local mutations into both the model and the flat cache. */
   applyExternalFileMutations: (mutations: readonly FileExplorerTreeFileMutation[]) => void
-  /** Current flat cache (relative paths; directories carry a trailing slash). */
-  getKnownFiles: () => readonly string[]
-  isDirLoaded: (relativeDir: string) => boolean
-  loadDirs: (relativeDirs: readonly string[]) => Promise<void>
   /** Show a worktree-relative link the host lists as a file as a folder, then list it; false when it can't be listed. */
   openFolderLink: (relativePath: string) => Promise<boolean>
 }
-
-const EMPTY_PATHS: string[] = []
 
 /** One @pierre/trees model per active worktree, fed folder-by-folder as directories expand. */
 export function useFileExplorerTreeModel({
@@ -108,11 +80,12 @@ export function useFileExplorerTreeModel({
   activeRepoSupportsGit,
   showDotfiles,
   showGitIgnoredFiles,
-  nameFilterQuery,
+  compactFolders,
   onSelectionChange,
   onRename,
   canRename,
   canDrag,
+  canDrop,
   onDropComplete
 }: UseFileExplorerTreeModelParams): UseFileExplorerTreeModelResult {
   const modelRef = useRef<FileTree | null>(null)
@@ -135,19 +108,6 @@ export function useFileExplorerTreeModel({
     void refresh()
   }, [refresh])
 
-  const nameFilterEnabled =
-    enabled && nameFilterQuery.length > 0 && !isFileNameFilterQueryTooLarge(nameFilterQuery)
-  const nameFilterList = useRuntimeFileListForWorktree({
-    enabled: nameFilterEnabled,
-    worktreeId: activeWorktreeId,
-    // Why: SSH/runtime hosts answer a query with a top-N path search; their capped full listing serves the filter better.
-    query: listing.fileList.operationOwner?.kind === 'local' ? nameFilterQuery : undefined,
-    hostFilterWhenCapped: true
-  })
-  const nameFilterFiles = nameFilterEnabled ? nameFilterList.files : EMPTY_PATHS
-  const nameFilterFilesRef = useRef(nameFilterFiles)
-  nameFilterFilesRef.current = nameFilterFiles
-
   const hiddenUnityMetaRoots = useHiddenUnityMetaRoots(activeWorktreeId, worktreePath)
   const filters = useMemo<FileExplorerTreeInputFilters>(
     () => ({ showDotfiles, showGitIgnoredFiles, ignoredSet, hiddenUnityMetaRoots }),
@@ -164,21 +124,20 @@ export function useFileExplorerTreeModel({
   canRenameRef.current = canRename
   const canDragRef = useRef(canDrag)
   canDragRef.current = canDrag
+  const canDropRef = useRef(canDrop)
+  canDropRef.current = canDrop
+  const getDirStatusRef = useRef(listing.getDirStatus)
+  getDirStatusRef.current = listing.getDirStatus
   const onDropCompleteRef = useRef(onDropComplete)
   onDropCompleteRef.current = onDropComplete
 
   const lastResetSignatureRef = useRef<string | null>(null)
-  // Why: name-filter matches outside loaded folders join the model only while filtering.
   const buildInputPaths = useCallback(
-    (inputFilters: FileExplorerTreeInputFilters): string[] => {
-      const known = getKnownFiles()
-      const extra = nameFilterFilesRef.current
-      const listed = extra.length > 0 ? [...known, ...extra] : known
-      return scopeTreeInputPaths(
+    (inputFilters: FileExplorerTreeInputFilters): string[] =>
+      scopeTreeInputPaths(
         scopePrefixRef.current,
-        buildFileExplorerTreeInputPaths(listed, inputFilters)
-      )
-    },
+        buildFileExplorerTreeInputPaths(getKnownFiles(), inputFilters)
+      ),
     [getKnownFiles]
   )
 
@@ -190,10 +149,17 @@ export function useFileExplorerTreeModel({
     }
     lastResetSignatureRef.current = null
     const created = createFileExplorerTree({
+      compactFolders,
+      getDirStatus: (treePath) => {
+        const relative = normalizeTreeRelativePath(treePath)
+        const prefix = scopePrefixRef.current
+        return getDirStatusRef.current(prefix ? `${prefix}/${relative}` : relative)
+      },
       onSelectionChange: (paths) => onSelectionChangeRef.current(paths),
       canRename: (item) => canRenameRef.current(item),
       onRename: (event) => onRenameRef.current(event),
       canDrag: (paths) => canDragRef.current(paths),
+      canDrop: (paths, directoryPath) => canDropRef.current(paths, directoryPath),
       onDropComplete: (event) => onDropCompleteRef.current(event)
     })
     modelRef.current = created
@@ -202,15 +168,15 @@ export function useFileExplorerTreeModel({
       modelRef.current = null
       created.cleanUp()
     }
-  }, [activeWorktreeId, treeRootPath])
+  }, [activeWorktreeId, treeRootPath, compactFolders])
 
   useFileTreeContentReset({
     model,
     activeWorktreeId,
     treeRootPath,
     contentVersion: useMemo(
-      () => [listing.listingVersion, nameFilterFiles, filters],
-      [listing.listingVersion, nameFilterFiles, filters]
+      () => [listing.listingVersion, filters],
+      [listing.listingVersion, filters]
     ),
     buildInputPaths: () => buildInputPaths(filters),
     lastResetSignatureRef
@@ -257,12 +223,15 @@ export function useFileExplorerTreeModel({
         return
       }
       const scoped = applyMutations(mutations)
+      if (activeWorktreeId && worktreePath) {
+        moveStoredExpandedDirs(activeWorktreeId, worktreePath, scoped)
+      }
       if (scoped.length > 0 && !applyModelMutations(scoped, filtersRef.current)) {
         lastResetSignatureRef.current = null
         refreshFileList()
       }
     },
-    [applyModelMutations, applyMutations, model, refreshFileList]
+    [activeWorktreeId, applyModelMutations, applyMutations, model, refreshFileList, worktreePath]
   )
 
   const openFolderLink = useCallback(
@@ -307,20 +276,30 @@ export function useFileExplorerTreeModel({
     activeRepoSupportsGit,
     showGitIgnoredFiles,
     ignoredSet,
-    scopePrefix
+    scopePrefix,
+    dirStatusVersion: listing.dirStatusVersion
+  })
+
+  useFileTreeLoadMore({
+    model,
+    scopePrefix,
+    listingVersion: listing.listingVersion,
+    getDirsWithMore: listing.getDirsWithMore,
+    loadMoreDir: listing.loadMoreDir
   })
 
   return {
     model,
     fileList: listing.fileList,
     ignoredSet,
-    nameFilterLoading: nameFilterEnabled && nameFilterList.loading,
+    startingWslDistro: listing.startingWslDistro,
     refreshFileList,
     refreshLoadedDirs: refresh,
     applyExternalFileMutations,
     getKnownFiles,
     isDirLoaded,
     loadDirs,
+    readOnInDir: listing.readOnInDir,
     openFolderLink
   }
 }

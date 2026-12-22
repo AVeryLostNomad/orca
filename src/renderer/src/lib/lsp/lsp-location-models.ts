@@ -1,5 +1,5 @@
 import type * as Monaco from 'monaco-editor'
-import { detectLanguage } from '@/lib/language-detect'
+import { detectLanguage } from '../../../../shared/editor-language/editor-language-detect'
 import type { LspWorkspaceSession } from './lsp-client'
 import { getLspBindingForUri } from './lsp-document-binding'
 import { pathFromLspUri } from './lsp-file-uri'

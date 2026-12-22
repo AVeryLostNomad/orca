@@ -1,4 +1,3 @@
-import { session } from 'electron'
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { CodeServerManager } from '../code-server/code-server-manager'
@@ -9,12 +8,11 @@ import type {
   DataStudioStatusEvent
 } from '../../shared/data-studio-types'
 import { setDataStudioPid } from '../code-server/code-server-process-registry'
-import { browserSessionRegistry } from '../browser/browser-session-registry'
 import {
-  clearBrowserSessionPartitionPolicies,
-  installBrowserSessionPartitionPolicies
-} from '../browser/browser-session-partition-policies'
-import { removeHostTree } from '../host-tree-removal'
+  admitEmbeddedWorkbenchPartition,
+  retireEmbeddedWorkbenchPartition
+} from '../window/security/embedded-workbench-partitions'
+import { removeHostTree } from '../filesystem/host-tree-removal'
 import {
   ensureDataStudioProfileDir,
   getDataStudioExtensionsDir,
@@ -42,17 +40,7 @@ const PENDING_DELETE_DIR_NAME = '.pending-delete'
 // CodeServerManager the editor uses — only the profile differs.
 class DataStudioRegistry {
   private readonly instances = new Map<string, CodeServerManager>()
-  private readonly createdPartitions = new Set<string>()
   private readonly listeners = new Set<(e: DataStudioStatusEvent) => void>()
-
-  constructor() {
-    // Fail-closed dynamic allowlist: will-attach-webview accepts a Data Studio
-    // partition only after this registry created its instance (and installed
-    // the partition's permission/download policies).
-    browserSessionRegistry.registerExtraAllowedPartitionChecker((partition) =>
-      this.createdPartitions.has(partition)
-    )
-  }
 
   onStatusChanged(cb: (e: DataStudioStatusEvent) => void): () => void {
     this.listeners.add(cb)
@@ -71,16 +59,6 @@ class DataStudioRegistry {
       return existing
     }
     ensureDataStudioProfileDir(repoId, repoPath)
-    const partition = getDataStudioPartition(repoId)
-    // Same permission/download hardening as browser sessions and the editor guest.
-    installBrowserSessionPartitionPolicies({
-      id: `datastudio:${hashRepoId(repoId)}`,
-      scope: 'isolated',
-      partition,
-      label: 'Data Studio',
-      source: null
-    })
-    this.createdPartitions.add(partition)
     const userDataDir = getDataStudioProfileUserDataDir(repoId)
     const extensionsDir = getDataStudioExtensionsDir()
     const profile: CodeServerProfile = {
@@ -123,16 +101,26 @@ class DataStudioRegistry {
     return manager
   }
 
+  private async admitPartition(repoId: string): Promise<string> {
+    const partition = getDataStudioPartition(repoId)
+    await admitEmbeddedWorkbenchPartition({
+      id: `datastudio:${hashRepoId(repoId)}`,
+      label: 'Data Studio',
+      partition
+    })
+    return partition
+  }
+
   async acquire(repoId: string, repoPath: string | null): Promise<DataStudioEnsureRunningResult> {
-    const manager = this.getOrCreateInstance(repoId, repoPath)
-    const { port } = await manager.acquire()
-    return { port, partition: getDataStudioPartition(repoId) }
+    const partition = await this.admitPartition(repoId)
+    const { port } = await this.getOrCreateInstance(repoId, repoPath).acquire()
+    return { port, partition }
   }
 
   async retry(repoId: string): Promise<DataStudioEnsureRunningResult> {
-    const manager = this.getOrCreateInstance(repoId, null)
-    const { port } = await manager.retry()
-    return { port, partition: getDataStudioPartition(repoId) }
+    const partition = await this.admitPartition(repoId)
+    const { port } = await this.getOrCreateInstance(repoId, null).retry()
+    return { port, partition }
   }
 
   release(repoId: string): void {
@@ -149,14 +137,6 @@ class DataStudioRegistry {
       status: resolveAdsServerEntry() ? 'stopped' : 'not-installed',
       port: null
     }
-  }
-
-  getPartitionForRepo(repoId: string): string {
-    return getDataStudioPartition(repoId)
-  }
-
-  isDataStudioPartition(partition: string): boolean {
-    return this.createdPartitions.has(partition)
   }
 
   // Kill stale servers from a prior Orca run across ALL repo profiles — a repo
@@ -237,13 +217,8 @@ class DataStudioRegistry {
       }
     }
 
-    const partition = getDataStudioPartition(repoId)
-    this.createdPartitions.delete(partition)
     try {
-      const sess = session.fromPartition(partition)
-      clearBrowserSessionPartitionPolicies(partition, sess)
-      await sess.clearStorageData()
-      await sess.clearCache()
+      await retireEmbeddedWorkbenchPartition(getDataStudioPartition(repoId))
     } catch {
       // Best effort — the partition is out of the allowlist regardless.
     }

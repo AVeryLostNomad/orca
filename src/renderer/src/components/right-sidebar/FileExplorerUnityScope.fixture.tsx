@@ -4,10 +4,10 @@ import type { FileTree } from '@pierre/trees'
 import { defineFixture } from '../../component-fixtures/component-fixture'
 import { getUnityExplorerScopeOptions } from '@/components/unity/unity-explorer-scope'
 import { createFileExplorerTree } from './create-file-explorer-tree'
-import { FILE_EXPLORER_FULL_ROOT } from './file-explorer-display-root'
+import { FILE_EXPLORER_FULL_ROOT } from '../../../../shared/file-listing/file-explorer-display-root'
 import { FILE_EXPLORER_TREE_HOST_STYLE } from './file-explorer-tree-theme'
 import { scopeTreeInputPaths } from './file-explorer-tree-scope'
-import { FileExplorerToolbar } from './FileExplorerToolbar'
+import { FileExplorerToolbar } from './file-explorer/panel/FileExplorerToolbar'
 import { FileExplorerUnityScopeSelect } from './FileExplorerUnityScopeSelect'
 import { resetFileTreePathsWithExpansion } from './use-file-tree-expansion-sync'
 
@@ -42,10 +42,13 @@ function ScopedTree({ scope }: { scope: string }): React.JSX.Element {
   const [model, setModel] = useState<FileTree | null>(null)
   useEffect(() => {
     const created = createFileExplorerTree({
+      compactFolders: true,
+      getDirStatus: () => null,
       onSelectionChange: () => {},
       canRename: () => false,
       onRename: () => {},
       canDrag: () => false,
+      canDrop: () => false,
       onDropComplete: () => {}
     })
     const prefix = scope === FILE_EXPLORER_FULL_ROOT ? '' : scope
@@ -83,14 +86,18 @@ function renderExplorer(projectRoots: string[], scope: string): React.JSX.Elemen
         repoName="PieceExploration"
         worktreePath={WORKSPACE}
         refresh={{ isRefreshing: false, showRefreshSpinner: false, handleRefresh: () => {} }}
-        canRefresh
         canCollapseAll
         onCollapseAll={() => {}}
         showGitIgnoredFilesToggle
         showGitIgnoredFiles
         onToggleGitIgnoredFiles={() => {}}
+        compactFolders
+        onCompactFoldersChange={() => {}}
         showDotfiles
         onToggleDotfiles={() => {}}
+        searchOpen={false}
+        hasActiveSearchFilters={false}
+        onToggleSearch={() => {}}
         scopeSelect={
           <FileExplorerUnityScopeSelect scope={{ options, choice: scope, selectScope: () => {} }} />
         }

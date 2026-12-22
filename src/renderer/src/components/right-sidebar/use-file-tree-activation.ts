@@ -1,25 +1,28 @@
-import { useCallback } from 'react'
+import { useCallback, useRef } from 'react'
 import type React from 'react'
 import { toast } from 'sonner'
-import { useAppStore } from '@/store'
-import { detectLanguage } from '@/lib/language-detect'
-import { basename } from '@/lib/path'
-import { runtimeTargetEnvironmentId } from '@/runtime/runtime-client-target'
-import { statUserOpenedPath, type UserOpenedPathStat } from '@/lib/user-opened-local-path'
-import type { RuntimeFileOperationArgs } from '@/runtime/runtime-file-client-types'
+import { useAppStore } from '@/store/index'
+import { appStoreActions } from '@/store/actions'
+import { detectLanguage } from '../../../../shared/editor-language/editor-language-detect'
+import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
+import {
+  statUserOpenedPath,
+  type UserOpenedPathStat
+} from '@/lib/files/access/user-opened-local-path'
+import type { RuntimeFileOperationArgs } from '@/runtime/files/runtime-file-client-types'
 import { translate } from '@/i18n/i18n'
-import type { FileExplorerOperationOwner } from './file-explorer-types'
+import {
+  fileExplorerOwnerReadOnly,
+  type FileExplorerOperationOwner,
+  type TreeNode
+} from './file-explorer/tree/file-explorer-types'
 import { getFileExplorerFolderLinks, isOutsideProjectEntry } from './file-explorer-folder-links'
 import {
   getFileExplorerOwnerUnresolvedMessage,
   requireMatchingFileExplorerOperationRoute
-} from './file-explorer-operation-owner'
-import {
-  normalizeTreeRelativePath,
-  toWorktreeRelativePath,
-  treePathToAbsolute
-} from './file-explorer-tree-relative-paths'
-import type { FileTreeModelLike } from './use-file-explorer-tree-model'
+} from './file-explorer/navigation/file-explorer-operation-owner'
+import { toWorktreeRelativePath } from './file-explorer-tree-relative-paths'
+import type { FileTreeModelLike } from './file-tree-model-like'
 import { asDirectoryHandle } from './use-file-tree-model-sync'
 
 export type FileTreeRowTarget = { relativePath: string; isFolder: boolean }
@@ -53,15 +56,19 @@ type UseFileTreeActivationParams = {
   model: FileTreeModelLike | null
   activeWorktreeId: string | null
   worktreePath: string | null
-  /** Directory tree paths are relative to; defaults to the worktree. */
-  treeRootPath?: string | null
+  /** Directory tree paths are relative to (the worktree, or its display scope). */
+  treeRootPath: string | null
   operationOwner: FileExplorerOperationOwner | undefined
+  /** Node for a tree-model path. */
+  buildNode: (treePath: string, isDirectory: boolean) => TreeNode | null
   openFolderLink: (relativePath: string) => Promise<boolean>
 }
 
-type UseFileTreeActivationResult = {
-  /** Opens a tree-model file row: a preview tab, or a symlinked folder expanded in place. */
-  activateFile: (treePath: string) => void
+export type FileTreeActivation = {
+  /** Opens a file as a preview tab, or expands a symlinked folder in place. */
+  openNode: (node: TreeNode) => void
+  /** Keeps the tab `openNode` just previewed, or opens a permanent one. */
+  pinNode: (node: TreeNode) => void
   handleClick: (event: React.MouseEvent<HTMLDivElement>) => void
   handleDoubleClick: (event: React.MouseEvent<HTMLDivElement>) => void
   handleKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => void
@@ -76,15 +83,15 @@ export function useFileTreeActivation({
   model,
   activeWorktreeId,
   worktreePath,
-  treeRootPath = worktreePath,
+  treeRootPath,
   operationOwner,
+  buildNode,
   openFolderLink
-}: UseFileTreeActivationParams): UseFileTreeActivationResult {
-  const openFile = useAppStore((s) => s.openFile)
-  const makePreviewFilePermanent = useAppStore((s) => s.makePreviewFilePermanent)
+}: UseFileTreeActivationParams): FileTreeActivation {
+  const lastOpenRef = useRef<{ worktreeId: string; path: string; fileId?: string } | null>(null)
 
   // Why: with an embedded VS Code tab open for this worktree, file activation
-  // hands off to that editor; Monaco stays the fallback if the handoff fails.
+  // hands off to that editor; Orca's editor stays the fallback if the handoff fails.
   const openInCodeServerTab = useCallback(
     async (absolutePath: string): Promise<boolean> => {
       const state = useAppStore.getState()
@@ -93,7 +100,7 @@ export function useFileTreeActivation({
       }
       const tab = (state.codeServerTabsByWorktree[activeWorktreeId] ?? [])[0]
       // Why: guard the preload surface — a stale preload (dev HMR) must fall
-      // back to Monaco instead of throwing away the click.
+      // back to Orca's editor instead of throwing away the click.
       if (!tab || typeof window.api.codeServer.openFile !== 'function') {
         return false
       }
@@ -110,75 +117,80 @@ export function useFileTreeActivation({
     [activeWorktreeId]
   )
 
-  const openFilePreview = useCallback(
-    (treePath: string, escapesWorktree = false) => {
-      if (!activeWorktreeId || !worktreePath || !treeRootPath) {
+  const openFileTab = useCallback(
+    async (node: TreeNode, preview: boolean, escapesWorktree: boolean): Promise<void> => {
+      if (!activeWorktreeId || !worktreePath) {
         return
       }
+      const nodeOwner = node.operationOwner ?? operationOwner
       let runtimeEnvironmentId: string | null
       try {
-        const route = requireMatchingFileExplorerOperationRoute(activeWorktreeId, operationOwner)
+        const route = requireMatchingFileExplorerOperationRoute(activeWorktreeId, nodeOwner)
         runtimeEnvironmentId = runtimeTargetEnvironmentId(route.target)
       } catch {
         toast.error(getFileExplorerOwnerUnresolvedMessage())
         return
       }
-      const absolutePath = treePathToAbsolute(treeRootPath, treePath)
-      const relative = toWorktreeRelativePath(absolutePath, worktreePath)
-      const language = detectLanguage(basename(normalizeTreeRelativePath(treePath)))
+      const opened: NonNullable<typeof lastOpenRef.current> = {
+        worktreeId: activeWorktreeId,
+        path: node.path
+      }
+      if (preview) {
+        lastOpenRef.current = opened
+      }
+      const language = detectLanguage(node.name)
+      // Why: markdown stays in Orca's own viewer even when a VS Code tab is open.
+      if (language !== 'markdown' && (await openInCodeServerTab(node.path))) {
+        return
+      }
       // Why: files reached through a link out of the project open by absolute path to keep user-named access.
       const outsideProject =
         escapesWorktree ||
-        isOutsideProjectEntry(getFileExplorerFolderLinks(activeWorktreeId, worktreePath), relative)
-      const openInMonaco = (): void => {
-        openFile(
-          {
-            filePath: absolutePath,
-            relativePath: outsideProject ? absolutePath : relative,
-            worktreeId: activeWorktreeId,
-            runtimeEnvironmentId: runtimeEnvironmentId ?? undefined,
-            language,
-            mode: 'edit'
-          },
-          {
-            preview: true,
-            // Why: activating an Explorer file is a focus handoff even if the
-            // rich editor finishes mounting after the row receives browser focus.
-            focusEditor: true,
-            // Why: explicit explorer opens must not inherit the active runtime;
-            // "no runtime owner" is encoded via fallback suppression.
-            suppressActiveRuntimeFallback: runtimeEnvironmentId === null
-          }
+        node.outsideProject === true ||
+        isOutsideProjectEntry(
+          getFileExplorerFolderLinks(activeWorktreeId, worktreePath),
+          node.relativePath
         )
-      }
-      // Why: markdown stays in Orca's own viewer even when a VS Code tab is open.
-      if (language === 'markdown') {
-        openInMonaco()
-        return
-      }
-      void openInCodeServerTab(absolutePath).then((opened) => {
-        if (!opened) {
-          openInMonaco()
+      opened.fileId = await appStoreActions.openFile(
+        {
+          filePath: node.path,
+          relativePath: outsideProject ? node.path : node.relativePath,
+          worktreeId: activeWorktreeId,
+          runtimeEnvironmentId: runtimeEnvironmentId ?? undefined,
+          ...(fileExplorerOwnerReadOnly(nodeOwner) ? { readOnly: true } : {}),
+          language,
+          mode: 'edit'
+        },
+        {
+          preview,
+          // Why: activating an Explorer file is a focus handoff even if the
+          // rich editor finishes mounting after the row receives browser focus.
+          focusEditor: true,
+          // Why: explicit explorer opens must not inherit the active runtime;
+          // "no runtime owner" is encoded via fallback suppression.
+          suppressActiveRuntimeFallback: runtimeEnvironmentId === null
         }
-      })
+      )
     },
-    [activeWorktreeId, openFile, openInCodeServerTab, operationOwner, treeRootPath, worktreePath]
+    [activeWorktreeId, openInCodeServerTab, operationOwner, worktreePath]
   )
 
-  const activateFile = useCallback(
-    (treePath: string) => {
-      if (!activeWorktreeId || !worktreePath || !treeRootPath) {
+  const activateNode = useCallback(
+    async (node: TreeNode, preview: boolean): Promise<void> => {
+      if (!activeWorktreeId || !worktreePath || !treeRootPath || node.isDirectory) {
         return
       }
-      const absolutePath = treePathToAbsolute(treeRootPath, treePath)
-      const relative = toWorktreeRelativePath(absolutePath, worktreePath)
-      if (!getFileExplorerFolderLinks(activeWorktreeId, worktreePath).symlinks.has(relative)) {
-        openFilePreview(treePath)
+      const links = getFileExplorerFolderLinks(activeWorktreeId, worktreePath)
+      if (!links.symlinks.has(node.relativePath)) {
+        await openFileTab(node, preview, false)
         return
       }
       let context: RuntimeFileOperationArgs
       try {
-        const route = requireMatchingFileExplorerOperationRoute(activeWorktreeId, operationOwner)
+        const route = requireMatchingFileExplorerOperationRoute(
+          activeWorktreeId,
+          node.operationOwner ?? operationOwner
+        )
         context = {
           target: route.target,
           worktreeId: activeWorktreeId,
@@ -190,33 +202,36 @@ export function useFileTreeActivation({
         return
       }
       // Why: resolve link targets only on explicit activation; they may be protected by macOS TCC.
-      void (async () => {
-        let target: UserOpenedPathStat | null = null
-        try {
-          target = await statUserOpenedPath(context, absolutePath)
-        } catch {
-          // Let the editor report an unresolved target instead of dead-ending the click.
-        }
-        if (!target?.isDirectory) {
-          openFilePreview(treePath, target?.escapesWorktree === true)
-          return
-        }
-        if (await openFolderLink(relative)) {
-          asDirectoryHandle(model?.getItem(normalizeTreeRelativePath(treePath)) ?? null)?.expand()
-          return
-        }
-        toast.error(
-          translate(
-            'auto.components.right.sidebar.useFileExplorerHandlers.32cd9fd991',
-            'Cannot open symlink target'
-          )
+      let target: UserOpenedPathStat | null = null
+      try {
+        target = await statUserOpenedPath(context, node.path)
+      } catch {
+        // Let the editor report an unresolved target instead of dead-ending the click.
+      }
+      if (!target?.isDirectory) {
+        await openFileTab(node, preview, target?.escapesWorktree === true)
+        return
+      }
+      if (!preview) {
+        return
+      }
+      if (await openFolderLink(node.relativePath)) {
+        asDirectoryHandle(
+          model?.getItem(toWorktreeRelativePath(node.path, treeRootPath)) ?? null
+        )?.expand()
+        return
+      }
+      toast.error(
+        translate(
+          'auto.components.right.sidebar.useFileExplorerHandlers.32cd9fd991',
+          'Cannot open symlink target'
         )
-      })()
+      )
     },
     [
       activeWorktreeId,
       model,
-      openFilePreview,
+      openFileTab,
       openFolderLink,
       operationOwner,
       treeRootPath,
@@ -224,28 +239,49 @@ export function useFileTreeActivation({
     ]
   )
 
-  const handleClick = useCallback(
-    (event: React.MouseEvent<HTMLDivElement>) => {
-      // Why: modifier clicks are selection gestures the library already owns.
-      if (event.ctrlKey || event.metaKey || event.shiftKey) {
-        return
-      }
-      const row = resolveFileTreeRowFromEvent(event.nativeEvent)
-      if (row && !row.isFolder) {
-        activateFile(row.relativePath)
+  const openNode = useCallback((node: TreeNode) => void activateNode(node, true), [activateNode])
+  const pinNode = useCallback(
+    (node: TreeNode) => {
+      const last = lastOpenRef.current
+      if (last?.worktreeId === activeWorktreeId && last.path === node.path && last.fileId) {
+        appStoreActions.makePreviewFilePermanent(last.fileId)
+      } else {
+        void activateNode(node, false)
       }
     },
-    [activateFile]
+    [activateNode, activeWorktreeId]
+  )
+
+  const nodeFromFileRowEvent = useCallback(
+    (event: React.MouseEvent<HTMLDivElement>): TreeNode | null => {
+      // Why: modifier clicks are selection gestures the library already owns.
+      if (event.ctrlKey || event.metaKey || event.shiftKey) {
+        return null
+      }
+      const row = resolveFileTreeRowFromEvent(event.nativeEvent)
+      return row && !row.isFolder ? buildNode(row.relativePath, false) : null
+    },
+    [buildNode]
+  )
+
+  const handleClick = useCallback(
+    (event: React.MouseEvent<HTMLDivElement>) => {
+      const node = nodeFromFileRowEvent(event)
+      if (node) {
+        openNode(node)
+      }
+    },
+    [nodeFromFileRowEvent, openNode]
   )
 
   const handleDoubleClick = useCallback(
     (event: React.MouseEvent<HTMLDivElement>) => {
-      const row = resolveFileTreeRowFromEvent(event.nativeEvent)
-      if (row && !row.isFolder && treeRootPath) {
-        makePreviewFilePermanent(treePathToAbsolute(treeRootPath, row.relativePath))
+      const node = nodeFromFileRowEvent(event)
+      if (node) {
+        pinNode(node)
       }
     },
-    [makePreviewFilePermanent, treeRootPath]
+    [nodeFromFileRowEvent, pinNode]
   )
 
   // Why: Space activates the focused row; Enter is the rename key (old
@@ -256,22 +292,27 @@ export function useFileTreeActivation({
         return
       }
       // Why: typing spaces into the inline rename input must not open files.
-      const composedTarget = event.nativeEvent.composedPath()[0]
-      if (composedTarget instanceof HTMLInputElement) {
+      if (event.nativeEvent.composedPath()[0] instanceof HTMLInputElement) {
         return
       }
       const focusedPath = model.getFocusedPath()
-      if (!focusedPath) {
+      const item = focusedPath ? model.getItem(focusedPath) : null
+      if (!focusedPath || !item) {
         return
       }
-      const item = model.getItem(focusedPath)
-      if (item && !item.isDirectory()) {
-        event.preventDefault()
-        activateFile(focusedPath)
+      event.preventDefault()
+      const directory = asDirectoryHandle(item)
+      if (directory) {
+        directory.toggle()
+        return
+      }
+      const node = buildNode(focusedPath, false)
+      if (node) {
+        openNode(node)
       }
     },
-    [activateFile, model]
+    [buildNode, model, openNode]
   )
 
-  return { activateFile, handleClick, handleDoubleClick, handleKeyDown }
+  return { openNode, pinNode, handleClick, handleDoubleClick, handleKeyDown }
 }

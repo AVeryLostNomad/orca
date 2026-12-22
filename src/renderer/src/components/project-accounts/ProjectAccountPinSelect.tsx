@@ -1,4 +1,5 @@
 import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import type { ResolvedProjectAccountPin } from '../../../../shared/project-account-pin-types'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select'
 import { labelForAccountPin, type ProjectAccountOption } from './project-account-options'
@@ -39,6 +40,7 @@ export function ProjectAccountPinSelect({
   onChange: (value: string | null) => void
   ariaLabel: string
 }): React.JSX.Element {
+  const t = useTranslate()
   const isListed = !value || options.some((option) => option.value === value)
   return (
     <Select
@@ -58,13 +60,9 @@ export function ProjectAccountPinSelect({
         {value && !isListed ? (
           // Keep a removed account visible so the user can see and clear the stale pin.
           <SelectItem value={value}>
-            {translate(
-              'auto.components.projectAccounts.unavailableOption',
-              '{{ref}} (unavailable)',
-              {
-                ref: value
-              }
-            )}
+            {t('auto.components.projectAccounts.unavailableOption', '{{ref}} (unavailable)', {
+              ref: value
+            })}
           </SelectItem>
         ) : null}
       </SelectContent>

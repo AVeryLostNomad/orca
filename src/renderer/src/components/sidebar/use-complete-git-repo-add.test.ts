@@ -3,10 +3,7 @@ import type * as ReactModule from 'react'
 
 const mocks = vi.hoisted(() => ({
   finishProjectAddWithDefaultCheckout: vi.fn(),
-  state: {
-    worktreesByRepo: {} as Record<string, never[]>,
-    setHideDefaultBranchWorkspace: vi.fn()
-  }
+  state: { worktreesByRepo: {} as Record<string, never[]> }
 }))
 
 vi.mock('react', async (importOriginal) => {
@@ -18,17 +15,17 @@ vi.mock('react', async (importOriginal) => {
   }
 })
 
-vi.mock('@/store', () => ({
+vi.mock('@/store/index', () => ({
   useAppStore: { getState: () => mocks.state }
 }))
 
-vi.mock('@/lib/telemetry', () => ({ track: vi.fn() }))
+vi.mock('@/diagnostics/telemetry/telemetry', () => ({ track: vi.fn() }))
 
-vi.mock('./project-added-default-checkout', () => ({
+vi.mock('./project-admission/completion/project-added-default-checkout', () => ({
   finishProjectAddWithDefaultCheckout: mocks.finishProjectAddWithDefaultCheckout
 }))
 
-import { useCompleteGitRepoAdd } from './use-complete-git-repo-add'
+import { useCompleteGitRepoAdd } from './project-admission/completion/use-complete-git-repo-add'
 
 describe('useCompleteGitRepoAdd', () => {
   beforeEach(() => {
@@ -52,8 +49,7 @@ describe('useCompleteGitRepoAdd', () => {
       repoId: 'repo-1',
       source: 'create_project',
       executionHostId: undefined,
-      closeModal: closeModalForNavigation,
-      setHideDefaultBranchWorkspace: mocks.state.setHideDefaultBranchWorkspace
+      closeModal: closeModalForNavigation
     })
   })
 

@@ -6,10 +6,10 @@
  * Detection reads the real machine's editor dirs, so the modal legitimately
  * shows either detected editors or the empty state — the spec accepts both.
  */
-import type { Page } from '@stablyai/playwright-test'
-import { test, expect } from './helpers/orca-app'
-import { getStoreState, waitForSessionReady } from './helpers/store'
-import type { Repo } from '../../src/shared/repo-types'
+import { expect, type Page } from '@stablyai/playwright-test'
+import { test } from './desktop/electron-fixtures/orca-app'
+import { getStoreState, waitForSessionReady } from './desktop/renderer-probes/store'
+import type { Repo } from '../../src/shared/repository/repo-types'
 
 async function openRepoSettings(page: Page, repoId: string): Promise<void> {
   await page.evaluate((repoId) => {
@@ -41,6 +41,7 @@ test.describe('Code-server editor config import', () => {
     expect(initialState.promptDismissed).toBe(false)
 
     const repoSection = orcaPage.locator(`[data-settings-section="repo-${repo.id}"]`)
+    await repoSection.getByRole('button', { name: /^Worktrees & files/ }).click()
     await repoSection.getByRole('button', { name: 'Import from VS Code / Cursor…' }).click()
 
     const dialog = orcaPage.getByRole('dialog', { name: 'Use Your Editor Settings' })

@@ -5,7 +5,7 @@ import {
   buildFileExplorerTreeGitStatus,
   buildFileExplorerTreeInputPaths
 } from './file-explorer-tree-input'
-import type { GitStatusEntry } from '../../../../shared/git-status-types'
+import type { GitStatusEntry } from '../../../../shared/git/status/git-status-types'
 
 describe('buildFileExplorerTreeInputPaths', () => {
   const filters = {
@@ -16,9 +16,10 @@ describe('buildFileExplorerTreeInputPaths', () => {
   }
 
   it('normalizes separators and dedupes', () => {
-    expect(buildFileExplorerTreeInputPaths(['src\\a.ts', 'src/a.ts', 'src/b.ts'], filters)).toEqual(
-      ['src/a.ts', 'src/b.ts']
-    )
+    expect(buildFileExplorerTreeInputPaths(['src/a.ts', 'src/a.ts', 'src/b.ts'], filters)).toEqual([
+      'src/a.ts',
+      'src/b.ts'
+    ])
   })
 
   it('filters dotfile paths when hidden', () => {

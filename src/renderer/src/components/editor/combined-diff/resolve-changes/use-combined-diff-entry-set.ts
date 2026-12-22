@@ -1,10 +1,11 @@
 import React from 'react'
-import type { OpenFile } from '@/store/slices/editor'
-import type { GitBranchChangeEntry } from '../../../../../../shared/git-diff-compare-types'
-import type { GitStatusEntry } from '../../../../../../shared/git-status-types'
-import type { DiffSection } from '../../diff-section-types'
+import type { OpenFile } from '@/store/slices/editor/types/open-file'
+import type { GitBranchChangeEntry } from '../../../../../../shared/git/diff/git-diff-compare-types'
+import type { GitStatusEntry } from '../../../../../../shared/git/status/git-status-types'
+import { isEditableDiffSection, type DiffSection } from '../../diff/sections/diff-section-types'
 import type { CombinedDiffFileTreeMode } from './combined-diff-section-identity'
 import {
+  appendMissingUncommittedEntries,
   getCombinedBranchEntries,
   getCombinedUncommittedEntries,
   resolveCombinedUncommittedSnapshotEntries,
@@ -31,18 +32,22 @@ export type CombinedDiffEntrySet = {
   shouldAutoReloadFromGitStatus: boolean
   treeMode: CombinedDiffFileTreeMode
   uncommittedEntries: GitStatusEntry[]
+  /** Relative paths whose working document holds text that is not on disk yet. */
+  unsavedPaths: ReadonlySet<string>
 }
 
 export function useCombinedDiffEntrySet({
   file,
   gitStatusEntries,
   liveBranchEntries,
-  sectionsRef
+  sectionsRef,
+  unsavedPaths
 }: {
   file: OpenFile
   gitStatusEntries: GitStatusEntry[]
   liveBranchEntries: GitBranchChangeEntry[]
   sectionsRef: React.RefObject<DiffSection[]>
+  unsavedPaths: ReadonlySet<string>
 }): CombinedDiffEntrySet {
   const isBranchMode = file.diffSource === 'combined-branch'
   const isCommitMode = file.diffSource === 'combined-commit'
@@ -58,17 +63,17 @@ export function useCombinedDiffEntrySet({
     () => file.uncommittedEntriesSnapshot?.filter((e) => e.conflictStatus !== 'unresolved'),
     [file.uncommittedEntriesSnapshot]
   )
-  const uncommittedEntries = React.useMemo(() => {
-    if (!snapshotEntries) {
-      return getCombinedUncommittedEntries(gitStatusEntries, file.combinedAreaFilter)
-    }
-    // Consult current load state only when Git status changes; row loads must not rebuild the snapshot list.
-    return resolveCombinedUncommittedSnapshotEntries(
-      snapshotEntries,
-      gitStatusEntries,
-      getRetainedResolvedSnapshotEntries(sectionsRef.current)
-    )
-  }, [snapshotEntries, gitStatusEntries, file.combinedAreaFilter, sectionsRef])
+  // Consult current load state only when Git status changes; row loads must not rebuild the snapshot list.
+  const uncommittedEntries = React.useMemo(
+    () =>
+      resolveUncommittedEntries(sectionsRef.current, {
+        areaFilter: file.combinedAreaFilter,
+        gitStatusEntries,
+        snapshotEntries,
+        unsavedPaths
+      }),
+    [snapshotEntries, gitStatusEntries, file.combinedAreaFilter, sectionsRef, unsavedPaths]
+  )
   const branchEntries = React.useMemo<GitBranchChangeEntry[]>(() => {
     return getCombinedBranchEntries(file.branchEntriesSnapshot, liveBranchEntries)
   }, [file.branchEntriesSnapshot, liveBranchEntries])
@@ -163,6 +168,45 @@ export function useCombinedDiffEntrySet({
     renderableBranchEntries,
     shouldAutoReloadFromGitStatus,
     treeMode,
-    uncommittedEntries
+    uncommittedEntries,
+    unsavedPaths
   }
+}
+
+// Staging or committing a file must not take its row, the only editor for its unsaved edits, off the list.
+function resolveUncommittedEntries(
+  liveSections: readonly DiffSection[],
+  {
+    areaFilter,
+    gitStatusEntries,
+    snapshotEntries,
+    unsavedPaths
+  }: {
+    areaFilter: OpenFile['combinedAreaFilter']
+    gitStatusEntries: GitStatusEntry[]
+    snapshotEntries: GitStatusEntry[] | undefined
+    unsavedPaths: ReadonlySet<string>
+  }
+): GitStatusEntry[] {
+  const unlistedPaths = new Set(unsavedPaths)
+  if (unlistedPaths.size > 0) {
+    for (const entry of gitStatusEntries) {
+      if (isEditableDiffSection(entry)) {
+        unlistedPaths.delete(entry.path)
+      }
+    }
+  }
+  const unlistedEntries = [...unlistedPaths].map<GitStatusEntry>((path) => ({
+    path,
+    status: 'modified',
+    area: 'unstaged'
+  }))
+  const resolved = snapshotEntries
+    ? resolveCombinedUncommittedSnapshotEntries(
+        snapshotEntries,
+        unlistedEntries.length > 0 ? [...gitStatusEntries, ...unlistedEntries] : gitStatusEntries,
+        getRetainedResolvedSnapshotEntries(liveSections)
+      )
+    : getCombinedUncommittedEntries(gitStatusEntries, areaFilter)
+  return appendMissingUncommittedEntries(resolved, unlistedEntries)
 }

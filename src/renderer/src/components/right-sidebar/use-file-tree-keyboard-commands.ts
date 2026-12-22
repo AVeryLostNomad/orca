@@ -1,22 +1,16 @@
 import { useCallback } from 'react'
 import type React from 'react'
-import { toast } from 'sonner'
-import { useAppStore } from '@/store'
-import { getShortcutPlatform } from '@/lib/shortcut-platform'
-import { keybindingMatchesAction } from '../../../../shared/keybindings'
-import { translate } from '@/i18n/i18n'
-import {
-  fileExplorerHasRedo,
-  fileExplorerHasUndo,
-  redoFileExplorer,
-  undoFileExplorer
-} from './fileExplorerUndoRedo'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
+import { keybindingMatchesAction } from '../../../../shared/keybindings/matching'
 import { dirname } from '@/lib/path'
-import { shouldShowPasteAction } from './file-explorer-row-action-visibility'
+import { shouldShowPasteAction } from './file-explorer/panel/file-explorer-row-action-visibility'
 import { normalizeTreeRelativePath } from './file-explorer-tree-relative-paths'
-import type { TreeNode } from './file-explorer-types'
-import type { FileTreeModelLike } from './use-file-explorer-tree-model'
+import type { TreeNode } from './file-explorer/tree/file-explorer-types'
+import type { FileTreeModelLike } from './file-tree-model-like'
 import type { FileTreeNodeCommands } from './use-file-tree-node-commands'
+
+const ARROW_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'])
 
 type UseFileTreeKeyboardCommandsParams = {
   model: FileTreeModelLike | null
@@ -34,88 +28,93 @@ function isComposedEditableTarget(event: React.KeyboardEvent): boolean {
   )
 }
 
+/** Row index a Home/End/Page key moves to; null for other keys. */
+function getJumpTargetIndex(key: string, currentIndex: number, count: number): number | null {
+  const last = count - 1
+  const page = Math.max(1, Math.floor(count / 10))
+  switch (key) {
+    case 'Home':
+      return 0
+    case 'End':
+      return last
+    case 'PageUp':
+      return Math.max(0, currentIndex - page)
+    case 'PageDown':
+      return Math.min(last, currentIndex + page)
+    default:
+      return null
+  }
+}
+
 /**
- * Explorer command shortcuts on the tree wrapper: rename (Enter), delete,
- * paste, copy-path chords, and explorer undo/redo. Arrow-key navigation stays
- * native to @pierre/trees.
+ * Explorer command shortcuts on the tree wrapper: rename (Enter), delete, paste, copy-path chords
+ * and Home/End/Page jumps. Arrow-key focus stays native to @pierre/trees.
  */
 export function useFileTreeKeyboardCommands({
   model,
   commands,
   isRenameActive
 }: UseFileTreeKeyboardCommandsParams): (event: React.KeyboardEvent<HTMLDivElement>) => void {
-  const keybindings = useAppStore((s) => s.keybindings)
+  const keybindings = useAppStoreKey('keybindings')
 
   return useCallback(
     (event: React.KeyboardEvent<HTMLDivElement>) => {
       if (!model || isRenameActive() || isComposedEditableTarget(event)) {
         return
       }
-      const platform = getShortcutPlatform()
       const nativeEvent = event.nativeEvent
+      const unmodified = !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey
 
-      const wantUndo =
-        keybindingMatchesAction('fileExplorer.undo', nativeEvent, platform, keybindings) &&
-        fileExplorerHasUndo()
-      const wantRedo =
-        keybindingMatchesAction('fileExplorer.redo', nativeEvent, platform, keybindings) &&
-        fileExplorerHasRedo()
-      if (wantUndo || wantRedo) {
+      if (unmodified && ARROW_KEYS.has(event.key)) {
+        selectFocusedRow(model)
+        return
+      }
+      const rowCount = model.getVisibleCount()
+      const jumpIndex =
+        unmodified && rowCount > 0
+          ? getJumpTargetIndex(event.key, Math.max(0, model.getFocusedIndex()), rowCount)
+          : null
+      if (jumpIndex !== null) {
         event.preventDefault()
-        const run = wantRedo ? redoFileExplorer() : undoFileExplorer()
-        void run.catch((err: unknown) => {
-          toast.error(
-            err instanceof Error
-              ? err.message
-              : translate(
-                  'auto.components.right.sidebar.useFileExplorerKeys.8adb953095',
-                  'Operation failed'
-                )
-          )
-        })
+        const path = model.getVisibleRows(jumpIndex, jumpIndex)[0]?.path
+        if (path) {
+          model.scrollToPath(path, { focus: true, offset: 'nearest' })
+          selectFocusedRow(model)
+        }
         return
       }
 
-      const buildFocusedNode = (): TreeNode | null => {
-        const focusedPath = model.getFocusedPath()
-        if (!focusedPath) {
-          return null
-        }
-        const relative = normalizeTreeRelativePath(focusedPath)
-        const item = model.getItem(relative)
-        return item ? commands.buildNode(relative, item.isDirectory()) : null
-      }
+      const focusedPath = model.getFocusedPath()
+      const focusedItem = focusedPath ? model.getItem(focusedPath) : null
+      const focusedNode: TreeNode | null =
+        focusedPath && focusedItem
+          ? commands.buildNode(focusedPath, focusedItem.isDirectory())
+          : null
 
-      if (
-        event.key === 'Enter' &&
-        !event.metaKey &&
-        !event.ctrlKey &&
-        !event.altKey &&
-        !event.shiftKey
-      ) {
-        const node = buildFocusedNode()
-        if (node) {
+      if (event.key === 'Enter' && unmodified) {
+        if (focusedNode) {
           event.preventDefault()
-          commands.handleStartRename(node)
+          commands.handleStartRename(focusedNode)
         }
         return
       }
 
-      if (keybindingMatchesAction('fileExplorer.delete', nativeEvent, platform, keybindings)) {
-        const node = buildFocusedNode() ?? buildFirstSelectedNode(model, commands)
-        if (node) {
+      const platform = getShortcutPlatform()
+      const matches = (action: Parameters<typeof keybindingMatchesAction>[0]): boolean =>
+        keybindingMatchesAction(action, nativeEvent, platform, keybindings)
+
+      if (matches('fileExplorer.delete')) {
+        const nodes = commands.getCommandNodes(focusedNode)
+        if (nodes.length > 0) {
           event.preventDefault()
-          commands.handleContextMenuDelete(node)
+          commands.requestDeleteAll(nodes)
         }
         return
       }
 
-      if (
-        shouldShowPasteAction() &&
-        keybindingMatchesAction('fileExplorer.paste', nativeEvent, platform, keybindings)
-      ) {
+      if (shouldShowPasteAction() && matches('fileExplorer.paste')) {
         // Paste lands in the focused folder, beside the focused file, or at the root.
-        const node = buildFocusedNode() ?? buildFirstSelectedNode(model, commands)
+        const node = focusedNode ?? commands.getCommandNodes(null)[0]
         const targetDir =
           node && !node.isDirectory ? dirname(node.path) : (node ?? commands.rootNode)?.path
         if (targetDir) {
@@ -125,23 +124,16 @@ export function useFileTreeKeyboardCommands({
         return
       }
 
-      const wantsCopyRelativePath = keybindingMatchesAction(
-        'fileExplorer.copyRelativePath',
-        nativeEvent,
-        platform,
-        keybindings
-      )
-      const wantsCopyPath = keybindingMatchesAction(
-        'fileExplorer.copyPath',
-        nativeEvent,
-        platform,
-        keybindings
-      )
-      if (wantsCopyRelativePath || wantsCopyPath) {
-        const node = buildFocusedNode() ?? buildFirstSelectedNode(model, commands)
-        if (node) {
+      const pathKind = matches('fileExplorer.copyRelativePath')
+        ? 'relative'
+        : matches('fileExplorer.copyPath')
+          ? 'absolute'
+          : null
+      if (pathKind) {
+        const nodes = commands.getCommandNodes(focusedNode)
+        if (nodes.length > 0) {
           event.preventDefault()
-          commands.copyPathsForNode(node, wantsCopyRelativePath ? 'relative' : 'absolute')
+          commands.copyPaths(nodes, pathKind)
         }
       }
     },
@@ -149,17 +141,20 @@ export function useFileTreeKeyboardCommands({
   )
 }
 
-function buildFirstSelectedNode(
-  model: FileTreeModelLike,
-  commands: FileTreeNodeCommands
-): TreeNode | null {
+/** Why: the library moves focus alone, which would leave commands acting on the row left behind. */
+function selectFocusedRow(model: FileTreeModelLike): void {
+  const focusedPath = model.getFocusedPath()
+  if (!focusedPath) {
+    return
+  }
+  const focused = normalizeTreeRelativePath(focusedPath)
   for (const selected of model.getSelectedPaths()) {
-    const relative = normalizeTreeRelativePath(selected)
-    const item = model.getItem(relative)
-    const node = item ? commands.buildNode(relative, item.isDirectory()) : null
-    if (node) {
-      return node
+    if (normalizeTreeRelativePath(selected) !== focused) {
+      model.getItem(selected)?.deselect()
     }
   }
-  return null
+  const item = model.getItem(focusedPath)
+  if (item && !item.isSelected()) {
+    item.select()
+  }
 }

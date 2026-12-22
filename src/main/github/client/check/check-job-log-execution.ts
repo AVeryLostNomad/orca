@@ -1,7 +1,7 @@
-import { normalizeGhAccountBinding } from '../../../../shared/github/account-binding'
-import { parseWslPath } from '../../../wsl'
-import { githubReadExecutionScope } from '../../github-read-execution-scope'
-import type { GitHubApiRepository } from '../../github-api-repository'
+import { normalizeGhAccountBinding } from '../../../../shared/github/accounts/account-binding'
+import { parseWslPath } from '../../../wsl/filesystem/unc-path-access'
+import { codeHostReadExecutionScope as githubReadExecutionScope } from '../../../source-control/code-host-read-execution-scope'
+import type { GitHubRepositoryIdentity as GitHubApiRepository } from '../../../../shared/github/repositories/repository-identity'
 import type { GhExecOptions } from '../github-exec-scope'
 
 function reusableHost(host: string): 'cloud' | 'enterprise' | null {
@@ -50,7 +50,7 @@ export function snapshotCheckJobLogExecution(
     family === 'cloud'
       ? env.GH_TOKEN || env.GITHUB_TOKEN
       : env.GH_ENTERPRISE_TOKEN || env.GITHUB_ENTERPRISE_TOKEN
-  if (!native || !family || (options.ghAccount ? !bound : !token)) {
+  if (!native || !family || options.patAccountRef || (options.ghAccount ? !bound : !token)) {
     return { ghOptions, executionScope: null }
   }
   const projection = {

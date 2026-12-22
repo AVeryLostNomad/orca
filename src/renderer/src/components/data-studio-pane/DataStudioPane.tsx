@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Database, Loader2 } from 'lucide-react'
 import { useAppStore } from '../../store'
+import { useAppStoreEntry } from '@/store/use-app-store-keys'
+import { appStoreActions } from '@/store/actions'
 import type { DataStudioStatusEvent } from '../../../../shared/data-studio-types'
 import {
   buildDataStudioUrl,
@@ -8,6 +10,7 @@ import {
   ensureDataStudioWebview
 } from './data-studio-webview'
 import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 
 type Props = {
   dataStudioTabId: string
@@ -15,11 +18,11 @@ type Props = {
 }
 
 export default function DataStudioPane({ dataStudioTabId, worktreeId }: Props): React.JSX.Element {
+  const t = useTranslate()
   const containerRef = useRef<HTMLDivElement | null>(null)
-  const tab = useAppStore((s) =>
-    (s.dataStudioTabsByWorktree[worktreeId] ?? []).find((t) => t.id === dataStudioTabId)
+  const tab = useAppStoreEntry('dataStudioTabsByWorktree', worktreeId, (tabs) =>
+    tabs?.find((tab) => tab.id === dataStudioTabId)
   )
-  const setDataStudioStatus = useAppStore((s) => s.setDataStudioStatus)
   const repoId = tab?.repoId ?? null
   const [status, setStatus] = useState<DataStudioStatusEvent>({
     repoId: repoId ?? '',
@@ -40,13 +43,13 @@ export default function DataStudioPane({ dataStudioTabId, worktreeId }: Props): 
       return
     }
     const unsubscribe = window.api.dataStudio.onStatusChanged((event) => {
-      setDataStudioStatus(event)
+      appStoreActions.setDataStudioStatus(event)
       if (event.repoId === repoId) {
         setStatus(event)
       }
     })
     return unsubscribe
-  }, [repoId, setDataStudioStatus])
+  }, [repoId])
 
   // Acquire on mount, release on unmount (refcount drives the per-repo server lifetime).
   useEffect(() => {
@@ -153,7 +156,7 @@ export default function DataStudioPane({ dataStudioTabId, worktreeId }: Props): 
           {status.status === 'installing' ? (
             <div className="flex w-48 flex-col items-center gap-2">
               <span className="text-sm">
-                {translate(
+                {t(
                   'auto.components.data.studio.pane.DataStudioPane.160f61c356',
                   'Installing Data Studio…'
                 )}{' '}
@@ -165,20 +168,20 @@ export default function DataStudioPane({ dataStudioTabId, worktreeId }: Props): 
               <Database className="size-8" />
               <span>
                 {status.error ??
-                  translate(
+                  t(
                     'auto.components.data.studio.pane.DataStudioPane.9c7b7b091e',
                     'Something went wrong.'
                   )}
               </span>
               <button className="underline" onClick={retry}>
-                {translate('auto.components.data.studio.pane.DataStudioPane.73e18cb54e', 'Retry')}
+                {t('auto.components.data.studio.pane.DataStudioPane.73e18cb54e', 'Retry')}
               </button>
             </div>
           ) : (
             <div className="flex items-center gap-2">
               <Loader2 className="size-4 animate-spin" />
               <span className="text-sm">
-                {translate(
+                {t(
                   'auto.components.data.studio.pane.DataStudioPane.daf4265008',
                   'Starting Data Studio…'
                 )}

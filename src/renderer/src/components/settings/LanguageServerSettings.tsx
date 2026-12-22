@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import type { GlobalSettings } from '../../../../shared/global-settings-types'
+import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import type { LspServerStateSnapshot } from '../../../../shared/lsp-types'
 import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '../ui/button'
 import { Switch } from '../ui/switch'
-import { SearchableSetting } from './SearchableSetting'
-import { SettingsSwitchRow } from './SettingsFormControls'
+import { SearchableSetting } from './section-layout/SearchableSetting'
+import { SettingsSwitchRow } from './form-controls/SettingsFormControls'
 
 type LanguageServerSettingsProps = {
   settings: GlobalSettings
@@ -57,6 +58,7 @@ export function LanguageServerSettings({
   settings,
   updateSettings
 }: LanguageServerSettingsProps): React.JSX.Element {
+  const t = useTranslate()
   const [servers, setServers] = useState<LspServerStateSnapshot[]>([])
   const lspEnabled = settings.lspEnabled === true
   const disabledServers = settings.lspDisabledServers ?? []
@@ -94,11 +96,11 @@ export function LanguageServerSettings({
     updateSettings({ lspDisabledServers: next })
   }
 
-  const title = translate(
+  const title = t(
     'auto.components.settings.LanguageServerSettings.title',
     'Code Intelligence (Language Servers)'
   )
-  const description = translate(
+  const description = t(
     'auto.components.settings.LanguageServerSettings.description',
     'Rich intellisense in the file editor: completions, diagnostics, go-to-definition and more. Servers download automatically the first time a matching file opens.'
   )
@@ -128,7 +130,7 @@ export function LanguageServerSettings({
                   <div className="truncate text-[11px] text-muted-foreground">
                     {server.languageIds.join(', ')} · {installStateLabel(server)}
                     {server.serverId === 'csharp'
-                      ? ` · ${translate(
+                      ? ` · ${t(
                           'auto.components.settings.LanguageServerSettings.unityOnly',
                           'Starts only in Unity projects'
                         )}`
@@ -146,7 +148,7 @@ export function LanguageServerSettings({
                         .then(setServers)
                     }}
                   >
-                    {translate('auto.components.settings.LanguageServerSettings.retry', 'Retry')}
+                    {t('auto.components.settings.LanguageServerSettings.retry', 'Retry')}
                   </Button>
                 ) : null}
                 <Switch

@@ -1,17 +1,17 @@
 import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import type { Page } from '@stablyai/playwright-test'
-import { test, expect } from './helpers/orca-app'
+import { expect, type Page } from '@stablyai/playwright-test'
+import { test } from './desktop/electron-fixtures/orca-app'
 import {
   cleanupGoldenWorktree,
   createGoldenWorktree,
   GOLDEN_CHANGED_PATH,
   openGoldenSourceControl,
   seedGoldenSourceEdit
-} from './helpers/golden-source-control'
-import { waitForSessionReady } from './helpers/store'
-import { forwardRendererConsole } from './helpers/renderer-console-forwarding'
+} from './golden-journeys/golden-source-control'
+import { waitForSessionReady } from './desktop/renderer-probes/store'
+import { forwardRendererConsole } from './desktop/renderer-probes/renderer-console-forwarding'
 import {
   LIVE_DIFF_WHITESPACE_FIXTURES,
   LIVE_GUTTER_BASELINE,
@@ -23,17 +23,20 @@ import {
   PIERRE_CONTEXT_FIXTURE,
   seedLiveDiffGutterFixtures,
   seedLiveDiffWhitespaceFixtures
-} from './helpers/editor-live-diff-fixtures'
+} from './editor/live-diff/editor-live-diff-fixtures'
 import { runProcess } from '@orca/process-host'
-import { exerciseLiveDiffLsp, seedLiveDiffLspFixtures } from './helpers/editor-live-diff-lsp'
+import {
+  exerciseLiveDiffLsp,
+  seedLiveDiffLspFixtures
+} from './editor/live-diff/editor-live-diff-lsp'
 import {
   exerciseLiveDiffNavigation,
   seedLiveDiffNavigationFixtures
-} from './helpers/editor-live-diff-navigation'
+} from './editor/live-diff/editor-live-diff-navigation'
 import {
   exerciseLiveDiffLifetime,
   seedLiveDiffLifetimeFixtures
-} from './helpers/editor-live-diff-lifetime'
+} from './editor/live-diff/editor-live-diff-lifetime'
 
 type GutterCounts = {
   added: number
@@ -324,30 +327,22 @@ test('@golden keeps raw text, copy, and expanded context in semantic Pierre snap
     contentType: 'image/png'
   })
 
-  const previousClipboard = await electronApp.evaluate(({ clipboard }) =>
-    clipboard
-      .availableFormats()
-      .map((format) => ({ format, bytes: Array.from(clipboard.readBuffer(format)) }))
-  )
+  const previousClipboard = await electronApp.evaluate(({ clipboard }) => clipboard.readText())
   try {
     await orcaPage.getByRole('button', { name: 'Copy file contents', exact: true }).click()
     await expect
       .poll(() =>
         electronApp.evaluate(
-          ({ clipboard }, expected) => clipboard.readText() === expected,
+          async ({ clipboard }, expected) => (await clipboard.readText()) === expected,
           PIERRE_CONTEXT_FIXTURE.modified
         )
       )
       .toBe(true)
   } finally {
     await electronApp.evaluate(
-      ({ clipboard }, { previousClipboard, expected }) => {
-        if (clipboard.readText() !== expected) {
-          return
-        }
-        clipboard.clear()
-        for (const entry of previousClipboard) {
-          clipboard.writeBuffer(entry.format, Buffer.from(entry.bytes))
+      async ({ clipboard }, { previousClipboard, expected }) => {
+        if ((await clipboard.readText()) === expected) {
+          await clipboard.writeText(previousClipboard)
         }
       },
       { previousClipboard, expected: PIERRE_CONTEXT_FIXTURE.modified }
@@ -612,13 +607,14 @@ test('@golden does not show all-green Git gutters for a real plain-folder editor
       if (!group) {
         throw new Error('Could not create plain-folder project group')
       }
-      const workspace = await state.createFolderWorkspace(
+      const created = await state.createFolderWorkspace(
         { projectGroupId: group.id, name: 'Plain folder gutter', folderPath },
         { runtimeEnvironmentId: null }
       )
-      if (!workspace) {
+      if (!created) {
         throw new Error('Could not create plain-folder workspace')
       }
+      const workspace = created.folderWorkspace
       state.setActiveFolderWorkspace(workspace.id)
       await state.updateSettings({ editorAutoSave: false })
       state.openFile({

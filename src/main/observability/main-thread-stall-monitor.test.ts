@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EventEmitter } from 'node:events'
 import type { BrowserWindow } from 'electron'
-import { _resetTracerForTests, setActiveSink, type TracerSink } from './tracer'
-import { publishSystemResume, publishSystemSuspend } from '../system-power-lifecycle'
+import { setActiveSink, type TracerSink } from './tracer'
+import { publishSystemResume, publishSystemSuspend } from '../power/system-power-lifecycle'
 import {
   MAIN_THREAD_STALL_THRESHOLD_MS,
   measureTimerStallMs,
@@ -29,7 +29,7 @@ beforeEach(() => {
 
 afterEach(() => {
   stopMainThreadStallMonitor()
-  _resetTracerForTests()
+  setActiveSink(null)
   vi.useRealTimers()
 })
 

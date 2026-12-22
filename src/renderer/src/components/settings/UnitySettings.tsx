@@ -1,13 +1,13 @@
-import type { GlobalSettings } from '../../../../shared/global-settings-types'
-import { translate } from '@/i18n/i18n'
+import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
+import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '../ui/button'
 import { Label } from '../ui/label'
-import { SearchableSetting } from './SearchableSetting'
+import { SearchableSetting } from './section-layout/SearchableSetting'
 import {
   SettingsSegmentedControl,
   SettingsSubsectionHeader,
   SettingsSwitchRow
-} from './SettingsFormControls'
+} from './form-controls/SettingsFormControls'
 
 type UnitySettingsProps = {
   settings: GlobalSettings
@@ -15,50 +15,51 @@ type UnitySettingsProps = {
 }
 
 export function UnitySettings({ settings, updateSettings }: UnitySettingsProps): React.JSX.Element {
+  const t = useTranslate()
   const integrationEnabled = settings.unityIntegrationEnabled !== false
   const hideMetaFiles = settings.unityHideMetaFiles !== false
   const autoRefreshOnSave = settings.unityAutoRefreshOnSave !== false
   const autoInstallEditorPackage = settings.unityAutoInstallEditorPackage !== false
   const dismissedPromptCount = settings.unityPipelinePromptDismissed?.length ?? 0
 
-  const integrationTitle = translate(
+  const integrationTitle = t(
     'auto.components.settings.UnitySettings.integrationTitle',
     'Unity Integration'
   )
-  const integrationDescription = translate(
+  const integrationDescription = t(
     'auto.components.settings.UnitySettings.integrationDescription',
     'Editor controls, console, tests and meta-file handling for workspaces that contain a Unity project.'
   )
-  const hideMetaTitle = translate(
+  const hideMetaTitle = t(
     'auto.components.settings.UnitySettings.hideMetaTitle',
     'Hide .meta Files'
   )
-  const hideMetaDescription = translate(
+  const hideMetaDescription = t(
     'auto.components.settings.UnitySettings.hideMetaDescription',
     'Hide Unity .meta files in the file explorer and quick open. Renames, moves and deletes still carry them along.'
   )
-  const autoRefreshTitle = translate(
+  const autoRefreshTitle = t(
     'auto.components.settings.UnitySettings.autoRefreshTitle',
     'Refresh Assets on Save'
   )
-  const autoRefreshDescription = translate(
+  const autoRefreshDescription = t(
     'auto.components.settings.UnitySettings.autoRefreshDescription',
     'Ask the connected Unity editor to refresh its asset database after saving files under Assets or Packages.'
   )
-  const scopeTitle = translate(
+  const scopeTitle = t(
     'auto.components.settings.UnitySettings.scopeTitle',
     'Default Explorer Scope'
   )
-  const scopeDescription = translate(
+  const scopeDescription = t(
     'auto.components.settings.UnitySettings.scopeDescription',
     'What the file explorer shows for a Unity project until you pick a scope in its header.'
   )
 
-  const editorPackageTitle = translate(
+  const editorPackageTitle = t(
     'auto.components.settings.UnitySettings.editorPackageTitle',
     'Use Orca as the Script Editor'
   )
-  const editorPackageDescription = translate(
+  const editorPackageDescription = t(
     'auto.components.settings.UnitySettings.editorPackageDescription',
     "Install Orca's editor package into opened Unity projects. It makes Orca Unity's External Script Editor once per project and generates the project files Orca's C# support loads."
   )
@@ -66,8 +67,8 @@ export function UnitySettings({ settings, updateSettings }: UnitySettingsProps):
   return (
     <section key="unity" className="space-y-4">
       <SettingsSubsectionHeader
-        title={translate('auto.components.settings.UnitySettings.title', 'Unity')}
-        description={translate(
+        title={t('auto.components.settings.UnitySettings.title', 'Unity')}
+        description={t(
           'auto.components.settings.UnitySettings.description',
           'Unity project support. Editor control uses the Unity CLI and the Unity Pipeline package.'
         )}
@@ -114,15 +115,12 @@ export function UnitySettings({ settings, updateSettings }: UnitySettingsProps):
           options={[
             {
               value: 'assets',
-              label: translate('auto.components.settings.UnitySettings.scopeAssets', 'Assets'),
+              label: t('auto.components.settings.UnitySettings.scopeAssets', 'Assets'),
               disabled: !integrationEnabled
             },
             {
               value: 'whole-folder',
-              label: translate(
-                'auto.components.settings.UnitySettings.scopeWholeFolder',
-                'Whole folder'
-              ),
+              label: t('auto.components.settings.UnitySettings.scopeWholeFolder', 'Whole folder'),
               disabled: !integrationEnabled
             }
           ]}
@@ -159,7 +157,7 @@ export function UnitySettings({ settings, updateSettings }: UnitySettingsProps):
       {dismissedPromptCount > 0 ? (
         <div className="flex items-center justify-between gap-4 py-1">
           <p className="text-xs text-muted-foreground">
-            {translate(
+            {t(
               'auto.components.settings.UnitySettings.dismissedPrompts',
               'Projects with the Unity Pipeline install prompt hidden: {{value0}}',
               { value0: dismissedPromptCount }
@@ -170,7 +168,7 @@ export function UnitySettings({ settings, updateSettings }: UnitySettingsProps):
             size="sm"
             onClick={() => updateSettings({ unityPipelinePromptDismissed: [] })}
           >
-            {translate('auto.components.settings.UnitySettings.resetPrompts', 'Show Again')}
+            {t('auto.components.settings.UnitySettings.resetPrompts', 'Show Again')}
           </Button>
         </div>
       ) : null}

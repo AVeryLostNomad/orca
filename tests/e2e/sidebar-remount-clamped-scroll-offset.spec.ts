@@ -1,5 +1,6 @@
-import { test, expect } from './helpers/orca-app'
-import { waitForActiveWorktree, waitForSessionReady } from './helpers/store'
+import { expect } from '@stablyai/playwright-test'
+import { test } from './desktop/electron-fixtures/orca-app'
+import { waitForActiveWorktree, waitForSessionReady } from './desktop/renderer-probes/store'
 
 // A remount seeds TanStack with the last scroll offset; when the new list cannot scroll that far,
 // the stale offset used to pin a later header over row 0 and leave its own slot blank.

@@ -25,7 +25,7 @@ vi.mock('./code-server-signature-verification', () => ({
   disableExtensionSignatureVerification: vi.fn()
 }))
 vi.mock('./code-server-machine-settings', () => ({ applyCodeServerMachineSettings: vi.fn() }))
-vi.mock('../startup/hydrate-shell-path', () => ({
+vi.mock('../startup/shell-environment/hydrate-shell-path', () => ({
   hydrateShellPath: vi.fn(() =>
     Promise.resolve({ ok: false, segments: [], failureReason: 'no_shell' as const })
   ),

@@ -23,7 +23,7 @@ vi.mock('./code-server-signature-verification', () => ({
 vi.mock('./code-server-machine-settings', () => ({ applyCodeServerMachineSettings: vi.fn() }))
 // Hydration spawns the user's login shell via node:child_process (mocked here),
 // so stub it out to keep startProcess() tests hermetic. 'not ok' => no PATH merge.
-vi.mock('../startup/hydrate-shell-path', () => ({
+vi.mock('../startup/shell-environment/hydrate-shell-path', () => ({
   hydrateShellPath: vi.fn(() =>
     Promise.resolve({ ok: false, segments: [], failureReason: 'no_shell' as const })
   ),

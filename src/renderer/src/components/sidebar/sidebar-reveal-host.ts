@@ -3,27 +3,27 @@ import type {
   PendingSidebarRowReveal,
   PendingSidebarWorktreeReveal
 } from '@/store/slices/ui/ui-slice-contract-core'
-import {
-  getProjectHostSetupProjectionFromState,
-  type ProjectCatalogReadState
-} from '@/store/project-host-setup-selector'
-import { getRepoMapFromState } from '@/store/selectors'
+import { getProjectHostSetupProjectionFromState } from '@/store/projects/project-host-setup-selector'
+import { getIndexedRepoMap } from '@/store/repos/repository-catalog-index'
 import {
   getRepoExecutionHostId,
   getWorktreeExecutionHostId,
   normalizeExecutionHostId,
   type ExecutionHostId
-} from '../../../../shared/execution-host'
-import { parseWorkspaceKey } from '../../../../shared/workspace-scope'
-import { getProjectGroupHeaderKey } from '../../../../shared/sidebar-list/group-keys'
+} from '../../../../shared/execution-host/execution-host'
+import { parseWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
+import { getProjectGroupHeaderKey } from '../../../../shared/sidebar-list/sections/group-keys'
 import {
   createFolderWorkspaceRowHostIdResolver,
   getProjectGroupExecutionHostIdForRows
-} from '../../../../shared/sidebar-list/host-filtering'
-import { selectFolderWorkspaces, selectWorktreesByRepo } from '@/store/workspace-record-selectors'
+} from '../../../../shared/sidebar-list/hosts/host-filtering'
+import {
+  selectFolderWorkspaces,
+  selectWorktreesByRepo
+} from '@/store/workspaces/catalog/workspace-record-fields'
 import type { SidebarHostPage } from './sidebar-host-pages'
 
-type RevealHostState = ProjectCatalogReadState &
+type RevealHostState = Parameters<typeof getProjectHostSetupProjectionFromState>[0] &
   Pick<AppState, 'repos' | 'projectGroups' | 'folderWorkspaces' | 'worktreesByRepo'>
 
 function getFolderWorkspaceRevealHostIds(
@@ -78,7 +78,7 @@ export function getSidebarRevealTargetHostIds(
   reveal: PendingSidebarWorktreeReveal | PendingSidebarRowReveal,
   defaultHostId: ExecutionHostId
 ): ExecutionHostId[] {
-  if ('rowKey' in reveal) {
+  if (!('worktreeId' in reveal)) {
     return getRowRevealHostIds(state, reveal.rowKey, defaultHostId)
   }
   const explicitHostId = normalizeExecutionHostId(reveal.executionHostId)
@@ -89,7 +89,7 @@ export function getSidebarRevealTargetHostIds(
   if (folderScope?.type === 'folder') {
     return getFolderWorkspaceRevealHostIds(state, folderScope.folderWorkspaceId, defaultHostId)
   }
-  const repoMap = getRepoMapFromState(state)
+  const repoMap = getIndexedRepoMap(state.repos)
   return Object.values(selectWorktreesByRepo(state) ?? {})
     .flat()
     .filter((worktree) => worktree.id === reveal.worktreeId)

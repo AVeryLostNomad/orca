@@ -1,7 +1,7 @@
 import type { IconDefinition } from '@fortawesome/free-solid-svg-icons'
 import { Folder } from 'lucide-react'
-import type { FontAwesomeIconStyle } from '../../../../shared/repo-icon'
-import { cn } from '@/lib/utils'
+import type { FontAwesomeIconStyle } from '../../../../shared/repository/appearance/repo-icon'
+import { cn } from '@/lib/class-names'
 import { useFontAwesomeIcon } from './font-awesome-icon-catalog'
 
 /** Renders a Font Awesome definition as an inline SVG that inherits `currentColor`. */

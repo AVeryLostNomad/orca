@@ -6,11 +6,14 @@ import type {
   GitStashPushRequest,
   GitStashPushResult
 } from '../../../shared/git-stash'
-import { resolveLocalWorktreePath, type RuntimeGitContext } from './runtime-git-client-context'
-import { callRuntimeRpc } from './runtime-rpc-client'
-import { RuntimeRpcCallError } from './runtime-rpc-result'
+import {
+  resolveLocalWorktreePath,
+  type RuntimeGitContext
+} from './source-control/git/runtime-git-client-context'
+import { callRuntimeRpc } from './rpc/calls/runtime-rpc-call'
+import { RuntimeRpcCallError } from './rpc/calls/runtime-rpc-result'
 import { translate } from '@/i18n/i18n'
-import { toRuntimeWorktreeSelector } from './runtime-worktree-selector'
+import { toRuntimeWorktreeSelector } from './rpc/targets/runtime-worktree-selector'
 
 const STASH_RPC_TIMEOUT_MS = 30_000
 

@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import type { editor, IDisposable } from 'monaco-editor'
-import { monaco } from '@/lib/monaco-setup'
+import { monaco } from '@/lib/editor/monaco/monaco-setup'
 import { basename } from '@/lib/path'
 import type { SerializedLineChange } from '@/lib/diff-comparison/comparison-types'
 import { GitHunkPeek } from './GitHunkPeek'

@@ -32,7 +32,13 @@ const storeState = {
 }
 
 vi.mock('../../store', () => ({
-  useAppStore: (selector: (s: typeof storeState) => unknown) => selector(storeState)
+  useAppStore: Object.assign(
+    (selector: (s: typeof storeState) => unknown) => selector(storeState),
+    {
+      getState: () => storeState,
+      subscribe: () => () => {}
+    }
+  )
 }))
 
 import CodeServerPane from './CodeServerPane'

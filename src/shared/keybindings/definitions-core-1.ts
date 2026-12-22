@@ -21,8 +21,10 @@ export const KEYBINDING_DEFINITION_CORE_1: readonly KeybindingDefinition[] = [
     title: 'Open Settings',
     ...GLOBAL_KEYBINDING,
     searchKeywords: ['shortcut', 'settings', 'preferences'],
-    // Leave Cmd/Ctrl+, to terminal apps such as Codex unless the user opts in.
-    defaultBindings: platformBindings([]),
+    // macOS convention: ⌘, opens Settings; keep Ctrl+, on Windows/Linux for terminal apps such as Codex.
+    defaultBindings: { darwin: ['Mod+Comma'], linux: [], win32: [] },
+    // Why: ⌘, was unbound from #23136 until now, so a user may have assigned it to another action.
+    implicitDefaultYields: true,
     conflictGroup: 'menu'
   },
   {
@@ -63,7 +65,8 @@ export const KEYBINDING_DEFINITION_CORE_1: readonly KeybindingDefinition[] = [
     searchKeywords: ['shortcut', 'global', 'worktree', 'previous', 'up'],
     defaultBindings: platformBindings(['Mod+Shift+ArrowUp']),
     // Why: default Mod+Shift+Up is the field's select-to-start.
-    allowInTextField: 'non-default-chords'
+    allowInTextField: 'non-default-chords',
+    runsInChatPrompt: true
   },
   {
     id: 'worktree.navigateDown',
@@ -72,7 +75,8 @@ export const KEYBINDING_DEFINITION_CORE_1: readonly KeybindingDefinition[] = [
     searchKeywords: ['shortcut', 'global', 'worktree', 'next', 'down'],
     defaultBindings: platformBindings(['Mod+Shift+ArrowDown']),
     // Why: default Mod+Shift+Down is the field's select-to-end.
-    allowInTextField: 'non-default-chords'
+    allowInTextField: 'non-default-chords',
+    runsInChatPrompt: true
   },
   {
     id: 'workspace.create',
@@ -96,22 +100,22 @@ export const KEYBINDING_DEFINITION_CORE_1: readonly KeybindingDefinition[] = [
   },
   {
     id: 'workspace.delete',
-    allowInVsCode: true,
-    title: 'Delete Workspace',
-    ...GLOBAL_KEYBINDING,
+    title: 'Delete Selected Workspace',
+    group: 'Global',
+    scope: 'global',
     searchKeywords: [
       'shortcut',
       'global',
       'workspace',
-      'current workspace',
+      'selected workspace',
+      'sidebar',
       'worktree',
       'delete',
       'remove',
       'trash'
     ],
     // Why: Backspace avoids the terminal pane's D-based split shortcuts on every platform.
-    defaultBindings: platformBindings(['Mod+Shift+Backspace']),
-    allowInTerminal: true
+    defaultBindings: platformBindings(['Mod+Shift+Backspace'])
   },
   {
     id: 'workspace.openBoard',
@@ -190,6 +194,14 @@ export const KEYBINDING_DEFINITION_CORE_1: readonly KeybindingDefinition[] = [
     scope: 'global',
     searchKeywords: ['shortcut', 'tasks', 'github issues', 'linear'],
     defaultBindings: platformBindings([])
+  },
+  {
+    id: 'view.plugins',
+    title: 'Open Plugins',
+    group: 'Global',
+    scope: 'global',
+    searchKeywords: ['shortcut', 'plugins', 'extensions', 'marketplace'],
+    defaultBindings: { darwin: ['Mod+Alt+X'], linux: ['Mod+Shift+Y'], win32: ['Mod+Shift+Y'] }
   },
   {
     id: 'sidebar.left.toggle',
@@ -289,16 +301,6 @@ export const KEYBINDING_DEFINITION_CORE_1: readonly KeybindingDefinition[] = [
     scope: 'global',
     searchKeywords: ['shortcut', 'floating terminal', 'terminal'],
     defaultBindings: platformBindings(['Mod+Alt+A']),
-    allowInTerminal: true
-  },
-  {
-    id: 'bottomBrowser.toggle',
-    allowInVsCode: true,
-    title: 'Open Bottom Browser',
-    group: 'Global',
-    scope: 'global',
-    searchKeywords: ['shortcut', 'bottom browser', 'browser', 'drawer', 'board', 'azure'],
-    defaultBindings: platformBindings(['Alt+Backquote']),
     allowInTerminal: true
   }
 ]

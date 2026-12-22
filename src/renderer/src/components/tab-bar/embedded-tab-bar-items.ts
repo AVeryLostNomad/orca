@@ -1,5 +1,5 @@
-import type { Tab } from '../../../../shared/tab-types'
-import type { TabBarItem } from './tab-bar-item-model'
+import type { Tab } from '../../../../shared/workspace-layout/tab-groups/tab-types'
+import type { TabBarItem } from './model/tab-bar-item-model'
 
 type EmbeddedTabData = { id: string; label: string }
 

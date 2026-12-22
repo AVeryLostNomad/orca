@@ -10,6 +10,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import type { GitStashEntry } from '../../../../../../shared/git-stash'
 import { formatGitHistoryTimestamp } from '../sync/git-history-format'
 
@@ -47,6 +48,7 @@ export function SourceControlStashEntryDialog({
   onApply: (stash: GitStashEntry) => void
   onDelete: (stash: GitStashEntry) => void
 }): React.JSX.Element {
+  const t = useTranslate()
   return (
     <Dialog
       open={stash !== null}
@@ -63,7 +65,7 @@ export function SourceControlStashEntryDialog({
             <DialogDescription className="text-xs">
               {describeStashEntry(stash)}
               {' · '}
-              {translate(
+              {t(
                 'auto.components.right.sidebar.SourceControl.stashEntryDialogHint',
                 'Applying keeps the stash entry; delete it once you no longer need it.'
               )}
@@ -78,11 +80,11 @@ export function SourceControlStashEntryDialog({
               onClick={() => onDelete(stash)}
             >
               <Trash2 className="size-4" />
-              {translate('auto.components.right.sidebar.SourceControl.stashDelete', 'Delete')}
+              {t('auto.components.right.sidebar.SourceControl.stashDelete', 'Delete')}
             </Button>
             <Button type="button" size="sm" disabled={isMutating} onClick={() => onApply(stash)}>
               <ArchiveRestore className="size-4" />
-              {translate('auto.components.right.sidebar.SourceControl.stashApply', 'Apply')}
+              {t('auto.components.right.sidebar.SourceControl.stashApply', 'Apply')}
             </Button>
           </DialogFooter>
         </DialogContent>

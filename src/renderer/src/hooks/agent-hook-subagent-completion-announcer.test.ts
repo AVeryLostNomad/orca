@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ParsedAgentStatusPayload } from '../../../shared/agent-status-types'
+import type { ParsedAgentStatusPayload } from '../../../shared/agent-status/contracts/agent-status-types'
 
 const dispatchTerminalNotification = vi.fn()
 
@@ -13,7 +13,9 @@ type MockStoreState = {
   tabsByWorktree: Record<string, { id: string; ptyId?: string | null }[]>
   terminalLayoutsByTabId: Record<string, unknown>
   agentLaunchConfigByPaneKey: Record<string, unknown>
-  agentStatusByPaneKey: Record<string, unknown>
+  agentStatusByPaneKey: ReadonlyMap<string, unknown>
+  cacheTimerByKey: Record<string, number | null>
+  setCacheTimerStartedAt: () => void
   getAgentLaunchConfigForStatusEntry: () => undefined
   getAgentLaunchConfigForStatusMetadata: () => undefined
 }
@@ -26,11 +28,11 @@ vi.mock('@/store', () => ({
   }
 }))
 
-vi.mock('@/components/terminal-pane/use-notification-dispatch', () => ({
+vi.mock('@/components/terminal-pane/notifications/dispatch-terminal-notification', () => ({
   dispatchTerminalNotification
 }))
 
-vi.mock('@/components/terminal-pane/agent-hook-terminal-lifecycle', () => ({
+vi.mock('@/components/terminal-pane/agent-completion/agent-hook-terminal-lifecycle', () => ({
   dispatchAgentHookTerminalLifecycle: vi.fn()
 }))
 
@@ -62,7 +64,9 @@ describe('subagent completion announcements', () => {
       tabsByWorktree: { 'wt-1': [{ id: 'tab-1', ptyId: 'pty-1' }] },
       terminalLayoutsByTabId: {},
       agentLaunchConfigByPaneKey: {},
-      agentStatusByPaneKey: {},
+      agentStatusByPaneKey: new Map(),
+      cacheTimerByKey: {},
+      setCacheTimerStartedAt: () => {},
       getAgentLaunchConfigForStatusEntry: () => undefined,
       getAgentLaunchConfigForStatusMetadata: () => undefined
     }
@@ -111,7 +115,7 @@ describe('subagent completion announcements', () => {
 
   it('runs from live hook observation but not from replay seeds', async () => {
     const { observeAgentHookCompletionForNotification } =
-      await import('./agent-hook-completion-notifications')
+      await import('../components/terminal-pane/agent-completion/hook-lane/agent-hook-completion-notifications')
 
     observeAgentHookCompletionForNotification({
       paneKey,

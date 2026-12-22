@@ -1,5 +1,7 @@
 import { useCallback, useState } from 'react'
 import type {
+  CodeServerImportRequest,
+  CodeServerImportResult,
   CodeServerImportSourceId,
   CodeServerImportState
 } from '../../../../shared/code-server-types'
@@ -41,6 +43,22 @@ function defaultSourceId(state: CodeServerImportState): CodeServerImportSourceId
   return state.sources.find((s) => s.id === preferred)?.id ?? state.sources[0]?.id ?? null
 }
 
+async function readImportState(): Promise<CodeServerImportState | null> {
+  try {
+    return await window.api.codeServer.getImportState()
+  } catch {
+    return null
+  }
+}
+
+async function applyImport(request: CodeServerImportRequest): Promise<CodeServerImportResult> {
+  try {
+    return await window.api.codeServer.applyImport(request)
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : 'Import failed' }
+  }
+}
+
 export function useCodeServerImport(): UseCodeServerImportReturn {
   const [open, setOpen] = useState(false)
   const [state, setState] = useState<CodeServerImportState | null>(null)
@@ -54,24 +72,18 @@ export function useCodeServerImport(): UseCodeServerImportReturn {
 
   const loadState = useCallback(async (): Promise<CodeServerImportState | null> => {
     setLoading(true)
-    try {
-      const result = await window.api.codeServer.getImportState()
-      if (mountedRef.current) {
-        setState(result)
-        const initial = defaultSourceId(result)
-        setSelectedSourceId(initial)
-        setIncludeExtensions(
-          (result.sources.find((s) => s.id === initial)?.extensionCount ?? 0) > 0
-        )
-      }
+    const result = await readImportState()
+    if (!mountedRef.current) {
       return result
-    } catch {
-      return null
-    } finally {
-      if (mountedRef.current) {
-        setLoading(false)
-      }
     }
+    if (result) {
+      setState(result)
+      const initial = defaultSourceId(result)
+      setSelectedSourceId(initial)
+      setIncludeExtensions((result.sources.find((s) => s.id === initial)?.extensionCount ?? 0) > 0)
+    }
+    setLoading(false)
+    return result
   }, [mountedRef])
 
   const openImport = useCallback(async (): Promise<void> => {
@@ -104,28 +116,16 @@ export function useCodeServerImport(): UseCodeServerImportReturn {
     }
     setApplying(true)
     setApplyError(null)
-    try {
-      const result = await window.api.codeServer.applyImport({
-        sourceId: selectedSourceId,
-        includeExtensions
-      })
-      if (!mountedRef.current) {
-        return
-      }
-      if ('error' in result) {
-        setApplyError(result.error)
-        return
-      }
-      setApplied(result)
-    } catch (err) {
-      if (mountedRef.current) {
-        setApplyError(err instanceof Error ? err.message : 'Import failed')
-      }
-    } finally {
-      if (mountedRef.current) {
-        setApplying(false)
-      }
+    const result = await applyImport({ sourceId: selectedSourceId, includeExtensions })
+    if (!mountedRef.current) {
+      return
     }
+    if ('error' in result) {
+      setApplyError(result.error)
+    } else {
+      setApplied(result)
+    }
+    setApplying(false)
   }
 
   function handleOpenChange(newOpen: boolean): void {

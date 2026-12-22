@@ -2,10 +2,10 @@ import {
   moveChangesBetweenWorktrees,
   type GitMoveChangesResult
 } from '../../shared/git-move-changes'
-import type { GitRuntimeOptions } from './git-runtime-options'
-import { gitOptionsForWorktree } from './git-runtime-options'
-import { gitExecFileAsync } from './runner'
-import { invalidateGitReadCaches } from './status'
+import type { GitRuntimeOptions } from './command-runner/git-runtime-options'
+import { gitOptionsForWorktree } from './command-runner/git-runtime-options'
+import { gitExecFileAsync } from './command-runner/git-exec-file'
+import { invalidateGitReadCaches } from './source-control/git-read-cache-invalidation'
 
 /**
  * Move all uncommitted changes from one local worktree into another worktree

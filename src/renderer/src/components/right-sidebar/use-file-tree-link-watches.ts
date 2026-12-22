@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { joinPath } from '@/lib/path'
-import { normalizeRuntimePathForComparison } from '../../../../shared/cross-platform-path'
+import { normalizeRuntimePathForComparison } from '../../../../shared/file-access/cross-platform-path'
 import { getFileExplorerFolderLinks } from './file-explorer-folder-links'
 
 type UseFileTreeLinkWatchesParams = {
@@ -36,7 +36,9 @@ export function useFileTreeLinkWatches({
   // Comparison key → absolute link path.
   const watchedRef = useRef(new Map<string, string>())
   const isDirLoadedRef = useRef(isDirLoaded)
-  isDirLoadedRef.current = isDirLoaded
+  useLayoutEffect(() => {
+    isDirLoadedRef.current = isDirLoaded
+  })
 
   useEffect(() => {
     const wanted = new Map<string, string>()

@@ -13,8 +13,13 @@
 import { chmodSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { test, expect } from './helpers/orca-app'
-import { getStoreState, waitForSessionReady, getActiveWorktreeId } from './helpers/store'
+import { expect } from '@stablyai/playwright-test'
+import { test } from './desktop/electron-fixtures/orca-app'
+import {
+  getStoreState,
+  waitForSessionReady,
+  getActiveWorktreeId
+} from './desktop/renderer-probes/store'
 import type { DataStudioStatusEvent } from '../../src/shared/data-studio-types'
 
 const fakeAdsRoot = mkdtempSync(path.join(os.tmpdir(), 'orca-fake-ads-'))

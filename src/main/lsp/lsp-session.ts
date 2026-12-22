@@ -1,5 +1,5 @@
 import { spawnProcess } from '@orca/process-host'
-import type { ChildProcessHandle } from '@orca/process-host/process-spec'
+import type { ChildProcess } from 'node:child_process'
 import { URI } from 'vscode-uri'
 import {
   CancellationTokenSource,
@@ -37,7 +37,7 @@ function toLspResponseError(error: unknown): LspResponseError {
 export class LspSession {
   readonly serverId: LspServerId
   serverCapabilities: unknown = null
-  private child: ChildProcessHandle | null = null
+  private child: ChildProcess | null = null
   private connection: MessageConnection | null = null
   private disposed = false
   private readonly pendingCancellations = new Map<string, CancellationTokenSource>()

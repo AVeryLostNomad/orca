@@ -2,7 +2,7 @@ import type * as Monaco from 'monaco-editor'
 import {
   ORCA_EDITOR_DOCUMENT_SAVED_EVENT,
   type EditorDocumentSavedDetail
-} from '@/components/editor/editor-autosave'
+} from '@/components/editor/autosave/editor-autosave'
 import type { WorkingDocumentId } from '@/store/slices/editor/working-document'
 import { canonicalLspUri, lspUriFromPath } from './lsp-file-uri'
 import { toLspRange } from './lsp-monaco-converters'

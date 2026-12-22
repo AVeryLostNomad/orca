@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react'
 import type { editor } from 'monaco-editor'
 import type { WorkingDocumentId } from '@/store/slices/editor/working-document'
 import { useAppStore } from '@/store'
-import { monaco } from '@/lib/monaco-setup'
-import { getConnectionIdForFile } from '@/lib/connection-context'
-import { findWorktreeById } from '@/store/slices/worktree-helpers'
-import { selectFolderWorkspaces, selectWorktreesByRepo } from '@/store/workspace-record-selectors'
-import { parseWorkspaceKey } from '../../../../shared/workspace-scope'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { monaco } from '@/lib/editor/monaco/monaco-setup'
+import { runWithFinally } from '@/lib/run-with-finally'
+import { getConnectionIdForFile } from '@/lib/workspace/ownership/connection-context'
+import { findWorktreeById } from '@/store/github/refresh/worktree-refresh'
+import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
+import { parseWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import { acquireLspSession, onLspSessionStatus, type LspSessionLease } from './lsp-client'
 import { ensureLspDocumentBinding } from './lsp-document-binding'
 import { ensureLspDiagnosticsSubscription } from './lsp-diagnostics-markers'
@@ -32,7 +34,7 @@ function resolveLocalWorkspaceRoot(worktreeId: string): string | null {
     )
     return workspace && !workspace.connectionId ? workspace.folderPath : null
   }
-  return findWorktreeById(selectWorktreesByRepo(state), worktreeId)?.path ?? null
+  return findWorktreeById(state, worktreeId)?.path ?? null
 }
 
 export type EditorLspStatus =
@@ -53,7 +55,7 @@ export function useLspForEditor(args: {
   worktreeId: string | undefined
 }): EditorLspStatus {
   const { mountedEditor, filePath, language, worktreeId, documentId } = args
-  const settings = useAppStore((s) => s.settings)
+  const settings = useAppStoreKey('settings')
   const serverId = lspServerForLanguageIfEnabled(settings, language)
   const [status, setStatus] = useState<EditorLspStatus>({ phase: 'idle' })
 
@@ -88,8 +90,8 @@ export function useLspForEditor(args: {
         }
       }
     )
-    void (async () => {
-      let lease: LspSessionLease | null = null
+    let lease: LspSessionLease | null = null
+    const attach = async (): Promise<void> => {
       try {
         const projectServerId = await resolveLspProjectServer(
           useAppStore.getState().settings,
@@ -172,10 +174,9 @@ export function useLspForEditor(args: {
         if (!cancelled) {
           setStatus({ phase: 'error', serverId: activeServerId, message: String(error) })
         }
-      } finally {
-        lease?.release()
       }
-    })()
+    }
+    void runWithFinally(attach, () => lease?.release())
     return () => {
       cancelled = true
       unsubscribeInstallState?.()

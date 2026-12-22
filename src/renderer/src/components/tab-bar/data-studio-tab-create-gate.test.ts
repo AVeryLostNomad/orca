@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const { platformMock } = vi.hoisted(() => ({ platformMock: vi.fn(() => 'darwin') }))
 
-vi.mock('@/lib/renderer-app-platform', () => ({ getRendererAppPlatform: platformMock }))
+vi.mock('@/app-shell/platform/renderer-app-platform', () => ({
+  getRendererAppPlatform: platformMock
+}))
 
 import { resolveDataStudioTabCreateGate } from './data-studio-tab-create-gate'
 

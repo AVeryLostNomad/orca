@@ -1,17 +1,17 @@
 import { useEffect } from 'react'
 import { useAppStore } from '@/store'
-import type { OpenFile } from '@/store/slices/editor'
+import { useWorkingDocumentForFile } from '@/store/slices/editor/use-working-document-for-file'
+import type { OpenFile } from '@/store/slices/editor/types/open-file'
 import type { WorkingDocumentId } from '@/store/slices/editor/working-document'
-import { getWorkingDocumentForFile } from '@renderer/store/slices/editor/working-document-state'
 import { detectLanguageFromContent } from '@/lib/content-language-detect'
-import { detectLanguage } from '@/lib/language-detect'
+import { detectLanguage } from '../../../../shared/editor-language/editor-language-detect'
 import { SCRATCH_FILE_NAME_PATTERN } from '@/lib/create-scratch-file'
-import { getEditorFileOperationContext } from '@/lib/editor-file-operation-owner'
-import { executeOpenEditorPathMove } from '@/lib/execute-open-editor-path-move'
+import { getEditorFileOperationContext } from '@/lib/editor/file-operations/editor-file-operation-owner'
+import { executeOpenEditorPathMove } from '@/lib/editor/file-operations/execute-open-editor-path-move'
 import { joinPath } from '@/lib/path'
-import { runtimePathExists } from '@/runtime/runtime-file-metadata-client'
-import { quiesceDocumentSave, requestEditorDocumentSave } from './editor-autosave'
-import { getUntitledFileRoot } from './untitled-file-rename-path'
+import { runtimePathExists } from '@/runtime/files/metadata/runtime-file-metadata-client'
+import { quiesceDocumentSave, requestEditorDocumentSave } from './autosave/editor-autosave'
+import { getUntitledFileRoot } from './panel/untitled-rename/untitled-file-rename-path'
 
 const DETECT_DEBOUNCE_MS = 600
 const renamesInFlight = new Set<string>()
@@ -25,9 +25,7 @@ const renamesInFlight = new Set<string>()
  */
 export function useScratchLanguageAutodetect(activeFile: OpenFile | null): void {
   const fileId = activeFile?.isScratch === true && activeFile.mode === 'edit' ? activeFile.id : null
-  const document = useAppStore((state) =>
-    fileId ? getWorkingDocumentForFile(state, fileId) : undefined
-  )
+  const document = useWorkingDocumentForFile(fileId, (current) => current)
 
   useEffect(() => {
     if (!fileId || !document?.content) {

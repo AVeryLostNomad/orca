@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { FileDiff, type FileDiffProps } from '@pierre/diffs/react'
 import type { FileDiff as NativeFileDiff } from '@pierre/diffs'
+import type { DiffCommentLineTarget } from '../diff-comments/diff-comment-line-range'
 import type { WorkingDocumentId } from '@/store/slices/editor/working-document'
 import type { PierreDiffAnnotationData } from './pierre-diff-comment-annotations'
 import { PierreMonacoEditor } from './PierreMonacoEditor'
@@ -10,14 +11,16 @@ type Attachment = {
   nativeFileDiff: NativeFileDiff<PierreDiffAnnotationData>
 }
 
-type PierreEditableFileDiffProps = FileDiffProps<PierreDiffAnnotationData> & {
+type PierreEditableFileDiffProps = FileDiffProps<PierreDiffAnnotationData, undefined> & {
   workingDocumentId?: WorkingDocumentId
   onSave?: (content: string) => Promise<boolean>
+  onAddNote?: (target: DiffCommentLineTarget) => boolean
 }
 
 export function PierreEditableFileDiff({
   workingDocumentId,
   onSave,
+  onAddNote,
   options,
   ...props
 }: PierreEditableFileDiffProps): React.JSX.Element {
@@ -31,7 +34,7 @@ export function PierreEditableFileDiff({
           if (phase === 'unmount') {
             return null
           }
-          return current?.host === host && current.nativeFileDiff === nativeFileDiff
+          return current?.host === host && current?.nativeFileDiff === nativeFileDiff
             ? current
             : { host, nativeFileDiff }
         })
@@ -53,6 +56,7 @@ export function PierreEditableFileDiff({
           host={attachment.host}
           nativeFileDiff={attachment.nativeFileDiff}
           onSave={onSave}
+          onAddNote={onAddNote}
         />
       )}
     </div>

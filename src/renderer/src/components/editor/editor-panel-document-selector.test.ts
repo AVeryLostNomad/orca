@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { AppState } from '@/store'
-import type { OpenFile } from '@/store/slices/editor'
+import type { AppState } from '@/store/types'
+import type { OpenFile } from '@/store/slices/editor/types/open-file'
 import type { WorkingDocument, WorkingDocumentId } from '@/store/slices/editor/working-document'
 import { createEditorPanelDocumentSelector } from './editor-panel-document-selector'
 

@@ -1,6 +1,7 @@
-import type { DirEntry } from '../../../../shared/filesystem-entry-types'
-import { shouldIncludeFileExplorerEntry } from './file-explorer-entries'
-import { buildIgnoredSet } from './status-display'
+import type { DirEntry } from '../../../../shared/file-listing/directory-entry'
+import { shouldIncludeFileExplorerEntry } from './file-explorer/tree/file-explorer-entries'
+import { buildIgnoredSet } from '../../../../shared/git/status/git-path-decoration'
+import { mergeDirListing } from './file-explorer-dir-listing-merge'
 import { getParentRelativeDir, scopeMutationsToLoadedDirs } from './file-explorer-loaded-dir-scope'
 import {
   applyTreeFileListMutations,
@@ -27,80 +28,6 @@ export function dirEntriesToKnownPaths(dirRel: string, entries: readonly DirEntr
     }
   }
   return paths
-}
-
-/** Direct child of `prefix` → its first segment; deeper descendant → null; anything else → undefined. */
-function directChildName(file: string, prefix: string): string | null | undefined {
-  if (!file.startsWith(prefix) || file.length === prefix.length) {
-    return undefined
-  }
-  const slash = file.indexOf('/', prefix.length)
-  return slash === -1 || slash === file.length - 1 ? file.slice(prefix.length) : null
-}
-
-export type DirListingMerge = {
-  files: string[]
-  /** Tree mutations that turn the previous children into the new ones. */
-  mutations: FileExplorerTreeFileMutation[]
-  /** Child directories that vanished (or became files); their loaded state is stale. */
-  removedDirs: string[]
-}
-
-/** Replace one directory's direct children in O(files); surviving child dirs keep their loaded descendants. */
-export function mergeDirListing(
-  files: readonly string[],
-  dirRel: string,
-  childPaths: readonly string[]
-): DirListingMerge {
-  const prefix = dirRel ? `${dirRel}/` : ''
-  const nextChildren = new Set(childPaths)
-  const presentChildren = new Set<string>()
-  const removedDirs: string[] = []
-  const removedDirPrefixes = new Set<string>()
-  const mutations: FileExplorerTreeFileMutation[] = []
-  for (const file of files) {
-    if (directChildName(file, prefix) == null) {
-      continue
-    }
-    if (nextChildren.has(file)) {
-      presentChildren.add(file)
-      continue
-    }
-    const isDirectory = file.endsWith('/')
-    const relativePath = isDirectory ? file.slice(0, -1) : file
-    mutations.push({ kind: 'delete', relativePath, isDirectory })
-    if (isDirectory) {
-      removedDirs.push(relativePath)
-      removedDirPrefixes.add(file)
-    }
-  }
-
-  const result: string[] = []
-  for (const file of files) {
-    const child = directChildName(file, prefix)
-    if (child === undefined) {
-      result.push(file)
-    } else if (child === null) {
-      const childDir = file.slice(0, file.indexOf('/', prefix.length) + 1)
-      if (!removedDirPrefixes.has(childDir)) {
-        result.push(file)
-      }
-    } else if (nextChildren.has(file)) {
-      result.push(file)
-    }
-  }
-  for (const child of childPaths) {
-    if (!presentChildren.has(child)) {
-      result.push(child)
-      const isDirectory = child.endsWith('/')
-      mutations.push({
-        kind: 'create',
-        relativePath: isDirectory ? child.slice(0, -1) : child,
-        isDirectory
-      })
-    }
-  }
-  return { files: result, mutations, removedDirs }
 }
 
 function isSameOrDescendant(path: string, dir: string): boolean {
@@ -216,6 +143,48 @@ export function applyMutationsToLoadedListing(
     loadedDirs: applyMutationsToLoadedDirs(listing.loadedDirs, scoped),
     scoped
   }
+}
+
+/** Add a further page's entries after the ones already listed; rows a watcher already added stay once. */
+export function appendDirPageToLoadedListing(
+  listing: LoadedListing,
+  dirRel: string,
+  entries: readonly DirEntry[]
+): { listing: LoadedListing; mutations: FileExplorerTreeFileMutation[] } {
+  const known = new Set(listing.files)
+  const added = dirEntriesToKnownPaths(dirRel, entries).filter(
+    // A row can flip kind between pages; the one already shown wins until the next refresh.
+    (path) => !known.has(path) && !known.has(path.endsWith('/') ? path.slice(0, -1) : `${path}/`)
+  )
+  return {
+    listing: { files: listing.files.concat(added), loadedDirs: listing.loadedDirs },
+    mutations: added.map((path) => ({
+      kind: 'create',
+      relativePath: path.endsWith('/') ? path.slice(0, -1) : path,
+      isDirectory: path.endsWith('/')
+    }))
+  }
+}
+
+/** How many direct children of each folder in `dirs` the cache holds. */
+export function countDirectChildren(
+  files: readonly string[],
+  dirs: Iterable<string>
+): Map<string, number> {
+  const counts = new Map<string, number>()
+  for (const dir of dirs) {
+    counts.set(dir, 0)
+  }
+  if (counts.size > 0) {
+    for (const file of files) {
+      const parent = getParentRelativeDir(file.endsWith('/') ? file.slice(0, -1) : file)
+      const count = counts.get(parent)
+      if (count !== undefined) {
+        counts.set(parent, count + 1)
+      }
+    }
+  }
+  return counts
 }
 
 /** Fold one directory read into the cache; returns null when the directory's own row is gone. */

@@ -1,17 +1,18 @@
 import { readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { test, expect } from './helpers/orca-app'
+import { expect } from '@stablyai/playwright-test'
+import { test } from './desktop/electron-fixtures/orca-app'
 import {
   cleanupGoldenWorktree,
   createGoldenWorktree,
   openGoldenSourceControl
-} from './helpers/golden-source-control'
+} from './golden-journeys/golden-source-control'
 import {
   PIERRE_CONTEXT_FIXTURE,
   seedLiveDiffWhitespaceFixtures
-} from './helpers/editor-live-diff-fixtures'
-import { readWorkingDocument } from './helpers/editor-live-diff-lifetime'
-import { waitForSessionReady } from './helpers/store'
+} from './editor/live-diff/editor-live-diff-fixtures'
+import { readWorkingDocument } from './editor/live-diff/editor-live-diff-lifetime'
+import { waitForSessionReady } from './desktop/renderer-probes/store'
 
 test('@golden edits expanded Pierre context and shares undo with the ordinary editor', async ({
   orcaPage,

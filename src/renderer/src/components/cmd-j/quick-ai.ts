@@ -1,13 +1,14 @@
 import { useAppStore } from '@/store'
-import { launchAgentInNewTab } from '@/lib/launch-agent-in-new-tab'
-import { resolveDefaultAgentForNewTab } from '@/lib/agent-tab-shortcuts'
-import { newAgentLaunchRequestId } from '@/lib/agent-launch-request-id'
+import { launchAgentInNewTabWithOutcome } from '@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab'
+import { resolveDefaultAgentForNewTab } from '@/lib/agent-session/launch/shortcuts/agent-tab-shortcuts'
+import { createNonSecureContextUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 
 export type QuickAiMatchCounts = {
   worktrees: number
   openTabs: number
   middle: number
   projectTargets: number
+  extras: number
   files: number
 }
 
@@ -33,6 +34,7 @@ export function shouldShowQuickAiRow(args: {
     counts.openTabs === 0 &&
     counts.middle === 0 &&
     counts.projectTargets === 0 &&
+    counts.extras === 0 &&
     counts.files === 0
   )
 }
@@ -56,13 +58,15 @@ export function launchQuickAi(args: { query: string }): LaunchQuickAiResult {
   if (!agent) {
     return { launched: false, reason: 'no-agent-available' }
   }
-  const result = launchAgentInNewTab({
-    requestId: newAgentLaunchRequestId(),
+  const result = launchAgentInNewTabWithOutcome({
+    requestId: createNonSecureContextUuid(),
     agent,
     worktreeId,
     prompt: args.query.trim(),
     promptDelivery: 'submit-after-ready',
     launchSource: 'command_palette'
   })
-  return result ? { launched: true } : { launched: false, reason: 'no-agent-available' }
+  return result && !('refused' in result)
+    ? { launched: true }
+    : { launched: false, reason: 'no-agent-available' }
 }

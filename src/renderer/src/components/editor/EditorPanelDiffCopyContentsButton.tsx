@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Copy } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 
 type EditorPanelDiffCopyContentsButtonProps = {
   /** Copies the diff's modified-side contents; undefined when the diff has no text content. */
@@ -12,6 +12,7 @@ type EditorPanelDiffCopyContentsButtonProps = {
 export function EditorPanelDiffCopyContentsButton({
   onCopyDiffModifiedContents
 }: EditorPanelDiffCopyContentsButtonProps): React.JSX.Element {
+  const t = useTranslate()
   const [copied, setCopied] = useState(false)
   const copiedTimerRef = useRef<number | null>(null)
   useEffect(
@@ -48,7 +49,7 @@ export function EditorPanelDiffCopyContentsButton({
           type="button"
           className="p-1 rounded hover:bg-accent text-muted-foreground hover:text-foreground transition-colors flex-shrink-0 disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
           onClick={() => void handleCopy()}
-          aria-label={translate(
+          aria-label={t(
             'auto.components.editor.EditorPanelHeader.0a6e218102',
             'Copy file contents'
           )}
@@ -59,8 +60,8 @@ export function EditorPanelDiffCopyContentsButton({
       </TooltipTrigger>
       <TooltipContent side="bottom" sideOffset={4}>
         {onCopyDiffModifiedContents
-          ? translate('auto.components.editor.EditorPanelHeader.0a6e218102', 'Copy file contents')
-          : translate(
+          ? t('auto.components.editor.EditorPanelHeader.0a6e218102', 'Copy file contents')
+          : t(
               'auto.components.editor.EditorPanelHeader.56558353b4',
               'This diff has no text contents to copy'
             )}

@@ -1,7 +1,7 @@
 import { spawnProcess } from '@orca/process-host'
 import { existsSync, mkdirSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
-import { hydrateShellPath } from '../startup/hydrate-shell-path'
+import { hydrateShellPath } from '../startup/shell-environment/hydrate-shell-path'
 import { lspRootDir } from './lsp-install-paths'
 
 export type GoplsResolution =

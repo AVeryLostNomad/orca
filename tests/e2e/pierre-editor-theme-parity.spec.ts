@@ -1,12 +1,13 @@
-import { expect, test } from './helpers/orca-app'
+import { expect } from '@stablyai/playwright-test'
+import { test } from './desktop/electron-fixtures/orca-app'
 import {
   cleanupGoldenWorktree,
   createGoldenWorktree,
   GOLDEN_CHANGED_PATH,
   openGoldenSourceControl,
   seedGoldenSourceEdit
-} from './helpers/golden-source-control'
-import { waitForSessionReady } from './helpers/store'
+} from './golden-journeys/golden-source-control'
+import { waitForSessionReady } from './desktop/renderer-probes/store'
 
 test('@golden applies the selected Monaco theme to native Pierre syntax and background', async ({
   orcaPage,

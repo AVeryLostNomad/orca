@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { ClaudeManagedAccount } from '../../../../shared/managed-account-types'
-import type { ProviderRateLimits } from '../../../../shared/rate-limit-types'
-import { createEmptyRateLimitState } from '../../../../shared/rate-limit-state-factory'
+import type { ClaudeManagedAccount } from '../../../../shared/agent-accounts/managed-account-types'
+import type { ProviderRateLimits } from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
+import { createEmptyRateLimitState } from '../../../../shared/agent-usage/rate-limits/rate-limit-state-factory'
 import { resolveClaudePaneAccountUsage } from './claude-pane-account-usage'
 
 const work = {

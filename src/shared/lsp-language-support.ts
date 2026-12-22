@@ -4,7 +4,6 @@ import type { LspServerId } from './lsp-types'
 export const LSP_SERVER_LANGUAGE_IDS: Record<LspServerId, string[]> = {
   typescript: ['typescript', 'javascript'],
   angular: ['html'],
-  json: ['json'],
   css: ['css', 'scss', 'less'],
   html: ['html'],
   yaml: ['yaml'],

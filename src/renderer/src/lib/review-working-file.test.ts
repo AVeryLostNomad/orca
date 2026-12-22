@@ -1,15 +1,34 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAppStore } from '@/store'
+import {
+  drawTabsFromMain,
+  type TabsDrawnFromMain
+} from '@/store/slices/tabs/tabs-drawn-from-main.test-fixture'
 import { openReviewWorkingFile } from './review-working-file'
 
 const mocks = vi.hoisted(() => ({ stat: vi.fn(), error: vi.fn() }))
-vi.mock('@/runtime/runtime-file-metadata-client', () => ({ statRuntimePath: mocks.stat }))
+vi.mock('@/runtime/files/metadata/runtime-file-metadata-client', () => ({
+  statRuntimePath: mocks.stat
+}))
 vi.mock('sonner', () => ({ toast: { error: mocks.error } }))
+vi.mock('@/runtime/rpc/calls/runtime-rpc-call', async (importOriginal) =>
+  (
+    await import('@/runtime/workspace-layout/testing/layout-apply-test-transport.test-fixture')
+  ).runtimeRpcClientWithLayoutApply(await importOriginal())
+)
+vi.mock('@/runtime/workspace-layout/frames/runtime-layout-client', async (importOriginal) =>
+  (
+    await import('@/runtime/workspace-layout/testing/layout-apply-test-transport.test-fixture')
+  ).runtimeLayoutClientWithTestFrames(await importOriginal())
+)
 
 const worktreeId = 'repo::/repo'
 const target = { worktreeId, worktreePath: '/repo', relativePath: 'current.ts' }
 
-beforeEach(() => {
+let main: TabsDrawnFromMain
+
+beforeEach(async () => {
   useAppStore.setState(useAppStore.getInitialState(), true)
   useAppStore.setState({
     activeWorktreeId: worktreeId,
@@ -29,12 +48,15 @@ beforeEach(() => {
   })
   mocks.stat.mockReset().mockResolvedValue({ size: 0, isDirectory: false, mtime: 1 })
   mocks.error.mockClear()
+  main = await drawTabsFromMain(useAppStore)
 })
+
+afterEach(() => main.close())
 
 describe('review working-file navigation', () => {
   it('reuses a dirty current document, exits Changes mode, and focuses a permanent editor', async () => {
     const state = useAppStore.getState()
-    const fileId = state.openFile(
+    const fileId = await state.openFile(
       {
         filePath: '/repo/current.ts',
         relativePath: 'current.ts',
@@ -44,13 +66,19 @@ describe('review working-file navigation', () => {
       },
       { preview: true }
     )
+    if (!fileId) {
+      throw new Error('openFile returned no file')
+    }
+    await main.settle()
     const document = Object.values(useAppStore.getState().workingDocuments)[0]!
     state.acceptWorkingDocumentLoad(document.id, 0, 'saved', 'disk-signature')
     state.setWorkingDocumentContent(document.id, 'unsaved')
     state.setEditorViewMode(fileId, 'changes')
     state.openDiff(worktreeId, '/repo/current.ts', 'current.ts', 'typescript', false)
+    await main.settle()
 
     expect(await openReviewWorkingFile(target)).toBe(fileId)
+    await main.settle()
     const opened = useAppStore.getState()
     expect(opened.activeFileId).toBe(fileId)
     // Edit is the default view mode, stored as no entry.
@@ -72,6 +100,7 @@ describe('review working-file navigation', () => {
     useAppStore
       .getState()
       .openDiff(worktreeId, '/repo/current.ts', 'current.ts', 'typescript', true)
+    await main.settle()
     const reviewId = useAppStore.getState().activeFileId
     for (const error of [
       Object.assign(new Error('missing'), { code: 'ENOENT' }),

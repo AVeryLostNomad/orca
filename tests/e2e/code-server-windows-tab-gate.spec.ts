@@ -5,8 +5,9 @@
  * package workflow's healthz smoke, not e2e — CI runners must not depend on a
  * ~100MB release download.
  */
-import { test, expect } from './helpers/orca-app'
-import { waitForSessionReady } from './helpers/store'
+import { expect } from '@stablyai/playwright-test'
+import { test } from './desktop/electron-fixtures/orca-app'
+import { waitForSessionReady } from './desktop/renderer-probes/store'
 
 test.describe('Embedded editor on Windows', () => {
   test.skip(process.platform !== 'win32', 'Windows-only embedded editor gate')

@@ -1,5 +1,5 @@
-import { runtimePathExists } from '../runtime/runtime-file-metadata-client'
-import { createRuntimePath } from '../runtime/runtime-file-mutation-client'
+import { runtimePathExists } from '../runtime/files/metadata/runtime-file-metadata-client'
+import { createRuntimePath } from '../runtime/files/mutations/runtime-file-mutation-client'
 import { joinPath } from './path'
 
 export type ScratchFileInfo = {

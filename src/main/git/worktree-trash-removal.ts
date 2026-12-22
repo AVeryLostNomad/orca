@@ -5,8 +5,8 @@ import { runProcess } from '@orca/process-host'
 import { randomBytes } from 'node:crypto'
 import { lstat, mkdir, rename, rmdir } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
-import { WORKTREE_TRASH_DIR_NAME } from '../worktree-trash'
-import { getErrorCode } from './worktree-operation-options'
+import { WORKTREE_TRASH_DIR_NAME } from '../workspaces/removal/worktree-trash'
+import { getErrorCode } from './worktrees/worktree-operation-options'
 
 const RENAME_RETRY_DELAYS_MS = [100, 250, 500]
 const LOCK_CODES = new Set(['EPERM', 'EBUSY', 'EACCES'])

@@ -8,7 +8,7 @@ import type {
   RateLimitBucket,
   RateLimitState,
   RateLimitWindow
-} from '../../../../shared/rate-limit-types'
+} from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
 
 export type FocusedPaneUsage = {
   snapshot: PaneUsageSnapshot

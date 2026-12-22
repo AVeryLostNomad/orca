@@ -1,4 +1,6 @@
 import { useAppStore } from '@/store'
+import { subscribeAppStoreKeys } from '@/store/use-app-store-keys'
+import { useCodeEditorThemeStore } from '@/store/appearance/code-editor-theme'
 import {
   DEFAULT_EDITOR_THEME_DARK,
   DEFAULT_EDITOR_THEME_LIGHT,
@@ -9,20 +11,21 @@ import {
 } from './editor-theme-catalog'
 import { getShikiHighlighter } from './shiki-highlighter'
 import { applyShikiMonacoTheme } from './monaco-shiki-theme'
+import { shikiThemeFromPluginMonacoTheme } from './plugin-editor-theme'
 import { installShikiTokenization } from './register-shiki-languages'
 
-type EditorThemeControllerState = {
+type EditorThemeTarget = {
   monacoThemeName: string
-  appliedEditorThemeId: string | undefined
+  /** Panes around the code take this theme's background; plugin and built-in choices paint their own. */
+  paintsSurface: boolean
+  /** Resolves to the theme's name in the highlighter. */
+  load: () => Promise<string>
 }
 
 const listeners = new Set<() => void>()
 let controllerStarted = false
 let applyGeneration = 0
-const state: EditorThemeControllerState = {
-  monacoThemeName: '',
-  appliedEditorThemeId: undefined
-}
+let appliedMonacoThemeName = ''
 
 function prefersDarkQuery(): MediaQueryList {
   return window.matchMedia('(prefers-color-scheme: dark)')
@@ -40,12 +43,8 @@ function resolveIsDark(theme: AppTheme): boolean {
 
 // Pre-apply (and load-failure) fallback: the stock Monaco themes match the
 // pre-upgrade look, so first paint is never unstyled.
-function fallbackMonacoThemeName(): string {
-  return resolveIsDark(currentAppTheme()) ? 'vs-dark' : 'vs'
-}
-
 export function getMonacoThemeName(): string {
-  return state.monacoThemeName || fallbackMonacoThemeName()
+  return appliedMonacoThemeName || (resolveIsDark(currentAppTheme()) ? 'vs-dark' : 'vs')
 }
 
 export function subscribeMonacoThemeName(listener: () => void): () => void {
@@ -55,22 +54,20 @@ export function subscribeMonacoThemeName(listener: () => void): () => void {
   }
 }
 
-function notifyListeners(): void {
+function publishTheme(monacoThemeName: string, surface: string | undefined): void {
+  // Why body: plugin app themes own the root's inline value and derive editor colors from it.
+  if (surface) {
+    document.body.style.setProperty('--editor-surface', surface)
+  } else {
+    document.body.style.removeProperty('--editor-surface')
+  }
+  appliedMonacoThemeName = monacoThemeName
   for (const listener of listeners) {
     listener()
   }
 }
 
-function selectedEditorThemeId(): { id: string; isDark: boolean } {
-  const settings = useAppStore.getState().settings
-  const isDark = resolveIsDark(settings?.theme ?? 'system')
-  const id = isDark
-    ? settings?.editorThemeDark || DEFAULT_EDITOR_THEME_DARK
-    : settings?.editorThemeLight || DEFAULT_EDITOR_THEME_LIGHT
-  return { id, isDark }
-}
-
-async function loadEditorThemeIntoHighlighter(id: string): Promise<string> {
+async function loadCatalogTheme(id: string): Promise<string> {
   const highlighter = await getShikiHighlighter()
   if (isLocalEditorThemeId(id)) {
     const localId = decodeLocalEditorThemeId(id)
@@ -101,80 +98,95 @@ async function loadEditorThemeIntoHighlighter(id: string): Promise<string> {
   return id
 }
 
-function syncEditorSurfaceColor(background: string | undefined): void {
-  const root = document.documentElement
-  if (background) {
-    root.style.setProperty('--editor-surface', background)
-  } else {
-    root.style.removeProperty('--editor-surface')
+function catalogTarget(id: string, paintsSurface: boolean): EditorThemeTarget {
+  return {
+    monacoThemeName: monacoThemeNameForEditorTheme(id),
+    paintsSurface,
+    load: () => loadCatalogTheme(id)
   }
+}
+
+function defaultTarget(isDark: boolean): EditorThemeTarget {
+  return catalogTarget(isDark ? DEFAULT_EDITOR_THEME_DARK : DEFAULT_EDITOR_THEME_LIGHT, false)
+}
+
+/** The chosen editor theme, else the plugin or app theme the editor follows, else VS Code's default. */
+function selectedTarget(): EditorThemeTarget {
+  const settings = useAppStore.getState().settings
+  const isDark = resolveIsDark(currentAppTheme())
+  const choice = isDark ? settings?.editorThemeDark : settings?.editorThemeLight
+  if (choice === 'light' || choice === 'dark') {
+    return defaultTarget(choice === 'dark')
+  }
+  if (choice && (isLocalEditorThemeId(choice) || getBundledEditorTheme(choice))) {
+    return catalogTarget(choice, true)
+  }
+  // Unset is a profile from before the setting; null follows the app theme.
+  const pluginTheme = choice === undefined ? null : useCodeEditorThemeStore.getState().monaco
+  if (!pluginTheme) {
+    return defaultTarget(isDark)
+  }
+  return {
+    monacoThemeName: pluginTheme.name,
+    paintsSurface: false,
+    load: async () => {
+      const highlighter = await getShikiHighlighter()
+      if (!highlighter.getLoadedThemes().includes(pluginTheme.name)) {
+        const isLight = pluginTheme.data.base === 'vs'
+        const base = await loadCatalogTheme(
+          isLight ? DEFAULT_EDITOR_THEME_LIGHT : DEFAULT_EDITOR_THEME_DARK
+        )
+        highlighter.loadThemeSync(
+          shikiThemeFromPluginMonacoTheme(pluginTheme, highlighter.getTheme(base))
+        )
+      }
+      return pluginTheme.name
+    }
+  }
+}
+
+async function applyTarget(target: EditorThemeTarget, isCurrent: () => boolean): Promise<void> {
+  const shikiThemeName = await target.load()
+  const { monaco } = await import('@/lib/editor/monaco/monaco-setup')
+  if (!isCurrent()) {
+    return
+  }
+  const themeData = await applyShikiMonacoTheme(monaco, shikiThemeName, target.monacoThemeName)
+  if (!isCurrent()) {
+    return
+  }
+  installShikiTokenization(monaco)
+  publishTheme(
+    target.monacoThemeName,
+    target.paintsSurface ? themeData.colors['editor.background'] : undefined
+  )
 }
 
 async function applyCurrentEditorTheme(): Promise<void> {
   const generation = ++applyGeneration
-  const { id, isDark } = selectedEditorThemeId()
-  if (state.appliedEditorThemeId === id && state.monacoThemeName) {
-    return
-  }
+  const isCurrent = (): boolean => generation === applyGeneration
+  const target = selectedTarget()
   try {
-    const shikiThemeName = await loadEditorThemeIntoHighlighter(id)
-    const { monaco } = await import('@/lib/monaco-setup')
-    if (generation !== applyGeneration) {
-      return
-    }
-    const applied = await applyShikiMonacoTheme(
-      monaco,
-      shikiThemeName,
-      monacoThemeNameForEditorTheme(id)
-    )
-    if (generation !== applyGeneration) {
-      return
-    }
-    syncEditorSurfaceColor(applied.themeData.colors['editor.background'])
-    installShikiTokenization(monaco)
-    state.monacoThemeName = applied.monacoThemeName
-    state.appliedEditorThemeId = id
-    notifyListeners()
+    await applyTarget(target, isCurrent)
   } catch (error) {
-    console.warn(`Failed to apply editor theme ${id}; falling back to stock`, error)
-    if (generation !== applyGeneration) {
+    console.warn(`Failed to apply editor theme ${target.monacoThemeName}`, error)
+    if (!isCurrent()) {
       return
     }
-    const fallbackId = isDark ? DEFAULT_EDITOR_THEME_DARK : DEFAULT_EDITOR_THEME_LIGHT
-    if (id !== fallbackId) {
-      // Why: retry with the bundled default rather than leaving a broken
-      // local-theme selection stuck; the stored setting is left untouched.
-      state.appliedEditorThemeId = undefined
-      state.monacoThemeName = ''
-      syncEditorSurfaceColor(undefined)
-      notifyListeners()
-      await retryWithBundledDefault(fallbackId, isDark)
-      return
+    // The stored setting stays, so a reinstalled theme comes back by itself.
+    publishTheme('', undefined)
+    const fallback = defaultTarget(resolveIsDark(currentAppTheme()))
+    if (fallback.monacoThemeName !== target.monacoThemeName) {
+      await applyTarget(fallback, isCurrent).catch((fallbackError: unknown) => {
+        console.warn('Failed to apply the default editor theme', fallbackError)
+      })
     }
-    state.monacoThemeName = ''
-    state.appliedEditorThemeId = undefined
-    syncEditorSurfaceColor(undefined)
-    notifyListeners()
   }
 }
 
-async function retryWithBundledDefault(fallbackId: string, isDark: boolean): Promise<void> {
-  const generation = ++applyGeneration
-  try {
-    const shikiThemeName = await loadEditorThemeIntoHighlighter(fallbackId)
-    const { monaco } = await import('@/lib/monaco-setup')
-    if (generation !== applyGeneration) {
-      return
-    }
-    const applied = await applyShikiMonacoTheme(monaco, shikiThemeName, fallbackId)
-    syncEditorSurfaceColor(applied.themeData.colors['editor.background'])
-    installShikiTokenization(monaco)
-    state.monacoThemeName = applied.monacoThemeName
-    state.appliedEditorThemeId = fallbackId
-    notifyListeners()
-  } catch (error) {
-    console.warn(`Failed to apply fallback editor theme (${isDark ? 'dark' : 'light'})`, error)
-  }
+function selectionKey(): string {
+  const { monacoThemeName, paintsSurface } = selectedTarget()
+  return `${monacoThemeName} ${paintsSurface}`
 }
 
 export function ensureEditorThemeController(): void {
@@ -183,40 +195,17 @@ export function ensureEditorThemeController(): void {
   }
   controllerStarted = true
 
-  let lastSnapshot = snapshotThemeSettings()
-  useAppStore.subscribe(() => {
-    const snapshot = snapshotThemeSettings()
-    if (
-      snapshot.theme === lastSnapshot.theme &&
-      snapshot.editorThemeLight === lastSnapshot.editorThemeLight &&
-      snapshot.editorThemeDark === lastSnapshot.editorThemeDark
-    ) {
-      return
-    }
-    lastSnapshot = snapshot
-    void applyCurrentEditorTheme()
-  })
-
-  // Why: `system` theme had no listener before — the editor stayed on the
-  // wrong palette until an unrelated settings change forced a re-render.
-  prefersDarkQuery().addEventListener('change', () => {
-    if (currentAppTheme() === 'system') {
+  let lastKey = selectionKey()
+  const applyWhenChanged = (): void => {
+    const key = selectionKey()
+    if (key !== lastKey) {
+      lastKey = key
       void applyCurrentEditorTheme()
     }
-  })
+  }
+  subscribeAppStoreKeys(['settings'], applyWhenChanged)
+  useCodeEditorThemeStore.subscribe(applyWhenChanged)
+  prefersDarkQuery().addEventListener('change', applyWhenChanged)
 
   void applyCurrentEditorTheme()
-}
-
-function snapshotThemeSettings(): {
-  theme: AppTheme
-  editorThemeLight?: string
-  editorThemeDark?: string
-} {
-  const settings = useAppStore.getState().settings
-  return {
-    theme: settings?.theme ?? 'system',
-    editorThemeLight: settings?.editorThemeLight,
-    editorThemeDark: settings?.editorThemeDark
-  }
 }

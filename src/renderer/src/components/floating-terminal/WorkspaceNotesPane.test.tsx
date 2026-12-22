@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../shared/constants'
-import { ORCA_EDITOR_REQUEST_TAB_CLOSE_EVENT } from '@/components/editor/editor-autosave'
+import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../shared/workspace/identity/floating-workspace-id'
+import { ORCA_EDITOR_REQUEST_TAB_CLOSE_EVENT } from '@/components/editor/autosave/editor-autosave'
 
 const hookRuntime = vi.hoisted(() => ({
   effects: [] as (() => void)[],
@@ -46,15 +46,20 @@ vi.mock('@/store', () => ({
   )
 }))
 
-vi.mock('@/lib/lazy-with-retry', () => ({
+vi.mock('@/store/use-app-store-keys', () => ({
+  useAppStoreKey: (key: string, selector: (value: unknown) => unknown) =>
+    selector(storeMock.state[key])
+}))
+
+vi.mock('@/app-shell/startup/lazy-with-retry', () => ({
   lazyWithRetry: () =>
     function EditorPanel() {
       return null
     }
 }))
 
-vi.mock('@/i18n/i18n', () => ({
-  translate: (_key: string, fallback: string) => fallback
+vi.mock('@/i18n/use-translate', () => ({
+  useTranslate: () => (_key: string, fallback: string) => fallback
 }))
 
 import { WorkspaceNotesPane } from './WorkspaceNotesPane'

@@ -2,17 +2,30 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { Repo } from '../../shared/repo-types'
+import type { Repo } from '../../shared/repository/repo-types'
+import type * as GhAccountTokenModule from './accounts/gh-account-token'
 
-const { loadGithubPatTokenMock } = vi.hoisted(() => ({
-  loadGithubPatTokenMock: vi.fn()
-}))
+const { loadGithubPatTokenMock, resolveKeyringToken, invalidateKeyringToken, ghExec } = vi.hoisted(
+  () => ({
+    loadGithubPatTokenMock: vi.fn(),
+    resolveKeyringToken: vi.fn(),
+    invalidateKeyringToken: vi.fn(),
+    ghExec: vi.fn()
+  })
+)
 vi.mock('./github-pat-store', () => ({
   loadGithubPatToken: loadGithubPatTokenMock
 }))
+vi.mock('./accounts/gh-account-token', async (importOriginal) => ({
+  ...(await importOriginal<typeof GhAccountTokenModule>()),
+  resolveGhAccountToken: resolveKeyringToken,
+  invalidateGhAccountTokenCache: invalidateKeyringToken
+}))
+vi.mock('../git/command-runner/hosted-cli/gh-exec-file', () => ({ ghExecFileAsync: ghExec }))
 
 import {
   _resetGithubAccountEnv,
+  awaitGithubAccountTerminalToken,
   cachedGithubAccountCommitIdentityForCwd,
   cachedGithubAccountTokenForCwd,
   configureGithubAccountEnv,
@@ -25,6 +38,13 @@ import {
   invalidateGithubAccountToken,
   resolveGithubAccountToken
 } from './github-account-env'
+
+beforeEach(() => {
+  ghExec.mockReset()
+  loadGithubPatTokenMock.mockReset()
+  resolveKeyringToken.mockReset()
+  invalidateKeyringToken.mockReset()
+})
 
 function repoWith(path: string, githubAccountRef?: string): Repo {
   return {
@@ -39,12 +59,9 @@ function repoWith(path: string, githubAccountRef?: string): Repo {
 
 describe('github-account-env', () => {
   let dir: string
-  const ghExec = vi.fn()
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'gh-acct-'))
-    ghExec.mockReset()
-    loadGithubPatTokenMock.mockReset()
   })
 
   afterEach(() => {
@@ -53,7 +70,7 @@ describe('github-account-env', () => {
   })
 
   function configure(repos: Repo[]): void {
-    configureGithubAccountEnv({ getRepos: () => repos, ghExec })
+    configureGithubAccountEnv({ getRepos: () => repos })
   }
 
   it('matches the repo path and paths inside it, preferring the longest pin', () => {
@@ -77,58 +94,73 @@ describe('github-account-env', () => {
     expect(githubAccountRefForCwd(worktree)).toBe('gh:github.com:work')
   })
 
-  it('resolves gh-cli tokens via gh auth token and caches them', async () => {
-    configure([repoWith(join(dir, 'r'), 'gh:github.com:work')])
-    ghExec.mockResolvedValue({ stdout: 'gho_tok\n', stderr: '' })
-    await expect(resolveGithubAccountToken('gh:github.com:work')).resolves.toBe('gho_tok')
-    await expect(resolveGithubAccountToken('gh:github.com:work')).resolves.toBe('gho_tok')
-    expect(ghExec).toHaveBeenCalledTimes(1)
-    expect(ghExec).toHaveBeenCalledWith(
-      ['auth', 'token', '--hostname', 'github.com', '--user', 'work'],
-      { skipAccountEnv: true }
-    )
-    invalidateGithubAccountToken('gh:github.com:work')
-    await resolveGithubAccountToken('gh:github.com:work')
-    expect(ghExec).toHaveBeenCalledTimes(2)
+  it('ignores an SSH project that has the same path as a local folder', () => {
+    const path = join(dir, 'work')
+    configure([{ ...repoWith(path, 'gh:github.com:remote'), connectionId: 'ssh-1' }])
+    expect(githubAccountRefForCwd(path)).toBeNull()
   })
 
-  it('falls back to ambient auth when gh cannot produce the token', async () => {
-    configure([repoWith(join(dir, 'r'), 'gh:github.com:gone')])
-    ghExec.mockRejectedValue(new Error('no such user'))
-    await expect(githubAccountTokenForCwd(join(dir, 'r'))).resolves.toBeNull()
+  it('caches a keyring token until it is invalidated', async () => {
+    configure([repoWith(join(dir, 'r'), 'gh:github.com:work')])
+    resolveKeyringToken.mockResolvedValue('gho_tok')
+    await expect(resolveGithubAccountToken('gh:github.com:work')).resolves.toBe('gho_tok')
+    await expect(resolveGithubAccountToken('gh:github.com:work')).resolves.toBe('gho_tok')
+    expect(resolveKeyringToken).toHaveBeenCalledTimes(1)
+    invalidateGithubAccountToken('gh:github.com:work')
+    expect(invalidateKeyringToken).toHaveBeenCalledWith(
+      expect.objectContaining({ host: 'github.com', user: 'work' })
+    )
+    await resolveGithubAccountToken('gh:github.com:work')
+    expect(resolveKeyringToken).toHaveBeenCalledTimes(2)
+  })
+
+  it('refuses instead of using another login when the account is signed out', async () => {
+    const repoPath = join(dir, 'r')
+    configure([repoWith(repoPath, 'gh:github.com:gone')])
+    resolveKeyringToken.mockRejectedValue(new Error('no such user'))
+    await expect(githubAccountTokenForCwd(repoPath)).rejects.toThrow('gone')
+    await expect(githubAccountGitCredentialForCwd(repoPath)).resolves.toEqual({
+      ref: 'gh:github.com:gone',
+      token: null,
+      host: 'github.com',
+      account: 'gone'
+    })
   })
 
   it('resolves pat refs from the token store', async () => {
     const repoPath = join(dir, 'r')
     configure([repoWith(repoPath, 'pat:abc')])
-    loadGithubPatTokenMock.mockReturnValue('ghp_secret')
+    loadGithubPatTokenMock.mockResolvedValue('ghp_secret')
     await expect(githubAccountTokenForCwd(repoPath)).resolves.toEqual({
       ref: 'pat:abc',
-      token: 'ghp_secret'
+      token: 'ghp_secret',
+      host: 'github.com'
     })
     // Sync PTY path serves from the now-warm cache.
-    expect(cachedGithubAccountTokenForCwd(repoPath)).toBe('ghp_secret')
+    expect(cachedGithubAccountTokenForCwd(repoPath)).toEqual({
+      token: 'ghp_secret',
+      host: 'github.com'
+    })
   })
 
-  it('sync lookup returns null before warmup but kicks off resolution', async () => {
+  it('makes a new terminal wait for its account token', async () => {
     const repoPath = join(dir, 'r')
-    configure([repoWith(repoPath, 'gh:github.com:work')])
-    let resolveExec: (v: { stdout: string; stderr: string }) => void = () => {}
-    ghExec.mockImplementation(() => new Promise((res) => (resolveExec = res)))
+    configure([repoWith(repoPath, 'gh:ghe.example.com:work')])
+    resolveKeyringToken.mockResolvedValue('tok')
     expect(cachedGithubAccountTokenForCwd(repoPath)).toBeNull()
-    resolveExec({ stdout: 'tok', stderr: '' })
-    await vi.waitFor(() => expect(cachedGithubAccountTokenForCwd(repoPath)).toBe('tok'))
+    await awaitGithubAccountTerminalToken(repoPath)
+    expect(cachedGithubAccountTokenForCwd(repoPath)).toEqual({
+      token: 'tok',
+      host: 'ghe.example.com'
+    })
   })
 })
 
 describe('githubAccountGitCredentialForCwd', () => {
   let dir: string
-  const ghExec = vi.fn()
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'gh-acct-git-'))
-    ghExec.mockReset()
-    loadGithubPatTokenMock.mockReset()
   })
 
   afterEach(() => {
@@ -139,15 +171,15 @@ describe('githubAccountGitCredentialForCwd', () => {
   it('returns the gh account token with its ref host', async () => {
     const repoPath = join(dir, 'work')
     configureGithubAccountEnv({
-      getRepos: () => [repoWith(repoPath, 'gh:ghe.example.com:me')],
-      ghExec
+      getRepos: () => [repoWith(repoPath, 'gh:ghe.example.com:me')]
     })
-    ghExec.mockResolvedValue({ stdout: 'tok-gh\n', stderr: '' })
+    resolveKeyringToken.mockResolvedValue('tok-gh')
 
     expect(await githubAccountGitCredentialForCwd(repoPath)).toEqual({
       ref: 'gh:ghe.example.com:me',
       token: 'tok-gh',
-      host: 'ghe.example.com'
+      host: 'ghe.example.com',
+      account: 'me'
     })
   })
 
@@ -156,37 +188,38 @@ describe('githubAccountGitCredentialForCwd', () => {
     const otherPath = join(dir, 'other')
     configureGithubAccountEnv({
       getRepos: () => [repoWith(repoPath, 'pat:id-1'), repoWith(otherPath, 'pat:id-2')],
-      ghExec,
-      getPatAccounts: () => [{ id: 'id-1', label: 'work', host: 'ghe.example.com' }]
+      getSettings: () => ({
+        githubPatAccounts: [{ id: 'id-1', label: 'work', host: 'ghe.example.com' }]
+      })
     })
-    loadGithubPatTokenMock.mockReturnValue('tok-pat')
+    loadGithubPatTokenMock.mockResolvedValue('tok-pat')
 
     expect(await githubAccountGitCredentialForCwd(repoPath)).toEqual({
       ref: 'pat:id-1',
       token: 'tok-pat',
-      host: 'ghe.example.com'
+      host: 'ghe.example.com',
+      account: 'work'
     })
     expect(await githubAccountGitCredentialForCwd(otherPath)).toEqual({
       ref: 'pat:id-2',
       token: 'tok-pat',
-      host: 'github.com'
+      host: 'github.com',
+      account: 'saved token'
     })
   })
 
   it('returns null for unpinned paths', async () => {
-    configureGithubAccountEnv({ getRepos: () => [], ghExec })
+    configureGithubAccountEnv({ getRepos: () => [] })
     expect(await githubAccountGitCredentialForCwd(join(dir, 'x'))).toBeNull()
   })
 })
 
 describe('githubAccountCommitIdentityForCwd', () => {
   let dir: string
-  const ghExec = vi.fn()
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'gh-acct-id-'))
-    ghExec.mockReset()
-    loadGithubPatTokenMock.mockReset()
+    resolveKeyringToken.mockResolvedValue('tok-1')
   })
 
   afterEach(() => {
@@ -196,13 +229,9 @@ describe('githubAccountCommitIdentityForCwd', () => {
 
   function configureGhAccount(repoPath: string, user: Record<string, unknown>): void {
     configureGithubAccountEnv({
-      getRepos: () => [repoWith(repoPath, 'gh:github.com:me')],
-      ghExec
+      getRepos: () => [repoWith(repoPath, 'gh:github.com:me')]
     })
     ghExec.mockImplementation(async (args: string[], options: { env?: NodeJS.ProcessEnv }) => {
-      if (args[0] === 'auth') {
-        return { stdout: 'tok-1\n', stderr: '' }
-      }
       expect(args).toEqual(['api', '--hostname', 'github.com', 'user'])
       expect(options.env?.GH_TOKEN).toBe('tok-1')
       return { stdout: JSON.stringify(user), stderr: '' }
@@ -250,7 +279,7 @@ describe('githubAccountCommitIdentityForCwd', () => {
     await githubAccountCommitIdentityForCwd(repoPath)
     await githubAccountCommitIdentityForCwd(repoPath)
 
-    expect(ghExec.mock.calls.filter(([args]) => args[0] === 'api')).toHaveLength(1)
+    expect(ghExec).toHaveBeenCalledTimes(1)
   })
 
   it('serves the sync PTY path only after resolution and clears on invalidation', async () => {
@@ -271,15 +300,9 @@ describe('githubAccountCommitIdentityForCwd', () => {
   it('returns null when the identity lookup fails', async () => {
     const repoPath = join(dir, 'work')
     configureGithubAccountEnv({
-      getRepos: () => [repoWith(repoPath, 'gh:github.com:me')],
-      ghExec
+      getRepos: () => [repoWith(repoPath, 'gh:github.com:me')]
     })
-    ghExec.mockImplementation(async (args: string[]) => {
-      if (args[0] === 'auth') {
-        return { stdout: 'tok-1\n', stderr: '' }
-      }
-      throw new Error('gh missing')
-    })
+    ghExec.mockRejectedValue(new Error('gh missing'))
 
     expect(await githubAccountCommitIdentityForCwd(repoPath)).toBeNull()
   })
@@ -296,8 +319,7 @@ describe('githubAccountBindingForCwd', () => {
         repoWith('/keyring', 'gh:github.com:work-login'),
         repoWith('/pat', 'pat:token-1'),
         repoWith('/unpinned')
-      ],
-      ghExec: vi.fn()
+      ]
     })
 
     expect(githubAccountBindingForCwd('/keyring/src')).toEqual({

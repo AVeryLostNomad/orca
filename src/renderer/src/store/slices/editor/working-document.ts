@@ -1,14 +1,19 @@
 import type { AppState } from '../../types'
 import {
-  assertEditorFileOperationCurrent,
   captureEditorFileOperationProvenance,
   type EditorFileOperationProvenance
-} from '@/lib/editor-file-operation-owner'
-import { isLocalWindowsDesktopClient } from '@/lib/desktop-window-chrome'
-import { areLocalWindowsWslPathAliases } from '../../../../../shared/cross-platform-path'
-import type { ExecutionHostId } from '../../../../../shared/execution-host'
+} from '@/lib/editor/file-operations/editor-file-operation-provenance'
+import { captureEditorFileOperationForOwner } from '@/lib/editor/file-operations/editor-file-child-owner'
+import { isLocalWindowsDesktopClient } from '@/app-shell/chrome/desktop-window-chrome'
+import { areLocalWindowsWslPathAliases } from '../../../../../shared/file-access/wsl-path-aliases'
+import { isWindowsAbsolutePathLike } from '../../../../../shared/file-access/cross-platform-path'
+import { editorPathKey } from '@/components/editor/external-change-path-key'
+import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import type { OpenFile } from './types/open-file'
 export type WorkingDocumentId = string & { readonly __workingDocumentId: unique symbol }
+
+/** One document's move to the id its new path gives it. */
+export type WorkingDocumentRekey = { oldId: WorkingDocumentId; newId: WorkingDocumentId }
 
 export type WorkingDocumentOwner = {
   executionHostId: ExecutionHostId
@@ -55,7 +60,7 @@ export type WorkingDocumentExternalStatePatch = Pick<
 /**
  * File paths have already been admitted by their owning file-operation route. Deliberately retain
  * that spelling: POSIX case, symlinks, and SSH paths must not be normalized as local filesystem
- * paths. Local Windows/WSL aliases are resolved before document retention.
+ * paths. Windows spellings and local WSL aliases are resolved before document retention.
  */
 export function canonicalWorkingDocumentPath(filePath: string): string {
   return filePath
@@ -99,20 +104,20 @@ export function buildWorkingDocumentTarget(
     | 'language'
     | 'runtimeEnvironmentId'
     | 'externalSshTargetId'
+    | 'terminalArtifactGrantId'
     | 'operationProvenance'
   >
 ): WorkingDocumentTarget {
-  const operationProvenance =
-    file.operationProvenance ??
-    captureEditorFileOperationProvenance(
-      state,
-      file.worktreeId,
-      file.runtimeEnvironmentId,
-      file.runtimeEnvironmentId !== undefined
-    )
-  const route = file.operationProvenance
-    ? assertEditorFileOperationCurrent(state, file.worktreeId, operationProvenance)
-    : operationProvenance.generation.route
+  // A tab keeps its owner but uses that host's current session, so a reconnect does not strand it.
+  const operationProvenance = file.operationProvenance
+    ? captureEditorFileOperationForOwner(state, file, file.operationProvenance)
+    : captureEditorFileOperationProvenance(
+        state,
+        file.worktreeId,
+        file.runtimeEnvironmentId,
+        file.runtimeEnvironmentId !== undefined
+      )
+  const route = operationProvenance.generation.route
   if (!route.executionHostId) {
     throw new Error("Couldn't verify which host owns this file.")
   }
@@ -121,18 +126,21 @@ export function buildWorkingDocumentTarget(
     runtimeEnvironmentId: route.runtimeEnvironmentId
   }
   let filePath = canonicalWorkingDocumentPath(file.filePath)
-  if (
+  const localWindows =
     isLocalWindowsDesktopClient() &&
     route.executionHostId === 'local' &&
     route.runtimeEnvironmentId === null &&
     !file.externalSshTargetId
-  ) {
+  // Terminal artifact grants bind an exact canonical path string on the host.
+  if (!file.terminalArtifactGrantId && (localWindows || isWindowsAbsolutePathLike(filePath))) {
+    const pathKey = editorPathKey(filePath, localWindows)
     const admittedAlias = Object.values(state.workingDocuments).find(
       (document) =>
         document.target.owner.executionHostId === owner.executionHostId &&
         document.target.owner.runtimeEnvironmentId === owner.runtimeEnvironmentId &&
-        !document.target.externalSshTargetId &&
-        areLocalWindowsWslPathAliases(document.target.filePath, filePath)
+        document.target.externalSshTargetId === file.externalSshTargetId &&
+        (editorPathKey(document.target.filePath, localWindows) === pathKey ||
+          (localWindows && areLocalWindowsWslPathAliases(document.target.filePath, filePath)))
     )
     if (admittedAlias) {
       filePath = admittedAlias.target.filePath
@@ -146,32 +154,6 @@ export function buildWorkingDocumentTarget(
     language: file.language,
     ...(file.externalSshTargetId ? { externalSshTargetId: file.externalSshTargetId } : {}),
     operationProvenance
-  }
-}
-
-/** Projects a target from an already admitted file. Do not use this to admit a new document. */
-export function getWorkingDocumentTarget(
-  file: Pick<
-    OpenFile,
-    | 'filePath'
-    | 'worktreeId'
-    | 'relativePath'
-    | 'language'
-    | 'externalSshTargetId'
-    | 'operationProvenance'
-  >
-): WorkingDocumentTarget | null {
-  if (!file.operationProvenance) {
-    return null
-  }
-  return {
-    owner: getWorkingDocumentOwner(file.operationProvenance),
-    filePath: canonicalWorkingDocumentPath(file.filePath),
-    worktreeId: file.worktreeId,
-    relativePath: file.relativePath,
-    language: file.language,
-    ...(file.externalSshTargetId ? { externalSshTargetId: file.externalSshTargetId } : {}),
-    operationProvenance: file.operationProvenance
   }
 }
 

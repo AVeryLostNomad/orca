@@ -1,62 +1,72 @@
 import React, { useRef, useState } from 'react'
 import { AlertTriangle, Loader2, ServerOff } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { translate } from '@/i18n/i18n'
-import { cn } from '@/lib/utils'
-import { LOCAL_EXECUTION_HOST_ID, type ExecutionHostId } from '../../../../shared/execution-host'
+import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { cn } from '@/lib/class-names'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  type ExecutionHostId
+} from '../../../../shared/execution-host/execution-host'
 import type { SidebarHostPage } from './sidebar-host-pages'
-import { SidebarHostMenu } from './SidebarHostMenu'
+import { getHostHeaderDetail } from './worktree-list/rows/host-header-detail'
+import { VmStateIcon } from './workspace-card/surface/WorktreeCardVmStateBadge'
+import { SidebarHostMenu } from './worktree-list/rows/HostSectionHeaderMenu'
 
 export function getSidebarHostPagePanelId(hostId: ExecutionHostId): string {
   return `sidebar-host-page-${encodeURIComponent(hostId)}`
 }
 
-function getHostPageTitle(page: SidebarHostPage, sectionKind: 'projects' | 'workspaces'): string {
+function getHostPageTitle(
+  page: SidebarHostPage,
+  sectionKind: 'projects' | 'workspaces',
+  t: Translate
+): string {
   if (page.id !== LOCAL_EXECUTION_HOST_ID) {
     return page.label
   }
   return sectionKind === 'projects'
-    ? translate('dashboard.sidebar.localProjects', 'Local Projects')
-    : translate('dashboard.sidebar.localWorkspaces', 'Local Workspaces')
+    ? t('dashboard.sidebar.localProjects', 'Local Projects')
+    : t('dashboard.sidebar.localWorkspaces', 'Local Workspaces')
+}
+
+function getHostPageStatusIcon(page: SidebarHostPage): React.JSX.Element | null {
+  if (page.vmState) {
+    return <VmStateIcon state={page.vmState} sizeClassName="size-3" />
+  }
+  if (page.health === 'connecting') {
+    return <Loader2 className="size-3 shrink-0 animate-spin text-muted-foreground" />
+  }
+  if (
+    page.health === 'blocked' ||
+    page.health === 'error' ||
+    page.connectionStatus === 'auth-failed'
+  ) {
+    return <AlertTriangle className="size-3 shrink-0 text-destructive" />
+  }
+  if (page.health === 'disconnected' || page.health === 'suspended') {
+    return <ServerOff className="size-3 shrink-0 text-muted-foreground/80" />
+  }
+  // Healthy is the silent default.
+  return null
 }
 
 function getHostPageStatus(
-  page: SidebarHostPage
+  page: SidebarHostPage,
+  t: Translate
 ): { icon: React.JSX.Element; text: string } | null {
-  if (page.health === 'connecting') {
-    return {
-      icon: <Loader2 className="size-3 shrink-0 animate-spin text-muted-foreground" />,
-      text: translate('dashboard.sidebar.hostConnecting', 'Connecting…')
-    }
+  const icon = getHostPageStatusIcon(page)
+  if (!icon) {
+    return null
   }
-  if (page.health === 'blocked') {
-    return {
-      icon: <AlertTriangle className="size-3 shrink-0 text-destructive" />,
-      text: translate('auto.components.sidebar.WorktreeList.7a8b9c0d1e', 'Update required')
-    }
+  return {
+    icon,
+    text:
+      page.health === 'connecting'
+        ? t('dashboard.sidebar.hostConnecting', 'Connecting…')
+        : page.health === 'error' && page.connectionStatus !== 'auth-failed'
+          ? (page.failureReason ?? t('dashboard.sidebar.hostUnreachable', 'Unreachable'))
+          : (getHostHeaderDetail(page, t)?.text ?? page.label)
   }
-  if (page.connectionStatus === 'auth-failed') {
-    return {
-      icon: <AlertTriangle className="size-3 shrink-0 text-destructive" />,
-      text: translate(
-        'auto.components.sidebar.WorktreeList.hostAuthNeeded',
-        'Authentication needed'
-      )
-    }
-  }
-  if (page.health === 'error') {
-    return {
-      icon: <AlertTriangle className="size-3 shrink-0 text-destructive" />,
-      text: translate('dashboard.sidebar.hostUnreachable', 'Unreachable')
-    }
-  }
-  if (page.health === 'disconnected') {
-    return {
-      icon: <ServerOff className="size-3 shrink-0 text-muted-foreground/80" />,
-      text: translate('auto.components.sidebar.WorktreeList.hostDisconnected', 'Disconnected')
-    }
-  }
-  return null
 }
 
 function SidebarHostPagePips({
@@ -70,6 +80,7 @@ function SidebarHostPagePips({
   sectionKind: 'projects' | 'workspaces'
   onSelectPage: (hostId: ExecutionHostId) => void
 }): React.JSX.Element {
+  const t = useTranslate()
   const tabRefs = useRef(new Map<ExecutionHostId, HTMLButtonElement>())
   const activeIndex = pages.findIndex((page) => page.id === activePageId)
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
@@ -85,13 +96,13 @@ function SidebarHostPagePips({
   return (
     <div
       role="tablist"
-      aria-label={translate('dashboard.sidebar.hostPages', 'Hosts')}
+      aria-label={t('dashboard.sidebar.hostPages', 'Hosts')}
       className="flex shrink-0 items-center"
       onKeyDown={handleKeyDown}
     >
       {pages.map((page) => {
         const active = page.id === activePageId
-        const title = getHostPageTitle(page, sectionKind)
+        const title = getHostPageTitle(page, sectionKind, t)
         const attention = page.health === 'blocked' || page.health === 'error'
         return (
           <Tooltip key={page.id}>
@@ -135,69 +146,92 @@ function SidebarHostPagePips({
   )
 }
 
-/**
- * Sidebar section title for the paged host sidebars: "Local Projects" or the remote host's
- * name, the page pips, and host status/actions for remote pages.
- */
-export function SidebarHostPageTitle({
-  pages,
-  activePage,
-  sectionKind,
-  onSelectPage
-}: {
+/** The Projects header's parts for the paged host sidebars: the host's name, its status, page pips and host menu. */
+export type SidebarHostPageTitleProps = {
   pages: readonly SidebarHostPage[]
   activePage: SidebarHostPage
   sectionKind: 'projects' | 'workspaces'
   onSelectPage: (hostId: ExecutionHostId) => void
+}
+
+/** Null while one local page leaves the section's own title in place. */
+export function getSidebarHostPageTitle(
+  {
+    pages,
+    activePage,
+    sectionKind
+  }: Pick<SidebarHostPageTitleProps, 'pages' | 'activePage' | 'sectionKind'>,
+  t: Translate
+): string | null {
+  return pages.length > 1 || activePage.id !== LOCAL_EXECUTION_HOST_ID
+    ? getHostPageTitle(activePage, sectionKind, t)
+    : null
+}
+
+/** Slides in from the side the new page came from, matching the pager. */
+export function SidebarHostPageTitleText({
+  title,
+  pageId,
+  pageIndex
+}: {
+  title: string
+  pageId: ExecutionHostId
+  pageIndex: number
 }): React.JSX.Element {
-  const remote = activePage.id !== LOCAL_EXECUTION_HOST_ID
-  const title =
-    pages.length > 1 || remote
-      ? getHostPageTitle(activePage, sectionKind)
-      : sectionKind === 'projects'
-        ? translate('dashboard.sidebar.projects', 'Projects')
-        : translate('dashboard.sidebar.workspaces', 'Workspaces')
-  const status = remote ? getHostPageStatus(activePage) : null
-  const activeIndex = pages.findIndex((page) => page.id === activePage.id)
-  // Why: slide the title in from the side the new page came from, matching the pager.
-  const [titleMotion, setTitleMotion] = useState<{
+  const [motion, setMotion] = useState<{
     pageId: ExecutionHostId
     index: number
     enterClass: string | null
-  }>({ pageId: activePage.id, index: activeIndex, enterClass: null })
-  if (titleMotion.pageId !== activePage.id) {
-    setTitleMotion({
-      pageId: activePage.id,
-      index: activeIndex,
-      enterClass: activeIndex < titleMotion.index ? 'slide-in-from-left-2' : 'slide-in-from-right-2'
+  }>({ pageId, index: pageIndex, enterClass: null })
+  if (motion.pageId !== pageId) {
+    setMotion({
+      pageId,
+      index: pageIndex,
+      enterClass: pageIndex < motion.index ? 'slide-in-from-left-2' : 'slide-in-from-right-2'
     })
   }
-  const titleEnterClass = titleMotion.pageId === activePage.id ? titleMotion.enterClass : null
   return (
-    <div className="group/host-page flex min-w-0 items-center gap-0.5 pl-2">
-      {status ? (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span className="inline-flex shrink-0 pr-1" aria-label={status.text}>
-              {status.icon}
-            </span>
-          </TooltipTrigger>
-          <TooltipContent side="bottom" sideOffset={6}>
-            {status.text}
-          </TooltipContent>
-        </Tooltip>
-      ) : null}
-      <span
-        key={activePage.id}
-        className={cn(
-          'min-w-0 select-none truncate pr-0.5 text-xs font-semibold text-muted-foreground/80',
-          titleEnterClass &&
-            `animate-in fade-in-0 duration-300 motion-reduce:animate-none ${titleEnterClass}`
-        )}
-        data-sidebar-section-title={sectionKind}
-      >
-        {title}
-      </span>
+    <span
+      key={pageId}
+      className={cn(
+        'inline-block max-w-full truncate align-bottom',
+        motion.pageId === pageId &&
+          motion.enterClass &&
+          `animate-in fade-in-0 duration-300 motion-reduce:animate-none ${motion.enterClass}`
+      )}
+    >
+      {title}
+    </span>
+  )
+}
+
+export function SidebarHostPageStatus({
+  activePage
+}: Pick<SidebarHostPageTitleProps, 'activePage'>): React.JSX.Element | null {
+  const t = useTranslate()
+  const status = activePage.id === LOCAL_EXECUTION_HOST_ID ? null : getHostPageStatus(activePage, t)
+  return status ? (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className="relative inline-flex shrink-0 pl-2" aria-label={status.text}>
+          {status.icon}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" sideOffset={6}>
+        {status.text}
+      </TooltipContent>
+    </Tooltip>
+  ) : null
+}
+
+export function SidebarHostPageControls({
+  pages,
+  activePage,
+  sectionKind,
+  onSelectPage
+}: SidebarHostPageTitleProps): React.JSX.Element {
+  return (
+    <div className="relative flex shrink-0 items-center gap-0.5 empty:hidden">
       {pages.length > 1 ? (
         <SidebarHostPagePips
           pages={pages}
@@ -206,7 +240,7 @@ export function SidebarHostPageTitle({
           onSelectPage={onSelectPage}
         />
       ) : null}
-      {remote ? <SidebarHostMenu host={activePage} /> : null}
+      {activePage.id === LOCAL_EXECUTION_HOST_ID ? null : <SidebarHostMenu host={activePage} />}
     </div>
   )
 }

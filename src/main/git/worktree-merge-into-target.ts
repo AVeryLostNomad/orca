@@ -1,11 +1,11 @@
-import { runWithGitWorktreeOperationLock } from '../../shared/git-worktree-operation-lock'
-import type { GitRuntimeOptions } from './git-runtime-options'
-import { gitOptionsForWorktree } from './git-runtime-options'
-import { gitExecFileAsync } from './runner'
-import { runWithGitReadCacheInvalidation } from './status'
-import { detectConflictOperation } from './source-control/git-conflict-operation'
-import { listWorktreesStrict } from './worktree-listing'
-import { areWorktreePathsEqual } from './worktree-path-comparison'
+import { runWithGitWorktreeOperationLock } from '../../shared/git/worktrees/git-worktree-operation-lock'
+import type { GitRuntimeOptions } from './command-runner/git-runtime-options'
+import { gitOptionsForWorktree } from './command-runner/git-runtime-options'
+import { gitExecFileAsync } from './command-runner/git-exec-file'
+import { runWithGitReadCacheInvalidation } from './source-control/git-read-cache-invalidation'
+import { detectConflictOperation } from './source-control/mutations/git-conflict-operation'
+import { listWorktreesStrict } from './worktrees/catalog/worktree-listing'
+import { areWorktreePathsEqual } from './worktrees/catalog/worktree-path-comparison'
 import type {
   WorktreeMergeIntoTargetResult,
   WorktreeMergeMode

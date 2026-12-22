@@ -1,10 +1,10 @@
 import { memo, useCallback, useMemo } from 'react'
-import { useShallow } from 'zustand/react/shallow'
-import { useAppStore } from '../../store'
+import { useAppStoreEntry } from '@/store/use-app-store-keys'
+import { appStoreActions } from '@/store/actions'
 import type { DataStudioTab } from '../../../../shared/data-studio-types'
-import type { Tab, TabGroup } from '../../../../shared/tab-types'
+import type { Tab, TabGroup } from '../../../../shared/workspace-layout/tab-groups/tab-types'
 import DataStudioPane from './DataStudioPane'
-import { tabGroupBodyAnchorName } from '../tab-group/tab-group-body-anchor'
+import { tabGroupBodyAnchorName } from '../tab-group/retained-pane/tab-group-body-anchor'
 
 // Why: mirrors CodeServerPaneOverlayLayer — the Data Studio `<webview>`
 // destroys its guest on reparent, and the pane ties acquire/release + webview
@@ -102,20 +102,16 @@ const DataStudioPaneOverlayLayer = memo(function DataStudioPaneOverlayLayer({
   worktreeId: string
   isWorktreeActive: boolean
 }): React.JSX.Element {
-  const { dataStudioTabs, unifiedTabs, groups } = useAppStore(
-    useShallow((state) => ({
-      dataStudioTabs: state.dataStudioTabsByWorktree[worktreeId] ?? EMPTY_DATA_STUDIO_TABS,
-      unifiedTabs: state.unifiedTabsByWorktree[worktreeId] ?? EMPTY_UNIFIED_TABS,
-      groups: state.groupsByWorktree[worktreeId] ?? EMPTY_GROUPS
-    }))
-  )
-  const focusGroup = useAppStore((state) => state.focusGroup)
+  const dataStudioTabs =
+    useAppStoreEntry('dataStudioTabsByWorktree', worktreeId) ?? EMPTY_DATA_STUDIO_TABS
+  const unifiedTabs = useAppStoreEntry('unifiedTabsByWorktree', worktreeId) ?? EMPTY_UNIFIED_TABS
+  const groups = useAppStoreEntry('groupsByWorktree', worktreeId) ?? EMPTY_GROUPS
 
   // Why: stable callback identity so the slot's memo isn't broken by a fresh
   // function reference every render.
   const focusOwningGroup = useCallback(
-    (groupId: string) => focusGroup(worktreeId, groupId),
-    [focusGroup, worktreeId]
+    (groupId: string) => appStoreActions.focusGroup(worktreeId, groupId),
+    [worktreeId]
   )
 
   // Why: derive the lookup OUTSIDE the zustand selector so shallow equality

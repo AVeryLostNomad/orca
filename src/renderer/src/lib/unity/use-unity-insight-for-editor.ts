@@ -1,8 +1,8 @@
 import { useEffect } from 'react'
 import type { editor } from 'monaco-editor'
-import { useAppStore } from '@/store'
-import { monaco } from '@/lib/monaco-setup'
-import { getConnectionIdForFile } from '@/lib/connection-context'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { monaco } from '@/lib/editor/monaco/monaco-setup'
+import { getConnectionIdForFile } from '@/lib/workspace/ownership/connection-context'
 import { addOpenUnityDocsAction } from './unity-docs'
 import { attachUnityModelInsight } from './unity-insight-model-state'
 import { ensureUnityMonacoProviders } from './unity-monaco-providers'
@@ -27,7 +27,10 @@ export function useUnityInsightForEditor(args: {
   worktreeId: string | undefined
 }): void {
   const { mountedEditor, filePath, relativePath, language, worktreeId } = args
-  const enabled = useAppStore((s) => s.settings?.unityIntegrationEnabled !== false)
+  const enabled = useAppStoreKey(
+    'settings',
+    (settings) => settings?.unityIntegrationEnabled !== false
+  )
 
   useEffect(() => {
     if (!enabled || !mountedEditor || language !== 'csharp' || !worktreeId || !window.api?.unity) {

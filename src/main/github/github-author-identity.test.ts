@@ -5,7 +5,7 @@ const { ghExecFileAsyncMock, resolveGithubAccountTokenMock } = vi.hoisted(() => 
   resolveGithubAccountTokenMock: vi.fn()
 }))
 
-vi.mock('../git/runner', () => ({
+vi.mock('../git/command-runner/hosted-cli/gh-exec-file', () => ({
   ghExecFileAsync: ghExecFileAsyncMock
 }))
 

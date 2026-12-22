@@ -1,7 +1,7 @@
 import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
 import { app } from 'electron'
-import { registerAppOwnedAllowedRoot } from './filesystem/filesystem-allowed-roots'
+import { registerAppOwnedAllowedRoot } from './filesystem/access/filesystem-allowed-roots'
 
 const SCRATCH_FILE_DIRNAME = 'scratch-files'
 

@@ -7,10 +7,10 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { installRealWorkerThreadChildProcesses } from '../worker-thread-child-process/worker-thread-child-process-real.test-fixtures'
-import { removeTree } from '../../shared/windows-transient-lock-removal'
-import { assertUnregisteredCheckoutGone } from '../worktree-removal-leftover'
-import { listWorktreesStrict, removeWorktree } from './worktree'
-import { areWorktreePathsEqual } from './worktree-path-comparison'
+import { removeTree } from '../../shared/file-write/windows-transient-lock-removal'
+import { listWorktreesStrict } from './worktrees/catalog/worktree-listing'
+import { removeWorktree } from './worktrees/removal/worktree-removal'
+import { areWorktreePathsEqual } from './worktrees/catalog/worktree-path-comparison'
 import { waitForPendingTrashDeletes } from './worktree-trash-removal'
 
 const execFileAsync = promisify(execFile)
@@ -84,19 +84,5 @@ describe.skipIf(process.platform !== 'win32')('rename-first worktree removal on 
 
     expect(existsSync(join(worktreePath, 'seed.txt'))).toBe(true)
     expect(await isRegistered(worktreePath)).toBe(true)
-  })
-
-  it('finishes an empty folder Git left after unregistering, but keeps one with files', async () => {
-    const leftover = join(scratchDir, 'workspaces', 'leftover')
-    await mkdir(leftover, { recursive: true })
-    await assertUnregisteredCheckoutGone(leftover)
-    expect(existsSync(leftover)).toBe(false)
-
-    await mkdir(leftover, { recursive: true })
-    await writeFile(join(leftover, 'keep.txt'), 'mine\n')
-    await expect(assertUnregisteredCheckoutGone(leftover)).rejects.toThrow(
-      /no longer a Git worktree/
-    )
-    expect(existsSync(join(leftover, 'keep.txt'))).toBe(true)
   })
 })

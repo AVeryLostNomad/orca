@@ -3,8 +3,15 @@ import type { WorkingDocumentId } from '@/store/slices/editor/working-document'
 type PendingEditorFlush = {
   sourceRevision: number
   flush: () => void
+} & PendingEditorFlushOptions
+
+export type PendingEditorFlushOptions = {
   /** An active input (e.g. a CSV cell) commits only on explicit saves, never under autosave. */
   skipOnAutosave?: boolean
+  /** Whether the producer holds input the document does not have yet. */
+  hasChange?: () => boolean
+  /** Keeps pending input as unsaved text when the view closes and `flush` can't commit it. */
+  preserve?: () => void
 }
 
 // A document can be rendered by Monaco, a rich editor, and one or more diff
@@ -18,11 +25,11 @@ export function registerPendingEditorFlush(
   surfaceId: string,
   sourceRevision: number,
   flush: () => void,
-  options?: { skipOnAutosave?: boolean }
+  options?: PendingEditorFlushOptions
 ): () => void {
   const flushes = pendingEditorFlushes.get(documentId) ?? new Map<string, PendingEditorFlush>()
   pendingEditorFlushes.set(documentId, flushes)
-  const entry = { sourceRevision, flush, skipOnAutosave: options?.skipOnAutosave }
+  const entry: PendingEditorFlush = { sourceRevision, flush, ...options }
   flushes.set(surfaceId, entry)
 
   return () => {
@@ -60,5 +67,37 @@ export function flushPendingEditorChangeAt(
       continue
     }
     entry.flush()
+  }
+}
+
+export function hasPendingEditorChange(documentId: WorkingDocumentId): boolean {
+  for (const entry of pendingEditorFlushes.get(documentId)?.values() ?? []) {
+    if (entry.hasChange?.()) {
+      return true
+    }
+  }
+  return false
+}
+
+/** Before closing, flush every pane of the document; a pane that can't commit keeps its input as text. */
+export function flushClosingEditorChanges(
+  documentId: WorkingDocumentId,
+  currentRevision: () => number | undefined
+): void {
+  for (const entry of Array.from(pendingEditorFlushes.get(documentId)?.values() ?? [])) {
+    if (currentRevision() !== entry.sourceRevision) {
+      continue
+    }
+    try {
+      entry.flush()
+    } catch (error) {
+      // A failed flush must preserve input without blocking other panes from closing.
+      console.error('[editor] flushing pending edits before tabs close failed', error)
+      try {
+        entry.preserve?.()
+      } catch (preserveError) {
+        console.error('[editor] preserving pending edits before tabs close failed', preserveError)
+      }
+    }
   }
 }

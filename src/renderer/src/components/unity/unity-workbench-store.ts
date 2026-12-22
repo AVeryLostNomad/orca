@@ -1,12 +1,13 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useAppStore } from '@/store'
-import { getConnectionId } from '@/lib/connection-context'
-import { getRuntimeTargetForWorktreeOwner } from '@/lib/file-owner-runtime-target'
-import { findWorktreeById } from '@/store/slices/worktree-helpers'
-import { selectFolderWorkspaces, selectWorktreesByRepo } from '@/store/workspace-record-selectors'
-import { parseWorkspaceKey } from '../../../../shared/workspace-scope'
-import { isPathInsideOrEqual } from '../../../../shared/cross-platform-path'
-import type { GlobalSettings } from '../../../../shared/global-settings-types'
+import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
+import { getConnectionId } from '@/lib/workspace/ownership/connection-context'
+import { getRuntimeTargetForWorktreeOwner } from '@/lib/files/access/file-owner-runtime-target'
+import { findWorktreeById } from '@/store/github/refresh/worktree-refresh'
+import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
+import { parseWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
+import { isPathInsideOrEqual } from '../../../../shared/file-access/cross-platform-path'
+import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import type {
   UnityCliStatus,
   UnityEditorState,
@@ -75,7 +76,7 @@ export function resolveLocalUnityWorkspaceRoot(
   if (getRuntimeTargetForWorktreeOwner(state, worktreeId)?.kind !== 'local') {
     return null
   }
-  return findWorktreeById(selectWorktreesByRepo(state), worktreeId)?.path ?? null
+  return findWorktreeById(state, worktreeId)?.path ?? null
 }
 
 /** Unity project roots at or below a local workspace root, cached for the session. */
@@ -91,13 +92,21 @@ export function loadUnityProjectRoots(workspaceRoot: string): Promise<string[]> 
   return request
 }
 
+/** Unity roots of a workspace once discovered (empty when remote or with integration off). */
+export async function loadWorkspaceUnityProjectRoots(worktreeId: string): Promise<string[]> {
+  const workspaceRoot = isUnityIntegrationEnabled(useAppStore.getState().settings)
+    ? resolveLocalUnityWorkspaceRoot(worktreeId)
+    : null
+  return workspaceRoot ? loadUnityProjectRoots(workspaceRoot) : EMPTY_ROOTS
+}
+
 export function unityProjectRootFor(roots: readonly string[], path: string): string | null {
   return roots.find((root) => isPathInsideOrEqual(root, path)) ?? null
 }
 
 /** Unity roots of a workspace (empty while loading, remote, or with integration off). */
 export function useUnityWorkspaceProjectRoots(worktreeId: string | null | undefined): string[] {
-  const enabled = useAppStore((s) => isUnityIntegrationEnabled(s.settings))
+  const enabled = useAppStoreKey('settings', isUnityIntegrationEnabled)
   const workspaceRoot = enabled ? resolveLocalUnityWorkspaceRoot(worktreeId) : null
   const [loaded, setLoaded] = useState<{ workspaceRoot: string; roots: string[] } | null>(null)
   useEffect(() => {
@@ -226,8 +235,8 @@ export function useUnityProject(projectRoot: string | null): ActiveUnityProject 
 
 /** Unity project of the active local workspace, preferring the one containing the active file. */
 export function useActiveUnityProjectRoot(): string | null {
-  const activeWorktreeId = useAppStore((s) => s.activeWorktreeId)
-  const activeFilePath = useAppStore((s) => {
+  const activeWorktreeId = useAppStoreKey('activeWorktreeId')
+  const activeFilePath = useAppStoreFields(['activeFileId', 'openFiles'], (s) => {
     const activeFile = s.activeFileId
       ? s.openFiles.find((file) => file.id === s.activeFileId)
       : null

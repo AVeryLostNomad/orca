@@ -1,4 +1,4 @@
-import { getRendererAppPlatform } from '@/lib/renderer-app-platform'
+import { getRendererAppPlatform } from '@/app-shell/platform/renderer-app-platform'
 
 export type DataStudioTabCreateGate = {
   /** Show the enabled "New Data Studio Tab" entry (searchable + static menu). */
