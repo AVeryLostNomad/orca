@@ -52,8 +52,13 @@ test.describe('Popup terminal', () => {
       })
     ).toBe(initialTabCount)
 
-    await orcaPage.keyboard.press('Escape')
-    await expect(orcaPage.getByRole('dialog', { name: 'Popup Terminal' })).toBeHidden()
+    // Escape belongs to the shell until it is idle, so a press during shell startup keeps the popup open.
+    await expect(async () => {
+      await orcaPage.keyboard.press('Escape')
+      await expect(orcaPage.getByRole('dialog', { name: 'Popup Terminal' })).toBeHidden({
+        timeout: 2_000
+      })
+    }).toPass({ timeout: 30_000 })
 
     await electronApp.evaluate(({ BrowserWindow }) => {
       const webContents = BrowserWindow.getAllWindows()[0]?.webContents
