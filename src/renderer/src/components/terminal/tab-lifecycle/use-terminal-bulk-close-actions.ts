@@ -81,8 +81,6 @@ export function useTerminalBulkCloseActions(
           continue
         } else if (unifiedTab?.contentType === 'vscode') {
           state.closeCodeServerTab(unifiedTab.entityId)
-        } else if (unifiedTab?.contentType === 'datastudio') {
-          state.closeDataStudioTab(unifiedTab.entityId)
         } else if (unifiedTab?.contentType === 'simulator') {
           state.closeUnifiedTab(unifiedTab.id)
         }

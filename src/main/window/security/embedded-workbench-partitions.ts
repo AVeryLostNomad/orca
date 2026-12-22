@@ -1,4 +1,4 @@
-import { session, type Session } from 'electron'
+import type { Session } from 'electron'
 import { loadBrowserHub } from '../../browser/hub/browser-hub-loader'
 
 export type EmbeddedWorkbenchPartition = { id: string; label: string; partition: string }
@@ -15,7 +15,7 @@ export function isEmbeddedWorkbenchSession(candidate: Session): boolean {
   return admittedSessions.has(candidate)
 }
 
-/** Lets a VS Code or Data Studio webview attach, with the same hardening as browser sessions. */
+/** Lets the VS Code webview attach, with the same hardening as browser sessions. */
 export async function admitEmbeddedWorkbenchPartition({
   id,
   label,
@@ -31,14 +31,4 @@ export async function admitEmbeddedWorkbenchPartition({
   hub.installBrowserSessionPartitionPolicies(profile).catch(() => {
     console.warn(`[embedded-workbench] Failed to apply proxy to ${label}`)
   })
-}
-
-export async function retireEmbeddedWorkbenchPartition(partition: string): Promise<void> {
-  admittedPartitions.delete(partition)
-  const hub = await loadBrowserHub()
-  const retired = session.fromPartition(partition)
-  admittedSessions.delete(retired)
-  hub.clearBrowserSessionPartitionPolicies(partition, retired)
-  await retired.clearStorageData()
-  await retired.clearCache()
 }

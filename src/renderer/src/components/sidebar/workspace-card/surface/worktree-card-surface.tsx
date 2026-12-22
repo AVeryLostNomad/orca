@@ -24,7 +24,6 @@ export function WorktreeCardSurface({ card }: { card: WorktreeCardController }):
     selectedWorktrees,
     onAssignWorkspaceStatus,
     affiliateListMode,
-    workspaceRecordMutable,
     isActiveSurface,
     activeSurfaceVariant,
     isMultiSelected,
@@ -177,7 +176,6 @@ export function WorktreeCardSurface({ card }: { card: WorktreeCardController }):
         onContextMenuSelect={handleContextMenuSelect}
         onAssignWorkspaceStatus={onAssignWorkspaceStatus}
         onOpenChange={card.detailsHoverControl.setContextMenuOpen}
-        workspaceRecordMutable={workspaceRecordMutable}
       >
         {cardBody}
       </WorktreeContextMenu>

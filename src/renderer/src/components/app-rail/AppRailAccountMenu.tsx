@@ -85,7 +85,7 @@ export function AppRailAccountMenu({
   const setupDescriptionId = useId()
   // The sign-out dialog opens from a menu row, so it has no trigger of its own to hand focus back to.
   const triggerRef = useRef<HTMLButtonElement | null>(null)
-  const settingsOpenAtOpenRef = useRef(false)
+  const viewAtOpenRef = useRef<string | null>(null)
   // The account button, or, if the rail went away while the dialog was open, the titlebar's sidebar toggle (the same
   // fallback the rail uses when it unmounts with focus).
   const signOutReturnTarget = (): HTMLElement | null =>
@@ -135,7 +135,7 @@ export function AppRailAccountMenu({
         open={menuOpen}
         onOpenChange={(open) => {
           if (open) {
-            settingsOpenAtOpenRef.current = useAppStore.getState().settingsOpen
+            viewAtOpenRef.current = useAppStore.getState().activeView
           }
           setMenuOpen(open)
           help.handleMenuOpenChange(open)
@@ -179,7 +179,7 @@ export function AppRailAccountMenu({
               onOpenSettings={onOpenSettings}
               onRequestSignOut={() => setSignOutOpen(true)}
               triggerRef={triggerRef}
-              settingsOpenAtOpenRef={settingsOpenAtOpenRef}
+              viewAtOpenRef={viewAtOpenRef}
             />
           </React.Suspense>
         ) : null}

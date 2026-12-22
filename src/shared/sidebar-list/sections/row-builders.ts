@@ -229,8 +229,7 @@ export function buildFolderWorkspaceRow(
     folderWorkspace: pair.folderWorkspace,
     projectGroup: pair.projectGroup,
     depth: occurrence?.depth ?? 0,
-    groupDepth,
-    ...(pair.isGroupWide ? { isGroupWide: true } : {})
+    groupDepth
   }
   if (occurrence?.placement === 'pinned') {
     row.pinnedRowKey = occurrence.key

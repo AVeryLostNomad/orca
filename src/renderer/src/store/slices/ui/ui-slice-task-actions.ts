@@ -25,6 +25,7 @@ export function createUiTaskActions(set: UISliceSet, get: UISliceGet): Partial<U
   return {
     activeView: 'terminal',
     previousViewBeforeTasks: 'terminal',
+    previousViewBeforeSettings: 'terminal',
     previousViewBeforeActivity: 'terminal',
     previousViewBeforeAutomations: 'terminal',
     previousViewBeforeSpace: 'terminal',
@@ -34,8 +35,7 @@ export function createUiTaskActions(set: UISliceSet, get: UISliceGet): Partial<U
     previousViewBeforeMobile: 'terminal',
     previousViewBeforePlugins: 'terminal',
     previousViewBeforeArtifacts: 'terminal',
-    // Settings is a modal over every view, so showing a view also closes it.
-    setActiveView: (view) => set({ activeView: view, settingsOpen: false }),
+    setActiveView: (view) => set({ activeView: view }),
     taskPageData: {},
     taskResumeState: undefined,
     taskListPosition: null,

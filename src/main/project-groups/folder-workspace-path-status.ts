@@ -12,7 +12,6 @@ import type {
 } from '../../shared/folder-workspaces/folder-workspace-path-status'
 import { getProjectGroupSubtreeIds } from '../../shared/project/groups/project-groups'
 import { getProjectGroupExecutionHostId } from '../../shared/project/groups/project-group-host-identity'
-import { findProjectGroupWorkspaceFolder } from '../../shared/project-group-workspace'
 import type { FolderWorkspace } from '../../shared/folder-workspaces/folder-workspace-types'
 import type { ProjectGroup } from '../../shared/project/groups/project-group-types'
 import type { Repo } from '../../shared/repository/repo-types'
@@ -199,17 +198,15 @@ export function resolveFolderWorkspaceStatusPath(args: {
     }
   }
 
-  const persistedWorkspace = args.store
+  const workspace = args.store
     .getFolderWorkspaces?.()
     .find((entry) => entry.id === request.folderWorkspaceId)
-  const projectGroups = args.store.getProjectGroups?.() ?? []
-  const workspace =
-    persistedWorkspace ??
-    findProjectGroupWorkspaceFolder(request.folderWorkspaceId, projectGroups, args.store.getRepos())
   if (!workspace) {
     throw new Error('folder_workspace_path_scope_not_found')
   }
-  const group = projectGroups.find((entry) => entry.id === workspace.projectGroupId)
+  const group = args.store
+    .getProjectGroups?.()
+    .find((entry) => entry.id === workspace.projectGroupId)
   return {
     folderPath: workspace.folderPath,
     projectGroupId: workspace.projectGroupId,

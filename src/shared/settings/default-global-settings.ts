@@ -78,7 +78,6 @@ export function buildDefaultSettings(args: {
     lspEnabled: true,
     lspDisabledServers: [],
     newTabVSCodeEnabled: true,
-    newTabDataStudioEnabled: true,
     unityIntegrationEnabled: true,
     unityHideMetaFiles: true,
     unityAutoRefreshOnSave: true,

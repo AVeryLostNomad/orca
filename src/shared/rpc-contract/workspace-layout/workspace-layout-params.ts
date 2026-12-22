@@ -185,7 +185,7 @@ function buildWorkspaceLayoutApplySchema() {
     split: NewGroupSplit
   })
 
-  /** An embedded VS Code, Data Studio or notes tab under the ids the window drew it with. */
+  /** An embedded VS Code or notes tab under the ids the window drew it with. */
   const OpenDesktopSurfaceTabCommand = z.object({
     type: z.literal('openDesktopSurfaceTab'),
     ...onTab,

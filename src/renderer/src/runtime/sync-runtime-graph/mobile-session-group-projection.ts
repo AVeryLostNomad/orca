@@ -151,8 +151,7 @@ function buildLegacyNavOrderView(
     tabsByWorktree: { [worktreeId]: inputs.terminalTabs },
     openFiles: inputs.openFilesById ? [...inputs.openFilesById.values()] : [],
     browserTabsByWorktree: { [worktreeId]: inputs.browserWorkspaces },
-    codeServerTabsByWorktree: {},
-    dataStudioTabsByWorktree: {}
+    codeServerTabsByWorktree: {}
   }
 }
 
@@ -189,7 +188,6 @@ export function buildMobileSessionGroupProjection(
       terminalIds,
       editorIds,
       browserIds,
-      new Set(),
       new Set(),
       new Set(),
       true

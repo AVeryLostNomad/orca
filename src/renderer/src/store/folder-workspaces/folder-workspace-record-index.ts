@@ -6,10 +6,6 @@ import type {
 import { getRepoExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { FolderWorkspace } from '../../../../shared/folder-workspaces/folder-workspace-types'
-import {
-  findProjectGroupWorkspaceFolders,
-  getProjectGroupIdFromWorkspaceFolderId
-} from '../../../../shared/project-group-workspace'
 import { selectFolderWorkspaces } from '../workspaces/catalog/workspace-record-fields'
 import {
   buildFolderHostGroupIndex,
@@ -78,7 +74,7 @@ const qualifiedFolderOwnerCache = new WeakMap<
   {
     groups: QualifiedFolderHostState['projectGroups']
     repos: QualifiedFolderHostState['repos']
-    rows: Map<string, readonly FolderHostWorkspace[]>
+    rows: ReadonlyMap<string, readonly FolderHostWorkspace[]>
     positions: ReadonlyMap<FolderHostWorkspace, number>
     results: Map<string, ReturnType<typeof resolveQualifiedFolderWorkspaceResult>>
   }
@@ -107,29 +103,6 @@ function qualifiedFolderCacheOf(
 
 const NO_FOLDER_COPIES: readonly FolderHostWorkspace[] = []
 
-/** Stored copies, or the Group Wide rows a project group derives; derived once per catalog so readers keep one reference. */
-function folderCopiesOf(
-  state: QualifiedFolderHostState,
-  folders: readonly FolderHostWorkspace[],
-  folderWorkspaceId: string
-): readonly FolderHostWorkspace[] | undefined {
-  const { rows } = qualifiedFolderCacheOf(state, folders)
-  const stored = rows.get(folderWorkspaceId)
-  if (stored || !state.projectGroups) {
-    return stored
-  }
-  const derived = findProjectGroupWorkspaceFolders(
-    folderWorkspaceId,
-    folderGroupIndex(state.projectGroups).groups,
-    state.repos ?? []
-  )
-  if (derived.length === 0) {
-    return undefined
-  }
-  rows.set(folderWorkspaceId, derived)
-  return derived
-}
-
 /** The catalog's copies of one folder id from the shared id index (one pass per catalog snapshot); the array is stable until the catalog changes. */
 export function selectFolderWorkspaceCopies(
   state: QualifiedFolderHostState,
@@ -137,7 +110,7 @@ export function selectFolderWorkspaceCopies(
 ): readonly FolderHostWorkspace[] {
   const folders = selectFolderWorkspaces(state)
   return folders
-    ? (folderCopiesOf(state, folders, folderWorkspaceId) ?? NO_FOLDER_COPIES)
+    ? (qualifiedFolderCacheOf(state, folders).rows.get(folderWorkspaceId) ?? NO_FOLDER_COPIES)
     : NO_FOLDER_COPIES
 }
 
@@ -154,7 +127,7 @@ export function resolveQualifiedIndexedFolderWorkspace<W extends FolderHostWorks
   const key = executionHostId ? `${folderWorkspaceId}\0${executionHostId}` : folderWorkspaceId
   let result = cache.results.get(key)
   if (!result) {
-    const copies = folderCopiesOf(state, folders, folderWorkspaceId)
+    const copies = cache.rows.get(folderWorkspaceId)
     result = resolveQualifiedFolderWorkspaceResult(
       { repos: state.repos, projectGroups: state.projectGroups, folderWorkspaces: copies ?? [] },
       folderWorkspaceId,
@@ -168,7 +141,6 @@ export function resolveQualifiedIndexedFolderWorkspace<W extends FolderHostWorks
     value: ReturnType<typeof resolveQualifiedFolderWorkspaceResult>
   ): value is ReturnType<typeof resolveQualifiedFolderWorkspaceResult<W>> =>
     value.kind !== 'selected' ||
-    getProjectGroupIdFromWorkspaceFolderId(value.value.workspace.id) !== null ||
     folders[positions.get(value.value.workspace) ?? -1] === value.value.workspace
   return isCallerResult(result)
     ? result

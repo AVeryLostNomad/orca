@@ -20,8 +20,7 @@ export function closesThroughLayoutOwner(contentType: Tab['contentType']): boole
     contentType === 'agent-session' ||
     contentType === 'room' ||
     contentType === 'simulator' ||
-    contentType === 'vscode' ||
-    contentType === 'datastudio'
+    contentType === 'vscode'
   )
 }
 

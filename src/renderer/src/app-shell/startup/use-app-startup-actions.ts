@@ -20,7 +20,6 @@ const STARTUP_ACTIONS: StartupActions = {
   hydrateEditorSession: appStoreActions.hydrateEditorSession,
   hydrateBrowserSession: appStoreActions.hydrateBrowserSession,
   hydrateCodeServerSession: appStoreActions.hydrateCodeServerSession,
-  hydrateDataStudioSession: appStoreActions.hydrateDataStudioSession,
   fetchBrowserSessionProfiles: appStoreActions.fetchBrowserSessionProfiles,
   reconnectPersistedTerminals: appStoreActions.reconnectPersistedTerminals,
   setTerminalStartupRestorationReady: appStoreActions.setTerminalStartupRestorationReady,

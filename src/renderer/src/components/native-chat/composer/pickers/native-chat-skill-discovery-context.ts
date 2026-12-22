@@ -16,8 +16,6 @@ import {
 import type { AppState } from '../../../../store/types'
 import type { SkillDiscoveryTarget } from '../../../../../../shared/skills/discovery/skills'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
-import { parseWorkspaceKey } from '../../../../../../shared/workspace/identity/workspace-scope'
-import { resolveFolderWorkspaceForState } from '@/lib/workspace/ownership/folder-workspace-connection'
 
 export type NativeChatSkillStateInputs = Pick<
   AppState,
@@ -115,15 +113,9 @@ export function resolveNativeChatSkillDiscoveryContext(
     return null
   }
   const hostId = getExecutionHostIdForWorktree(state, worktreeId)
-  const workspaceScope = parseWorkspaceKey(worktreeId)
-  // Why: group-wide project folders are synthesized, so the workspace catalog cannot resolve them.
-  const cwd =
-    (launchWorktreeId
-      ? resolveWorkspaceDirectory(state, launchWorktreeId, hostId)
-      : resolveNativeChatSkillDiscoveryCwd(state, terminalTabId)) ??
-    (workspaceScope?.type === 'folder'
-      ? resolveFolderWorkspaceForState(state, workspaceScope.folderWorkspaceId)?.folderPath
-      : null)
+  const cwd = launchWorktreeId
+    ? resolveWorkspaceDirectory(state, launchWorktreeId, hostId)
+    : resolveNativeChatSkillDiscoveryCwd(state, terminalTabId)
   if (!cwd) {
     return null
   }

@@ -1,11 +1,7 @@
 import { readFileSync } from 'node:fs'
-import { dirname } from 'node:path'
 import { expect } from '@stablyai/playwright-test'
 import { test } from './desktop/electron-fixtures/orca-app'
 import { waitForActiveWorktree, waitForSessionReady } from './desktop/renderer-probes/store'
-import { waitForActivePanePtyId } from './terminal/input/terminal'
-import { execInTerminal, waitForTerminalOutput } from './terminal/layout/terminal-pane-operations'
-import { projectGroupWorkspaceKey } from '../../src/shared/project-group-workspace'
 
 test('merge smoke: notes persist through floating workspace close and reopen', async ({
   orcaPage
@@ -44,9 +40,8 @@ test('merge smoke: notes persist through floating workspace close and reopen', a
   })
 })
 
-test('merge smoke: colored FontAwesome group selects its group-wide workspace', async ({
-  orcaPage,
-  testRepoPath
+test('merge smoke: colored FontAwesome group frames and collapses its projects', async ({
+  orcaPage
 }, testInfo) => {
   await waitForSessionReady(orcaPage)
   await waitForActiveWorktree(orcaPage)
@@ -85,9 +80,6 @@ test('merge smoke: colored FontAwesome group selects its group-wide workspace', 
   await expect
     .poll(() => title.evaluate((element) => getComputedStyle(element).color))
     .not.toBe(initialColor)
-  const groupWorkspaceKey = projectGroupWorkspaceKey(groupId)
-  const workspace = orcaPage.locator(`[data-worktree-id="${groupWorkspaceKey}"]`)
-  await expect(workspace).toBeVisible()
   const frame = orcaPage.locator(`[data-project-group-frame$="${groupId}"]`)
   await expect(frame).toBeVisible()
   const stickyFrame = orcaPage.locator('[data-project-group-sticky-frame]')
@@ -118,31 +110,9 @@ test('merge smoke: colored FontAwesome group selects its group-wide workspace', 
     element.scrollTop = 0
   })
   await title.click()
-  await expect(workspace).toBeHidden()
   await expect(frame).toBeHidden()
   await expect(stickyFrame).toBeHidden()
   await title.click()
-  await expect(workspace).toBeVisible()
   await expect(frame).toBeVisible()
   await expect(stickyFrame).toBeVisible()
-  await workspace.click()
-  await expect
-    .poll(() => orcaPage.evaluate(() => window.__store!.getState().activeWorktreeId))
-    .toBe(groupWorkspaceKey)
-  // The fixture repo lives directly in the OS temp dir, so the group root is that whole dir; its
-  // capped file listing need not include the repo, so assert the workspace root itself.
-  await expect
-    .poll(() =>
-      orcaPage.evaluate(
-        (id) => window.__store!.getState().getKnownWorktreeById(id)?.path,
-        groupWorkspaceKey
-      )
-    )
-    .toBe(dirname(testRepoPath))
-  const ptyId = await waitForActivePanePtyId(orcaPage)
-  await execInTerminal(orcaPage, ptyId, 'node -p "process.cwd()"')
-  await waitForTerminalOutput(orcaPage, dirname(testRepoPath))
-  await orcaPage.screenshot({
-    path: testInfo.outputPath('group-workspace.png')
-  })
 })

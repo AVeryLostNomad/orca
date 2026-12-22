@@ -58,7 +58,7 @@ export function EditorPane({
     return sections
   }
 
-  // Why container queries: the pane renders inside the settings modal, so the
+  // Why container queries: the pane renders inside the settings column, so the
   // viewport breakpoints never describe the actual column width.
   return (
     <div className="@container/editor-pane">

@@ -77,6 +77,4 @@ export type SectionRowsArgs = {
   visibleWorkspaceHostIds: readonly ExecutionHostId[] | null
   workspaceHostScope: AppState['workspaceHostScope']
   ignoreHiddenProjects?: boolean
-  /** Off in a popped-out window, whose claims cover saved workspaces only. */
-  includeGroupWideWorkspaces: boolean
 }

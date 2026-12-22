@@ -28,7 +28,7 @@ export type AppRailAccountMenuContentProps = {
   onOpenSettings: () => void
   onRequestSignOut: () => void
   triggerRef: React.RefObject<HTMLButtonElement | null>
-  settingsOpenAtOpenRef: React.RefObject<boolean>
+  viewAtOpenRef: React.RefObject<string | null>
 }
 
 export function AppRailAccountMenuContent({
@@ -40,7 +40,7 @@ export function AppRailAccountMenuContent({
   onOpenSettings,
   onRequestSignOut,
   triggerRef,
-  settingsOpenAtOpenRef
+  viewAtOpenRef
 }: AppRailAccountMenuContentProps): React.JSX.Element {
   const t = useTranslate()
   const canSignIn = useAppStoreKey(
@@ -66,7 +66,10 @@ export function AppRailAccountMenuContent({
         // Why: Settings and Keyboard Shortcuts open the settings page, which focuses its search (or the deep-linked
         // pane). Radix refocuses the trigger in a timeout after closing, which could land after the page's own
         // focus; yielding lets the page keep it.
-        if (useAppStore.getState().settingsOpen && !settingsOpenAtOpenRef.current) {
+        if (
+          useAppStore.getState().activeView === 'settings' &&
+          viewAtOpenRef.current !== 'settings'
+        ) {
           event.preventDefault()
         }
         // If nothing took focus a frame later, hand it back to the button: a deep link (Keyboard Shortcuts) turns

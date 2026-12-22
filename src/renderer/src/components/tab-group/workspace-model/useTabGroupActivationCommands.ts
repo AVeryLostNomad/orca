@@ -29,7 +29,6 @@ export function useTabGroupActivationCommands({
   const setActiveFile = appStoreActions.setActiveFile
   const setActiveBrowserTab = appStoreActions.setActiveBrowserTab
   const setActiveCodeServerTab = appStoreActions.setActiveCodeServerTab
-  const setActiveDataStudioTab = appStoreActions.setActiveDataStudioTab
 
   const activateTerminal = useCallback(
     (terminalId: string) => {
@@ -164,31 +163,6 @@ export function useTabGroupActivationCommands({
     ]
   )
 
-  const activateDataStudio = useCallback(
-    (dataStudioTabId: string) => {
-      const item = groupTabs.find(
-        (candidate) =>
-          candidate.entityId === dataStudioTabId && candidate.contentType === 'datastudio'
-      )
-      if (!item) {
-        return
-      }
-      focusGroup(worktreeId, groupId)
-      activateTab(item.id)
-      setActiveDataStudioTab(dataStudioTabId)
-      setActiveTabType('datastudio', worktreeId)
-    },
-    [
-      activateTab,
-      focusGroup,
-      groupId,
-      groupTabs,
-      setActiveDataStudioTab,
-      setActiveTabType,
-      worktreeId
-    ]
-  )
-
   const activateAgentSession = useCallback(
     (tabId: string) => {
       const room = groupTabs.find((item) => item.id === tabId && item.contentType === 'room')
@@ -210,7 +184,6 @@ export function useTabGroupActivationCommands({
     activateEditor,
     activateBrowser,
     activateCodeServer,
-    activateDataStudio,
     activateAgentSession
   }
 }

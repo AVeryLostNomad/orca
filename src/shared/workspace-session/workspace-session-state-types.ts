@@ -21,7 +21,6 @@ import type { PersistedClientHostedBrowserPage } from './client-hosted-browser-p
 import type { ClosedTerminalTabTombstonesByTabId } from '../workspace-layout/terminal-surfaces/closed-terminal-tab-tombstones'
 import type { ClosedTerminalPanesByPaneKey } from '../workspace-layout/terminal-surfaces/closed-terminal-panes'
 import type { CodeServerTab } from '../code-server-types'
-import type { DataStudioTab } from '../data-studio-types'
 
 /** Persist edit-mode files only; reconstruct transient diffs/conflicts from git state. */
 export type PersistedOpenFile = {
@@ -90,10 +89,6 @@ export type WorkspaceSessionState = {
   codeServerTabsByWorktree?: Record<string, CodeServerTab[]>
   /** Per-worktree active VS Code tab ID at shutdown. */
   activeCodeServerTabIdByWorktree?: Record<string, string | null>
-  /** Persisted Data Studio tabs, keyed by worktree ID. */
-  dataStudioTabsByWorktree?: Record<string, DataStudioTab[]>
-  /** Per-worktree active Data Studio tab ID at shutdown. */
-  activeDataStudioTabIdByWorktree?: Record<string, string | null>
   /** Runtime-authoritative logical client-hosted pages; desktop browserPagesByWorkspace holds the client half. */
   clientHostedBrowserPagesByWorktree?: Record<string, PersistedClientHostedBrowserPage[]>
   /** Undelivered client-hosted page closes by runtime environment; replay on reconnect to prevent persistence resurrecting closed tabs. */

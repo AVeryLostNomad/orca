@@ -17,10 +17,7 @@ import {
 export type HttpLinkBrowserPlacement = { targetGroupId: string } | { split: TabSplitTarget }
 
 export type HttpLinkBrowserTabState = Partial<
-  Pick<
-    AppState,
-    'layoutByWorktree' | 'activeGroupIdByWorktree' | 'activeView' | 'settingsOpen' | 'setActiveView'
-  >
+  Pick<AppState, 'layoutByWorktree' | 'activeGroupIdByWorktree' | 'activeView' | 'setActiveView'>
 > & {
   groupsByWorktree?: Record<string, readonly Pick<TabGroup, 'id' | 'activeTabId'>[]>
   unifiedTabsByWorktree?: Record<
@@ -103,13 +100,10 @@ export function prepareRemoteHttpLinkTab(
 
 /** A link clicked in Agents View lands in the workspace's tab layout, so bring that layout on screen. */
 export function showWorkspaceTabs(
-  state: Pick<HttpLinkBrowserTabState, 'activeView' | 'settingsOpen' | 'setActiveView'>,
+  state: Pick<HttpLinkBrowserTabState, 'activeView' | 'setActiveView'>,
   worktreeId: string
 ): void {
-  if (
-    !isFloatingWorkspaceId(worktreeId) &&
-    (state.activeView !== 'terminal' || state.settingsOpen)
-  ) {
+  if (!isFloatingWorkspaceId(worktreeId) && state.activeView !== 'terminal') {
     state.setActiveView?.('terminal')
   }
 }

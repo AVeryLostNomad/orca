@@ -40,7 +40,7 @@ import {
   optionalCommitField,
   snapshotCommitFields
 } from './memory-snapshot-values'
-import { getAllEmbeddedEditorPids } from '../code-server/code-server-process-registry'
+import { getCodeServerPid } from '../code-server/code-server-process-registry'
 
 export type { MemorySnapshotStore } from './memory-snapshot-buckets'
 export { collectSubtree, parsePsOutput } from './process-index'
@@ -119,12 +119,11 @@ async function runSnapshot(store: MemorySnapshotStore): Promise<MemorySnapshot> 
   for (const { pty, rows } of teammateTrees.filter(measured)) {
     teammates.addTerminal(pty, sumRows(rows))
   }
-  // Embedded code-server subtrees (shared editor + per-repo Data Studio) belong to the app footprint;
+  // The embedded code-server subtree belongs to the app footprint;
   // claimed last, so a process a terminal or agent also reaches is counted once.
+  const editorPid = getCodeServerPid()
   const editor = usageOf(
-    sumRows(
-      getAllEmbeddedEditorPids().flatMap((pid) => claimProcessTree(processIndex, pid, claimed))
-    ),
+    sumRows(editorPid === null ? [] : claimProcessTree(processIndex, editorPid, claimed)),
     hasPrivateMemory
   )
   const appBuckets = {

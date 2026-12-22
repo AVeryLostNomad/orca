@@ -72,7 +72,6 @@ export type WorktreeCardProps = {
   onCardDragEnd?: (event: React.DragEvent<HTMLDivElement>) => void
   nativeDragEnabled?: boolean
   affiliateListMode?: boolean
-  workspaceRecordMutable?: boolean
   statusPrDisplay?: WorktreeCardPrDisplay | null
   /** Non-null when this row is a nested marker pointing at another owning window. */
   windowMarkerLabel?: string | null
@@ -93,7 +92,6 @@ type DefaultedWorktreeCardProp =
   | 'lineageCollapsed'
   | 'isLineageDropTarget'
   | 'affiliateListMode'
-  | 'workspaceRecordMutable'
   | 'statusPrDisplay'
   | 'compactLine'
 
@@ -111,7 +109,6 @@ export type ResolvedWorktreeCardProps = Omit<WorktreeCardProps, DefaultedWorktre
   lineageCollapsed: boolean
   isLineageDropTarget: boolean
   affiliateListMode: boolean
-  workspaceRecordMutable: boolean
   statusPrDisplay: WorktreeCardPrDisplay | null
   compactLine: boolean
 }

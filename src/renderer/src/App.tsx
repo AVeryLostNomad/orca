@@ -55,6 +55,7 @@ import { installActiveWorktreeRemovalSuccessor } from './lib/workspace/activatio
 import { isManagedAuthBlocked } from '../../shared/orca-profiles/orca-managed-auth-gate'
 import { ManagedSignInGateHost } from './components/orca-profiles/ManagedSignInGateHost'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { isMainWindow } from '@/lib/workspace/ownership/window-ownership-client'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { LazyBackgroundService } from './app-shell/LazyBackgroundService'
 import { QuickCommandModalTerminal } from './components/terminal-quick-commands/QuickCommandModalTerminal'
@@ -156,6 +157,7 @@ function App(): React.JSX.Element {
     <div
       ref={setAppRootNode}
       className="app-layout"
+      data-main-settings={layout.activeView === 'settings' && isMainWindow() ? '' : undefined}
       data-landing={layout.showLanding || undefined}
       data-linux-tiling-window-mode={tilingWindowMode || undefined}
       style={layoutStyle}

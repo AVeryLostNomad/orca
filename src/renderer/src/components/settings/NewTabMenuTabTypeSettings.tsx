@@ -16,7 +16,6 @@ export function NewTabMenuTabTypeSettings({
 }: NewTabMenuTabTypeSettingsProps): React.JSX.Element {
   const t = useTranslate()
   const vscodeEnabled = settings.newTabVSCodeEnabled !== false
-  const dataStudioEnabled = settings.newTabDataStudioEnabled !== false
   const vscodeTitle = t(
     'auto.components.settings.NewTabMenuTabTypeSettings.vscodeTitle',
     'VS Code Tab'
@@ -25,40 +24,18 @@ export function NewTabMenuTabTypeSettings({
     'auto.components.settings.NewTabMenuTabTypeSettings.vscodeDescription',
     'Offer "New VS Code Tab" in the new tab menu.'
   )
-  const dataStudioTitle = t(
-    'auto.components.settings.NewTabMenuTabTypeSettings.dataStudioTitle',
-    'Data Studio Tab'
-  )
-  const dataStudioDescription = t(
-    'auto.components.settings.NewTabMenuTabTypeSettings.dataStudioDescription',
-    'Offer "New Data Studio Tab" in the new tab menu.'
-  )
   return (
-    <>
-      <SearchableSetting
-        title={vscodeTitle}
+    <SearchableSetting
+      title={vscodeTitle}
+      description={vscodeDescription}
+      keywords={['vscode', 'vs code', 'code server', 'new tab', 'menu', 'editor']}
+    >
+      <SettingsSwitchRow
+        label={vscodeTitle}
         description={vscodeDescription}
-        keywords={['vscode', 'vs code', 'code server', 'new tab', 'menu', 'editor']}
-      >
-        <SettingsSwitchRow
-          label={vscodeTitle}
-          description={vscodeDescription}
-          checked={vscodeEnabled}
-          onChange={() => updateSettings({ newTabVSCodeEnabled: !vscodeEnabled })}
-        />
-      </SearchableSetting>
-      <SearchableSetting
-        title={dataStudioTitle}
-        description={dataStudioDescription}
-        keywords={['data studio', 'database', 'sql', 'new tab', 'menu']}
-      >
-        <SettingsSwitchRow
-          label={dataStudioTitle}
-          description={dataStudioDescription}
-          checked={dataStudioEnabled}
-          onChange={() => updateSettings({ newTabDataStudioEnabled: !dataStudioEnabled })}
-        />
-      </SearchableSetting>
-    </>
+        checked={vscodeEnabled}
+        onChange={() => updateSettings({ newTabVSCodeEnabled: !vscodeEnabled })}
+      />
+    </SearchableSetting>
   )
 }

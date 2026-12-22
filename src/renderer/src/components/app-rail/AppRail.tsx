@@ -68,7 +68,7 @@ export function AppRail({
   const railListState = useAppStore(selectRailListState)
   const { workspacesActive, activityActive, listShowsWorkspaces, activityInbox } =
     decodeRailListState(railListState)
-  const settingsActive = useAppStoreKey('settingsOpen')
+  const settingsActive = useAppStoreKey('activeView', (activeView) => activeView === 'settings')
   const skillsPageAvailable = useAppStoreKey(
     'settings',
     (settings) => settings?.skillsPageAvailable === true

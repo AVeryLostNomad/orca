@@ -128,11 +128,7 @@ const focusInPlace = (sessionId: string) =>
 
 const homeShown = { activeWorktreeId: HOME, activeView: 'terminal' as const }
 const otherShown = { activeWorktreeId: 'repo-2::/elsewhere', activeView: 'terminal' as const }
-const settingsShown = {
-  activeWorktreeId: HOME,
-  activeView: 'terminal' as const,
-  settingsOpen: true
-}
+const settingsShown = { activeWorktreeId: HOME, activeView: 'settings' as const }
 
 it.each([
   ['shows the home', 'before', homeShown],

@@ -17,8 +17,7 @@ function changedSelection(state: AppState, previous: AppState, groupTabId: Group
   if (
     workspace !== previous.activeWorktreeId ||
     state.activeWorkspaceExecutionHostId !== previous.activeWorkspaceExecutionHostId ||
-    state.activeView !== previous.activeView ||
-    state.settingsOpen !== previous.settingsOpen
+    state.activeView !== previous.activeView
   ) {
     return true
   }

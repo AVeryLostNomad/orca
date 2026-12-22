@@ -42,7 +42,7 @@ function openBotSettingsPanel(bot: Bot, place: BotSettingsPlace | undefined): bo
 
 /** The host a link opens the view in: Settings while Settings shows, else the bot's panel. */
 function linkHost(): BotSettingsHost {
-  return useAppStore.getState().settingsOpen ? 'page' : 'panel'
+  return useAppStore.getState().activeView === 'settings' ? 'page' : 'panel'
 }
 
 /**

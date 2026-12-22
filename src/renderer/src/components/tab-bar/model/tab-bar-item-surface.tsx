@@ -17,7 +17,6 @@ export type TabBarItemSurfaceProps = Pick<
   | 'activeFileId'
   | 'activeBrowserTabId'
   | 'activeCodeServerTabId'
-  | 'activeDataStudioTabId'
   | 'activeSimulatorTabId'
   | 'activeTabType'
   | 'expandedPaneByTabId'
@@ -65,7 +64,6 @@ export function renderTabBarItems({
     activeFileId,
     activeBrowserTabId,
     activeCodeServerTabId,
-    activeDataStudioTabId,
     activeSimulatorTabId,
     activeTabType,
     expandedPaneByTabId
@@ -98,9 +96,6 @@ export function renderTabBarItems({
     }
     if (item.type === 'vscode') {
       return activeTabType === 'vscode' && activeCodeServerTabId === item.id
-    }
-    if (item.type === 'datastudio') {
-      return activeTabType === 'datastudio' && activeDataStudioTabId === item.id
     }
     if (item.type === 'simulator') {
       return activeTabType === 'simulator' && item.id === activeSimulatorTabId

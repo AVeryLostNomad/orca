@@ -30,9 +30,9 @@ export function pluginCommandUnavailableReason(
 
 /** The right sidebar paints only over an open workspace, so leaving Settings must land on one. */
 export function pluginPanelUnavailableReason(
-  state: Pick<AppState, 'activeView' | 'activeWorktreeId'>
+  state: Pick<AppState, 'previousViewBeforeSettings' | 'activeWorktreeId'>
 ): string | null {
-  if (!canShowRightSidebarForView(state.activeView) || !state.activeWorktreeId) {
+  if (!canShowRightSidebarForView(state.previousViewBeforeSettings) || !state.activeWorktreeId) {
     return translate(
       'auto.components.settings.PluginContributionActionPanel.needsWorkspace',
       'Needs an open workspace'

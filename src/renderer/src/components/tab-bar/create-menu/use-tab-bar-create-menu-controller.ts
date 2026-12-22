@@ -39,14 +39,12 @@ export function useTabBarCreateMenuController({
   defaultWindowsPowerShellImplementation,
   windowsTerminalCapabilities,
   hasNewVSCode,
-  hasNewDataStudio,
   hasNewScratchFile,
   hostShells,
   onNewTerminalTab,
   onNewTerminalWithShell,
   onNewBrowserTab,
   onNewVSCodeTab,
-  onNewDataStudioTab,
   onNewSimulatorTab,
   onNewFileTab,
   onNewScratchFileTab,
@@ -73,7 +71,6 @@ export function useTabBarCreateMenuController({
   >
   windowsTerminalCapabilities: WindowsTerminalCapabilities
   hasNewVSCode: boolean
-  hasNewDataStudio: boolean
   hasNewScratchFile: boolean
   /** The shells the host itself says it starts here, in place of this computer's probe of it. */
   hostShells?: readonly BuiltInWindowsTerminalShell[]
@@ -81,7 +78,6 @@ export function useTabBarCreateMenuController({
   onNewTerminalWithShell?: (shell: string) => void
   onNewBrowserTab: () => void
   onNewVSCodeTab?: () => void
-  onNewDataStudioTab?: () => void
   onNewSimulatorTab?: () => void
   onNewFileTab?: () => void
   onNewScratchFileTab?: () => void
@@ -150,7 +146,6 @@ export function useTabBarCreateMenuController({
         windowsShellEntries,
         hasNewBrowser: !terminalOnly && managedBrowserCreationEnabled,
         hasNewVSCode,
-        hasNewDataStudio,
         hasNewMarkdown: !terminalOnly && Boolean(onNewFileTab),
         hasNewScratchFile,
         hasOpenMarkdown: !terminalOnly && Boolean(onOpenFileTab),
@@ -163,7 +158,6 @@ export function useTabBarCreateMenuController({
       }),
     [
       hasNewVSCode,
-      hasNewDataStudio,
       hasNewScratchFile,
       mobileEmulatorEnabled,
       managedBrowserCreationEnabled,
@@ -204,9 +198,6 @@ export function useTabBarCreateMenuController({
         break
       case 'new-vscode':
         onNewVSCodeTab?.()
-        break
-      case 'new-datastudio':
-        onNewDataStudioTab?.()
         break
       case 'new-scratch-file':
         onNewScratchFileTab?.()

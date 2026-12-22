@@ -119,14 +119,10 @@ export function renderFolderWorkspaceOption(args: {
       worktreeId: ctx.activeWorktreeId,
       hostId: ctx.activeWorkspaceExecutionHostId ?? null
     })
-  const isGroupWide = row.isGroupWide === true
-  // Group-wide rows are derived from the group's path, which the group header already reports.
-  const pathStatus = isGroupWide
-    ? null
-    : ctx.getCachedFolderWorkspacePathStatus({
-        scope: 'folder-workspace',
-        folderWorkspaceId: row.folderWorkspace.id
-      })
+  const pathStatus = ctx.getCachedFolderWorkspacePathStatus({
+    scope: 'folder-workspace',
+    folderWorkspaceId: row.folderWorkspace.id
+  })
   const activationDisabled =
     pathStatus?.exists === false &&
     (isConfirmedStaleFolderPathStatus(pathStatus) || pathStatus.reason === 'ambiguous-connection')
@@ -159,7 +155,7 @@ export function renderFolderWorkspaceOption(args: {
       data-worktree-host-identity={folderWorktreeIdentity}
       data-worktree-row-key={rowKey}
       data-worktree-window-marker={isWindowMarker ? 'true' : undefined}
-      data-worktree-lineage-drop-row={isGroupWide ? undefined : ''}
+      data-worktree-lineage-drop-row=""
       {...(vItem
         ? {
             'data-worktree-virtual-row': true,
@@ -188,21 +184,13 @@ export function renderFolderWorkspaceOption(args: {
           windowMarkerOwnerKey={windowMarkerOwnerKey}
           contentIndent={cardContentIndent}
           flushSurface
-          workspaceRecordMutable={!isGroupWide}
-          hideRepoBadge={isGroupWide}
           nativeDragEnabled={false}
           onImmediateActivate={activationDisabled ? undefined : ctx.onImmediateActivate}
           activationRowKey={rowKey}
           renameRowKey={rowKey}
           inPinnedSection={pinned}
           pinnedFolderGroupName={pinned ? row.projectGroup.name : undefined}
-          activeSurfaceVariant={
-            isGroupWide
-              ? 'secondary'
-              : isActiveWorktree
-                ? ctx.getActiveSurfaceVariant(row)
-                : 'primary'
-          }
+          activeSurfaceVariant={isActiveWorktree ? ctx.getActiveSurfaceVariant(row) : 'primary'}
           onSelectionGesture={(event) => ctx.onSelectionGesture(event, folderWorktree)}
           onContextMenuSelect={ctx.onContextMenuSelect}
           statusPrDisplay={folderPrDisplay}

@@ -205,8 +205,7 @@ async function resolveBotLinkHome(
           currentPairing() &&
           s.activeWorktreeId === workspaceId &&
           s.activeWorkspaceExecutionHostId === hostId &&
-          s.activeView === 'terminal' &&
-          !s.settingsOpen
+          s.activeView === 'terminal'
         )
       }
       const opened = await activateAiVaultStructuredSession(

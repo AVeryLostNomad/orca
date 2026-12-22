@@ -56,7 +56,6 @@ import type { WorkspaceAttentionSlice } from './slices/workspace-attention/works
 import type { TeammateViewSlice } from './slices/teammate-view/teammate-view-slice'
 import type { AppThemeTerminalThemeSlice } from './slices/app-theme-terminal-theme'
 import type { CodeServerSlice } from './slices/code-server'
-import type { DataStudioSlice } from './slices/data-studio'
 
 export type AppState = RepoSlice &
   SparsePresetsSlice &
@@ -82,7 +81,6 @@ export type AppState = RepoSlice &
   BrowserSlice &
   CodeServerSlice &
   AppThemeTerminalThemeSlice &
-  DataStudioSlice &
   RateLimitSlice &
   SshSlice &
   RuntimeEnvironmentSshSlice &

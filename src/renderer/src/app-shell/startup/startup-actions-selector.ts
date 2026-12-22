@@ -19,7 +19,6 @@ export type StartupActions = Pick<
   | 'hydrateEditorSession'
   | 'hydrateBrowserSession'
   | 'hydrateCodeServerSession'
-  | 'hydrateDataStudioSession'
   | 'fetchBrowserSessionProfiles'
   | 'reconnectPersistedTerminals'
   | 'setTerminalStartupRestorationReady'
@@ -58,7 +57,6 @@ export function selectStartupActions(state: StartupActions): StartupActions {
     cachedStartupActions.hydrateEditorSession === state.hydrateEditorSession &&
     cachedStartupActions.hydrateBrowserSession === state.hydrateBrowserSession &&
     cachedStartupActions.hydrateCodeServerSession === state.hydrateCodeServerSession &&
-    cachedStartupActions.hydrateDataStudioSession === state.hydrateDataStudioSession &&
     cachedStartupActions.fetchBrowserSessionProfiles === state.fetchBrowserSessionProfiles &&
     cachedStartupActions.reconnectPersistedTerminals === state.reconnectPersistedTerminals &&
     cachedStartupActions.setTerminalStartupRestorationReady ===
@@ -95,7 +93,6 @@ export function selectStartupActions(state: StartupActions): StartupActions {
     hydrateEditorSession: state.hydrateEditorSession,
     hydrateBrowserSession: state.hydrateBrowserSession,
     hydrateCodeServerSession: state.hydrateCodeServerSession,
-    hydrateDataStudioSession: state.hydrateDataStudioSession,
     fetchBrowserSessionProfiles: state.fetchBrowserSessionProfiles,
     reconnectPersistedTerminals: state.reconnectPersistedTerminals,
     setTerminalStartupRestorationReady: state.setTerminalStartupRestorationReady,

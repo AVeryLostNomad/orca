@@ -94,7 +94,7 @@ function fixture(
       repos: [repo, source],
       worktreesByRepo: { preview: [worktree] },
       activeWorktreeId: worktree.id,
-      activeView: hidden ? 'tasks' : 'terminal',
+      activeView: hidden ? 'settings' : 'terminal',
       activePendingCreationId: split ? null : 'creation',
       pendingWorktreeCreations: { creation: pending },
       runtimeEnvironments: [

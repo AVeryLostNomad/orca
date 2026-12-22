@@ -103,7 +103,6 @@ import type {
   WorktreeApi
 } from './api/workspaces/worktree-api'
 import type { CodeServerApi } from './api/code-server-api'
-import type { DataStudioApi } from './api/data-studio-api'
 import type { PrototypesApi } from './api/prototype-api'
 import type { EditorThemesApi } from './api/editor-theme-api'
 import type { LspApi } from './api/lsp-api'
@@ -233,7 +232,6 @@ export type PreloadApi = {
   mobile: MobileApi
   speech: SpeechApi
   codeServer: CodeServerApi
-  dataStudio: DataStudioApi
   prototypes: PrototypesApi
   editorThemes: EditorThemesApi
   lsp: LspApi

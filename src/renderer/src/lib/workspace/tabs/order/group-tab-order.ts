@@ -8,7 +8,7 @@ import type { AppState } from '../../../../store/types'
 import { reconcileTabOrder } from './reconcile-tab-order'
 
 export type VisibleTabRef = {
-  type: 'terminal' | 'editor' | 'agent-session' | 'browser' | 'simulator' | 'vscode' | 'datastudio'
+  type: 'terminal' | 'editor' | 'agent-session' | 'browser' | 'simulator' | 'vscode'
   id: string
   tabId?: string
 }
@@ -19,7 +19,6 @@ export type ActiveTabNavOrderIds = {
   browserIds?: string[]
   simulatorIds?: string[]
   codeServerIds?: string[]
-  dataStudioIds?: string[]
   agentSessionIds?: string[]
 }
 
@@ -32,7 +31,6 @@ export function getGroupVisibleTabOrder(
   browserEntityIds: ReadonlySet<string>,
   simulatorTabIds: ReadonlySet<string> = new Set(),
   codeServerEntityIds: ReadonlySet<string> = new Set(),
-  dataStudioEntityIds: ReadonlySet<string> = new Set(),
   preserveTypeCollisions = false
 ): VisibleTabRef[] {
   const tabsById = new Map(groupTabs.map((t) => [t.id, t]))
@@ -59,11 +57,6 @@ export function getGroupVisibleTabOrder(
         ? { type: 'vscode', id: tab.entityId, tabId: tab.id }
         : null
     }
-    if (tab.contentType === 'datastudio') {
-      return dataStudioEntityIds.has(tab.entityId)
-        ? { type: 'datastudio', id: tab.entityId, tabId: tab.id }
-        : null
-    }
     return editorEntityIds.has(tab.entityId)
       ? { type: 'editor', id: tab.entityId, tabId: tab.id }
       : null
@@ -74,7 +67,6 @@ export function getGroupVisibleTabOrder(
     tab.contentType === 'browser' ||
     tab.contentType === 'agent-session' ||
     tab.contentType === 'vscode' ||
-    tab.contentType === 'datastudio' ||
     tab.contentType === 'room'
       ? tab.entityId
       : tab.id
@@ -86,8 +78,7 @@ export function getGroupVisibleTabOrder(
       browser: new Set<string>(),
       simulator: new Set<string>(),
       'agent-session': new Set<string>(),
-      vscode: new Set<string>(),
-      datastudio: new Set<string>()
+      vscode: new Set<string>()
     }
     const result: VisibleTabRef[] = []
     for (const unifiedId of group.tabOrder) {
@@ -117,15 +108,13 @@ export function getGroupVisibleTabOrder(
   const simulatorIds: string[] = []
   const agentSessionIds: string[] = []
   const codeServerIds: string[] = []
-  const dataStudioIds: string[] = []
   const idsByType = {
     terminal: terminalIds,
     editor: editorIds,
     browser: browserIds,
     simulator: simulatorIds,
     'agent-session': agentSessionIds,
-    vscode: codeServerIds,
-    datastudio: dataStudioIds
+    vscode: codeServerIds
   }
   for (const tab of [...declaredTabs, ...groupTabs]) {
     const visibleId = visibleIdOf(tab)
@@ -142,8 +131,7 @@ export function getGroupVisibleTabOrder(
         browser: 2,
         simulator: 3,
         'agent-session': 4,
-        vscode: 5,
-        datastudio: 6
+        vscode: 5
       } as const
       if (priority[ref.type] > priority[existing.type]) {
         continue
@@ -162,7 +150,6 @@ export function getGroupVisibleTabOrder(
     browserIds,
     simulatorIds,
     codeServerIds,
-    dataStudioIds,
     agentSessionIds
   ).flatMap((visibleId) => {
     const ref = refByVisibleId.get(visibleId)
@@ -182,7 +169,6 @@ export function getActiveTabNavOrder(
     | 'openFiles'
     | 'browserTabsByWorktree'
     | 'codeServerTabsByWorktree'
-    | 'dataStudioTabsByWorktree'
   >,
   worktreeId: string,
   ids: ActiveTabNavOrderIds = {}
@@ -200,8 +186,6 @@ export function getActiveTabNavOrder(
       .map((tab) => tab.id)
   const codeServerIds =
     ids.codeServerIds ?? (state.codeServerTabsByWorktree?.[worktreeId] ?? []).map((tab) => tab.id)
-  const dataStudioIds =
-    ids.dataStudioIds ?? (state.dataStudioTabsByWorktree?.[worktreeId] ?? []).map((tab) => tab.id)
   const agentSessionIds =
     ids.agentSessionIds ??
     (state.unifiedTabsByWorktree[worktreeId] ?? [])
@@ -229,8 +213,7 @@ export function getActiveTabNavOrder(
       new Set(editorIds),
       new Set(browserIds),
       new Set(simulatorIds),
-      new Set(codeServerIds),
-      new Set(dataStudioIds)
+      new Set(codeServerIds)
     )
   }
 
@@ -241,7 +224,6 @@ export function getActiveTabNavOrder(
     browserIds,
     simulatorIds,
     codeServerIds,
-    dataStudioIds,
     agentSessionIds
   )
   const terminalIdSet = new Set(terminalIds)
@@ -249,7 +231,6 @@ export function getActiveTabNavOrder(
   const browserIdSet = new Set(browserIds)
   const simulatorIdSet = new Set(simulatorIds)
   const codeServerIdSet = new Set(codeServerIds)
-  const dataStudioIdSet = new Set(dataStudioIds)
   const agentSessionIdSet = new Set(agentSessionIds)
   const result: VisibleTabRef[] = []
   for (const id of visibleIds) {
@@ -270,8 +251,6 @@ export function getActiveTabNavOrder(
       }
     } else if (codeServerIdSet.has(id)) {
       result.push({ type: 'vscode', id })
-    } else if (dataStudioIdSet.has(id)) {
-      result.push({ type: 'datastudio', id })
     }
   }
   return result

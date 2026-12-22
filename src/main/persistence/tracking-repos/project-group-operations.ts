@@ -19,12 +19,10 @@ import {
   getRepoHostIdentityForParts
 } from '../../../shared/repository/repo-host-identity'
 import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace-scope'
-import { projectGroupWorkspaceKey } from '../../../shared/project-group-workspace'
 import { removeWorkspaceSessionOwnersEverywhere } from '../restoring-sessions/session-owner-removal'
 import { keepsWslMovedFolderSessions } from '../moving-wsl-projects/desktop-state/wsl-moved-chat-record-lookup'
 import { assertWslMoveProjectGroupsDeletable } from '../moving-wsl-projects/quiescence/wsl-move-project-group-fence'
 import { migrateFolderWorkspaceToWorktreeMeta } from '../loading-store/profile-loading/folder-workspace-to-worktree-migration'
-import { sessionMentionsOwnerKey } from '../restoring-sessions/session-owner-mention'
 import { sanitizeRepoIcon } from '../../../shared/repository/appearance/repo-icon'
 import type { ProjectAccountPinField } from '../../../shared/project-account-pin-types'
 import {
@@ -224,20 +222,10 @@ export class ProjectGroupPersistenceOperations {
         ? { ...repo, projectGroupId: null }
         : repo
     )
-    // Group-wide workspaces are derived from the group, so their sessions go with it.
-    const sessions = [
-      this.state.workspaceSession,
-      ...Object.values(this.state.workspaceSessionsByHostId ?? {})
-    ]
-    const removedFolderWorkspaceKeys = new Set(
-      [...deletedGroupIds]
-        .map((id) => projectGroupWorkspaceKey(id))
-        // Skip the clone-and-prune pass when no session ever opened the group workspace.
-        .filter((key) => sessions.some((session) => sessionMentionsOwnerKey(session, key)))
-    )
     const repoByHostIdentity = new Map(
       this.state.repos.map((repo) => [getRepoHostIdentity(repo), repo])
     )
+    const removedFolderWorkspaceKeys = new Set<string>()
     const retainedFolderWorkspaces: NonNullable<PersistedState['folderWorkspaces']> = []
     let migratedProjectWorkspaces = false
     for (const workspace of this.state.folderWorkspaces ?? []) {

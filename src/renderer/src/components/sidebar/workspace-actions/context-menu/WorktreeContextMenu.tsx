@@ -9,9 +9,7 @@ const WorktreeContextMenu = React.memo(function WorktreeContextMenu(
   props: WorktreeContextMenuProps
 ) {
   const model = useWorktreeContextMenuModel(props)
-  return (
-    <WorktreeContextMenuView model={model} recordMutable={props.workspaceRecordMutable !== false} />
-  )
+  return <WorktreeContextMenuView model={model} />
 })
 
 export default WorktreeContextMenu

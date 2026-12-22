@@ -78,33 +78,21 @@ const SESSION = {
     ]
   },
   activeCodeServerTabIdByWorktree: { [WORKTREE]: 'code-1' },
-  dataStudioTabsByWorktree: {
-    [WORKTREE]: [
-      {
-        id: 'data-1',
-        worktreeId: WORKTREE,
-        repoId: 'repo-1',
-        folderPath: '/projects/app',
-        label: 'Data Studio'
-      }
-    ]
-  },
-  activeDataStudioTabIdByWorktree: { [WORKTREE]: 'data-1' },
   activeTabTypeByWorktree: { [WORKTREE]: 'vscode' },
-  unifiedTabs: { [WORKTREE]: [tabRow('code-1', 'vscode'), tabRow('data-1', 'datastudio')] },
+  unifiedTabs: { [WORKTREE]: [tabRow('code-1', 'vscode')] },
   tabGroups: {
     [WORKTREE]: [
       {
         id: 'tabs-1',
         worktreeId: WORKTREE,
         activeTabId: 'code-1',
-        tabOrder: ['code-1', 'data-1']
+        tabOrder: ['code-1']
       }
     ]
   }
 }
 
-function tabRow(id: string, contentType: 'vscode' | 'datastudio') {
+function tabRow(id: string, contentType: 'vscode') {
   return {
     id,
     entityId: id,

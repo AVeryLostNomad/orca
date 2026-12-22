@@ -69,7 +69,6 @@ function openNewTabMenu(worktreeId: string) {
       defaultWindowsPowerShellImplementation: 'auto',
       windowsTerminalCapabilities,
       hasNewVSCode: false,
-      hasNewDataStudio: false,
       hasNewScratchFile: false,
       onNewTerminalTab: () => {},
       onNewBrowserTab: () => {},

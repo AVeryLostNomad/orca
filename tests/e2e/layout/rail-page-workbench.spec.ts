@@ -701,7 +701,7 @@ test('Narrow Tasks keeps Linear search composition and keyboard Clear usable', a
   }
 })
 
-test('Leaving Settings for the rail still respects an unsaved draft', async ({ orcaPage }) => {
+test('The rail still respects an unsaved Settings draft', async ({ orcaPage }) => {
   await orcaPage.setViewportSize({ width: 1280, height: 800 })
   await waitForSessionReady(orcaPage)
   await orcaPage.evaluate(async () => {
@@ -714,22 +714,12 @@ test('Leaving Settings for the rail still respects an unsaved draft', async ({ o
   await expect(commandTemplate).toBeVisible()
   const original = await commandTemplate.inputValue()
   await commandTemplate.fill('Print the example label')
-  // Settings is a modal over the rail: a click there lands on its backdrop, which asks before closing.
-  const clickRailUnderSettings = async (): Promise<void> => {
-    const box = await rail(orcaPage, 'tasks').boundingBox()
-    if (!box) {
-      throw new Error('Expected the Tasks rail item to be laid out')
-    }
-    await orcaPage.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
-  }
-  await clickRailUnderSettings()
+  await rail(orcaPage, 'tasks').click()
   const confirmation = orcaPage.getByRole('dialog', { name: 'Discard unsaved AI settings?' })
   await expect(confirmation).toBeVisible()
   await confirmation.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(commandTemplate).toHaveValue('Print the example label')
   await commandTemplate.fill(original)
-  await clickRailUnderSettings()
-  await expect(commandTemplate).toBeHidden()
   await rail(orcaPage, 'tasks').click()
   await expect(bands(orcaPage).header.getByRole('heading', { name: 'Tasks' })).toBeVisible()
 })
@@ -772,7 +762,6 @@ test('The floating terminal and editor keep Find when Tasks is open', async ({ o
   await orcaPage.getByRole('button', { name: 'Edit file in Orca', exact: true }).click()
   const editor = panel.locator('.monaco-editor').first()
   await expect(editor).toBeVisible()
-  await expect(orcaPage.locator('[data-settings-modal-root]')).toBeHidden()
   await rail(orcaPage, 'tasks').click()
   await expect(toolbar).toBeVisible()
   await editor.locator('.view-lines').click()

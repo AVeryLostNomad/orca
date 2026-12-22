@@ -129,17 +129,6 @@ const FIELDS: {
       { id: `${w.n}-code`, worktreeId: w.id, folderPath: `/${w.n}`, label: 'VS Code' }
     ]),
   activeCodeServerTabIdByWorktree: (ws) => byWorkspace(ws, (w) => `${w.n}-code`),
-  dataStudioTabsByWorktree: (ws) =>
-    byWorkspace(ws, (w) => [
-      {
-        id: `${w.n}-data`,
-        worktreeId: w.id,
-        repoId: 'repo-1',
-        folderPath: `/${w.n}`,
-        label: 'Data Studio'
-      }
-    ]),
-  activeDataStudioTabIdByWorktree: (ws) => byWorkspace(ws, (w) => `${w.n}-data`),
   activeTabTypeByWorktree: (ws) => byWorkspace(ws, () => 'terminal' as const),
   activeTabIdByWorktree: (ws) => byWorkspace(ws, tab),
   tabListChangedAtByWorktree: (ws) => byWorkspace(ws, () => NOW),

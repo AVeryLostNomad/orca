@@ -1,5 +1,3 @@
-import { useMemo } from 'react'
-import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import { buildRenderRowKeyIndex, type RenderRow } from './render-row'
 import {
@@ -18,7 +16,8 @@ import {
   NEW_CARD_MIN_CONTENT_INSET,
   WORKTREE_CARD_SURFACE_LEFT_INSET,
   LINEAGE_CHILDREN_INLINE_OFFSET,
-  LEGACY_STATUS_LANE_CENTER
+  LEGACY_STATUS_LANE_CENTER,
+  LANELESS_GROUPED_TITLE_OFFSET
 } from '../rows/indentation'
 
 export type LineageRowFrame = {
@@ -71,6 +70,7 @@ export function buildLineageRowProjection(
   const frames: LineageRowFrame[] = []
   const stack: number[] = []
   const isGrouped = groupBy !== 'none'
+  const laneless = newCardStyle && !statusLane && groupBy === 'repo'
   let hasNestedLineage = false
   let hasCollapsedLineage = false
   for (let index = 0; index < rows.length; index += 1) {
@@ -134,6 +134,9 @@ export function buildLineageRowProjection(
           0,
           getWorktreeCardContentIndentDirect(isGrouped, row.groupDepth, row.depth) - surfaceInset
         )
+      }
+      if (laneless && parent === null && contentIndent > 0 && !isPinnedWorktreeRow(row)) {
+        contentIndent += LANELESS_GROUPED_TITLE_OFFSET
       }
     }
     frames.push({
@@ -238,20 +241,7 @@ function buildOccurrencesByIdentity(rows: readonly RenderRow[]): Map<string, num
   return occurrencesByIdentity
 }
 
-const EMPTY_SUBTREE_RANGES: readonly { start: number; end: number }[] = []
 const EMPTY_ACTIVE_FAMILY_ROOTS: ReadonlySet<number> = new Set()
-
-export function useDraggedSubtreeRanges(
-  projection: LineageRowProjection,
-  identity: string | null
-): readonly { start: number; end: number }[] {
-  return useMemo(() => {
-    const occurrences = identity ? projection.occurrencesByIdentity.get(identity) : undefined
-    return occurrences?.length
-      ? occurrences.map((start) => ({ start, end: projection.frames[start].end }))
-      : EMPTY_SUBTREE_RANGES
-  }, [projection, identity])
-}
 
 function hasHiddenLineageChildren(row: RenderRow): boolean {
   return (row.type === 'item' || row.type === 'folder-workspace') && row.lineageCollapsed === true
@@ -291,38 +281,4 @@ export function getActiveFamilyRoots(
     }
   }
   return roots
-}
-
-export function useLineageRowProjection({
-  rows,
-  groupBy,
-  newCardStyle,
-  newCardStyleV2 = false,
-  activeWorktreeId,
-  activeWorkspaceExecutionHostId
-}: {
-  rows: RenderRow[]
-  groupBy: WorktreeGroupBy
-  newCardStyle: boolean
-  newCardStyleV2?: boolean
-  activeWorktreeId: string | null
-  activeWorkspaceExecutionHostId: ExecutionHostId | null
-}) {
-  const statusLane = useAppStoreKey('worktreeCardProperties', (worktreeCardProperties) =>
-    newCardStyle && !newCardStyleV2 ? worktreeCardProperties.includes('status') : false
-  )
-  const projection = useMemo(
-    () =>
-      buildLineageRowProjection(rows, groupBy, newCardStyle, statusLane, { v2: newCardStyleV2 }),
-    [rows, groupBy, newCardStyle, statusLane, newCardStyleV2]
-  )
-  const firstHeaderIndex = useMemo(
-    () => rows.findIndex((row) => row.type === 'header' || row.type === 'host-header'),
-    [rows]
-  )
-  const activeFamilyRoots = useMemo(
-    () => getActiveFamilyRoots(rows, projection, activeWorktreeId, activeWorkspaceExecutionHostId),
-    [activeWorktreeId, activeWorkspaceExecutionHostId, projection, rows]
-  )
-  return { projection, activeFamilyRoots, firstHeaderIndex }
 }

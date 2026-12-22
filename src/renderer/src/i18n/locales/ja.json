@@ -6198,18 +6198,11 @@
                   "7ecdc5ef08": "iPad",
                   "14965cc123": "モバイル",
                   "vscode": "vscode",
-                  "dataStudio": "data studio",
-                  "sql": "sql",
-                  "newDataStudio": "新しい Data Studio タブ",
                   "editor": "editor",
-                  "database": "データベース",
                   "code": "code",
                   "newVscode": "New VS Code Tab",
-                  "query": "クエリ",
                   "vsCode": "vs code",
-                  "newVscodeRemoteDisabled": "VS Code is only available for local worktrees",
-                  "newDataStudioRemoteDisabled": "Data Studio はローカルワークツリーでのみ利用できます",
-                  "db": "db"
+                  "newVscodeRemoteDisabled": "VS Code is only available for local worktrees"
                 }
               }
             }
@@ -6264,9 +6257,6 @@
           "CodeServerTab": {
             "title": "VS Code",
             "9dd880bd56": "Close Tabs To The Right"
-          },
-          "DataStudioTab": {
-            "title": "Data Studio"
           }
         }
       },
@@ -21764,19 +21754,6 @@
               "3d3fe86c25": "Manual install instructions",
               "1d7589e99e": "Retry",
               "231da812b0": "code-server failed to load."
-            }
-          }
-        }
-      },
-      "data": {
-        "studio": {
-          "pane": {
-            "DataStudioPane": {
-              "9c7b7b091e": "問題が発生しました。",
-              "160f61c356": "Data Studio をインストール中…",
-              "73e18cb54e": "再試行",
-              "daf4265008": "Data Studio を起動中…",
-              "6dfe584357": "Data Studio の読み込みに失敗しました。"
             }
           }
         }

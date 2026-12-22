@@ -7,8 +7,6 @@ import type {
 import { remapBrowserPageDocLocation } from '../../../shared/browser/workspaces/browser-page-doc-location'
 import type { TabGroup, Tab } from '../../../shared/workspace-layout/tab-groups/tab-types'
 import type { CodeServerTab } from '../../../shared/code-server-types'
-import type { DataStudioTab } from '../../../shared/data-studio-types'
-import { getRepoIdFromWorktreeId } from '../../../shared/worktree/id'
 import type { TerminalTab } from '../../../shared/workspace-layout/terminal-tab-types'
 import type {
   PersistedOpenFile,
@@ -96,9 +94,6 @@ export function extractSessionOwnersForTransfer(
   transferred.codeServerTabsByWorktree = mapOwnerRecord(source.codeServerTabsByWorktree, (tabs) =>
     tabs.map((tab) => mapCodeServerTab(tab, projection))
   )
-  transferred.dataStudioTabsByWorktree = mapOwnerRecord(source.dataStudioTabsByWorktree, (tabs) =>
-    tabs.map((tab) => mapDataStudioTab(tab, projection))
-  )
   for (const field of SESSION_FIELDS_COPIED_BY_OWNER_KEY) {
     const record = source[field] as Record<string, unknown> | undefined
     ;(transferred as Record<string, unknown>)[field] = mapOwnerRecord(record, (value) =>
@@ -183,7 +178,6 @@ export function hasTransferredSessionState(session: WorkspaceSessionState): bool
     Object.keys(session.browserTabsByWorktree ?? {}).length > 0 ||
     Object.keys(session.browserPagesByWorkspace ?? {}).length > 0 ||
     Object.keys(session.codeServerTabsByWorktree ?? {}).length > 0 ||
-    Object.keys(session.dataStudioTabsByWorktree ?? {}).length > 0 ||
     Object.keys(session.unifiedTabs ?? {}).length > 0 ||
     Object.keys(session.tabGroups ?? {}).length > 0 ||
     Object.keys(session.terminalLayoutsByTabId ?? {}).length > 0 ||
@@ -239,16 +233,6 @@ function mapBrowserWorkspace(
 
 function mapCodeServerTab(tab: CodeServerTab, projection: SessionOwnerProjection): CodeServerTab {
   return { ...structuredClone(tab), worktreeId: projection.mapWorktreeId(tab.worktreeId) }
-}
-
-function mapDataStudioTab(tab: DataStudioTab, projection: SessionOwnerProjection): DataStudioTab {
-  const worktreeId = projection.mapWorktreeId(tab.worktreeId)
-  // Data Studio connections are repo-scoped, so the repo id follows the rekeyed worktree.
-  const repoId =
-    tab.repoId === getRepoIdFromWorktreeId(tab.worktreeId)
-      ? getRepoIdFromWorktreeId(worktreeId)
-      : tab.repoId
-  return { ...structuredClone(tab), worktreeId, repoId }
 }
 
 function mapBrowserPage(page: BrowserPage, projection: SessionOwnerProjection): BrowserPage {

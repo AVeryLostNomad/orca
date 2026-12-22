@@ -127,9 +127,6 @@ export function projectWorktreeTabModelReconciliation(
   const liveCodeServerIds = new Set(
     (state.codeServerTabsByWorktree[worktreeId] ?? []).map((tab) => tab.id)
   )
-  const liveDataStudioIds = new Set(
-    (state.dataStudioTabsByWorktree[worktreeId] ?? []).map((tab) => tab.id)
-  )
 
   const isRenderableTab = (tab: Tab): boolean => {
     if (tab.contentType === 'terminal') {
@@ -140,9 +137,6 @@ export function projectWorktreeTabModelReconciliation(
     }
     if (tab.contentType === 'vscode') {
       return liveCodeServerIds.has(tab.entityId)
-    }
-    if (tab.contentType === 'datastudio') {
-      return liveDataStudioIds.has(tab.entityId)
     }
     return (
       TAB_CONTENT_TRAITS[tab.contentType].renderableWithoutRecord ||

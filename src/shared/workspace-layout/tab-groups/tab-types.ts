@@ -27,7 +27,6 @@ export type TabContentType =
   | 'browser'
   | 'simulator'
   | 'vscode'
-  | 'datastudio'
   // Permanent floating-workspace scratchpad; content tracks the selected workspace.
   | 'workspace-notes'
   /** A bot group's room; its entity is the group id. */
@@ -40,7 +39,6 @@ export type WorkspaceVisibleTabType =
   | 'browser'
   | 'simulator'
   | 'vscode'
-  | 'datastudio'
 export type CtrlTabOrderMode = 'mru' | 'sequential'
 
 /** What each tab kind is, in one place, so a new kind must state every trait. */
@@ -64,15 +62,14 @@ export const TAB_CONTENT_TRAITS: Record<
   browser: { renderableWithoutRecord: false, visibleType: 'browser' },
   simulator: { renderableWithoutRecord: true, visibleType: 'simulator' },
   vscode: { renderableWithoutRecord: false, visibleType: 'vscode' },
-  datastudio: { renderableWithoutRecord: false, visibleType: 'datastudio' },
   // The notes panel creates its file on demand; it draws where an editor does.
   'workspace-notes': { renderableWithoutRecord: true, visibleType: 'editor' },
   // A room is a chat surface, shown where an agent chat is.
   room: { renderableWithoutRecord: true, visibleType: 'agent-session' }
 }
 
-/** Tabs only a desktop window can draw: the embedded VS Code and Data Studio, and the notes page. */
-export const DESKTOP_SURFACE_TAB_KINDS = ['vscode', 'datastudio', 'workspace-notes'] as const
+/** Tabs only a desktop window can draw: the embedded VS Code and the notes page. */
+export const DESKTOP_SURFACE_TAB_KINDS = ['vscode', 'workspace-notes'] as const
 export type DesktopSurfaceTabKind = (typeof DESKTOP_SURFACE_TAB_KINDS)[number]
 
 export function isDesktopSurfaceTabKind(kind: TabContentType): kind is DesktopSurfaceTabKind {

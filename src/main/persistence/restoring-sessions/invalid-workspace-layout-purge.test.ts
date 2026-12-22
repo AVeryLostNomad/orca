@@ -37,7 +37,10 @@ import {
   type WindowClaim
 } from '../../../shared/window-ownership/window-claims'
 import type { IpcHandleRegistrar } from '../../ipc/lazy-ipc-handle-group'
-import { dropWorkspacesTheListingInvalidates } from './invalid-workspace-layout-purge'
+import {
+  dropInvalidWorkspaceLayoutsAtLoad,
+  dropWorkspacesTheListingInvalidates
+} from './invalid-workspace-layout-purge'
 import { removeWorkspaceSessionOwner, removeWorkspaceSessionOwners } from './session-owner-removal'
 
 function makeSession(keys: readonly string[]): WorkspaceSessionState {
@@ -178,6 +181,38 @@ describe('batched session owner & worktree metadata removal invariants', () => {
     openedStores.push(store)
     return store
   }
+
+  it('drops saved tabs of removed Group Wide workspaces at load and keeps real folder workspaces', () => {
+    const groupWide = 'folder:project-group:g1'
+    const folder = 'folder:fw-1'
+    const tab = (id: string, worktreeId: string) => ({
+      id,
+      ptyId: `pty-${id}`,
+      worktreeId,
+      title: id,
+      customTitle: null,
+      color: null,
+      sortOrder: 0,
+      createdAt: 1
+    })
+    const state: PersistedState = {
+      ...getDefaultPersistedState('/tmp'),
+      workspaceSession: {
+        ...getDefaultWorkspaceSession(),
+        tabsByWorktree: {
+          [groupWide]: [tab('tab-gw', groupWide)],
+          [folder]: [tab('tab-f', folder)]
+        }
+      }
+    }
+    const store = createInMemoryStore(state)
+
+    dropInvalidWorkspaceLayoutsAtLoad(store, state)
+
+    const tabs = store.getWorkspaceSession().tabsByWorktree
+    expect(tabs[groupWide]).toBeUndefined()
+    expect(tabs[folder]?.map((t) => t.id)).toEqual(['tab-f'])
+  })
 
   it('removeWorkspaceSessionOwners matches sequential removeWorkspaceSessionOwner across all fields', () => {
     const drop1 = 'repo-a::/wt/drop-1'

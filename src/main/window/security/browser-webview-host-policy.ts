@@ -269,7 +269,7 @@ export function installBrowserWebviewHostPolicy(
     }
     // Install popup/navigation policy at creation or early redirects/target=_blank can outrun registration.
     browserManager.attachGuestPolicies(guest)
-    // VS Code and Data Studio theme themselves and have no tab for page prompts, passwords or restores.
+    // VS Code themes itself and have no tab for page prompts, passwords or restores.
     if (isEmbeddedWorkbenchSession(guest.session)) {
       return
     }

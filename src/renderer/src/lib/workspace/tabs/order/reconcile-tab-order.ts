@@ -6,7 +6,6 @@ export function reconcileTabOrder(
   browserIds: string[] = [],
   simulatorIds: string[] = [],
   codeServerIds: string[] = [],
-  dataStudioIds: string[] = [],
   agentSessionIds: string[] = []
 ): string[] {
   const validIds = new Set([
@@ -15,7 +14,6 @@ export function reconcileTabOrder(
     ...browserIds,
     ...simulatorIds,
     ...codeServerIds,
-    ...dataStudioIds,
     ...agentSessionIds
   ])
   // Deduplicate at the render boundary because persisted drop/move/hydration races can leave repeated React keys.

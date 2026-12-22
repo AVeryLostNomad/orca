@@ -18,7 +18,6 @@ import { resolveQualifiedWorktreeExecutionOwner } from './qualified-worktree-exe
 import type { WorktreeRuntimeOwnerState } from './worktree-runtime-owner-state'
 import { runtimeRpcTargetForAuthorityKey } from '@/runtime/rpc/targets/runtime-client-target'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
-import { getProjectGroupIdFromWorkspaceFolderId } from '../../../../../shared/project-group-workspace'
 
 function getResolvedFolderHost(
   state: WorktreeRuntimeOwnerState,
@@ -33,12 +32,9 @@ function getResolvedFolderHost(
     folderWorkspaceId,
     preferredHostId
   )
-  const syntheticProjectGroupId = getProjectGroupIdFromWorkspaceFolderId(folderWorkspaceId)
   const group = folder
     ? findIndexedProjectGroupOwner(state.projectGroups, folder.projectGroupId, preferredHostId)
-    : syntheticProjectGroupId
-      ? findIndexedProjectGroupOwner(state.projectGroups, syntheticProjectGroupId, preferredHostId)
-      : null
+    : null
   const explicitHost = parseExecutionHostId(folder?.executionHostId ?? group?.executionHostId)
   if (explicitHost) {
     return explicitHost.id
@@ -53,8 +49,7 @@ function getResolvedFolderHost(
   if (restoredHost?.kind === 'runtime') {
     return restoredHost.id
   }
-  // Synthetic group workspaces resolve via their group; persisted folders still wait for group hydration.
-  return group || (folder && preferredHostId) ? (preferredHostId ?? LOCAL_EXECUTION_HOST_ID) : null
+  return folder && (group || preferredHostId) ? (preferredHostId ?? LOCAL_EXECUTION_HOST_ID) : null
 }
 
 /** Require hydrated ownership: restored SSH worktrees can collide with local repo rows while catalogs load. */

@@ -6,9 +6,6 @@ import {
   type QualifiedFolderHostState,
   type QualifiedFolderWorkspaceSelection
 } from '../../../../shared/folder-workspaces/folder-workspace-execution-host'
-import { findProjectGroupWorkspaceFolder } from '../../../../shared/project-group-workspace'
-import type { ProjectGroup } from '../../../../shared/project/groups/project-group-types'
-import type { Repo } from '../../../../shared/repository/repo-types'
 import {
   folderIdOfSelector,
   folderWorkspaceKey
@@ -47,24 +44,17 @@ export type WorkspaceSelectorOptions = {
   anyFolderHost?: boolean
 }
 
-/** `folderId`: a project group's Group Wide workspace is derived, not stored; naming one adds its row. */
 export function folderCatalogOf(
   store: {
     getFolderWorkspaces?: () => FolderWorkspace[]
-    getProjectGroups?: () => ProjectGroup[]
-    getRepos: () => Repo[]
-  } | null,
-  folderId?: string
+    getProjectGroups?: () => NonNullable<FolderCatalog['projectGroups']>
+    getRepos: () => NonNullable<FolderCatalog['repos']>
+  } | null
 ): FolderCatalog {
-  const folderWorkspaces = store?.getFolderWorkspaces?.() ?? []
-  const projectGroups = store?.getProjectGroups?.() ?? []
-  const repos = store?.getRepos() ?? []
-  const groupWide =
-    folderId === undefined ? null : findProjectGroupWorkspaceFolder(folderId, projectGroups, repos)
   return {
-    folderWorkspaces: groupWide ? [...folderWorkspaces, groupWide] : folderWorkspaces,
-    projectGroups,
-    repos
+    folderWorkspaces: store?.getFolderWorkspaces?.() ?? [],
+    projectGroups: store?.getProjectGroups?.() ?? [],
+    repos: store?.getRepos() ?? []
   }
 }
 
@@ -91,14 +81,9 @@ export function resolveKeyedFolderWorkspaceFromStore(
   requiredHostId?: ExecutionHostId,
   catalog?: FolderCatalog
 ): FolderWorkspace | null {
-  const folderId = folderIdOfSelector(selector)
-  return folderId === undefined
+  return folderIdOfSelector(selector) === undefined
     ? null
-    : resolveKeyedFolderWorkspace(
-        catalog ?? folderCatalogOf(store, folderId),
-        selector,
-        requiredHostId
-      )
+    : resolveKeyedFolderWorkspace(catalog ?? folderCatalogOf(store), selector, requiredHostId)
 }
 
 export function resolveKeyedFolderWorkspaceSelection(

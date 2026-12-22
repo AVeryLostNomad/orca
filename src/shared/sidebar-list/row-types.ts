@@ -128,8 +128,6 @@ export type FolderWorkspaceRow = {
   projectGroup: ProjectGroup
   depth: number
   groupDepth: number
-  /** Ephemeral group root derived from its parent path or common project ancestor. */
-  isGroupWide?: boolean
   hostContextLabel?: string
   /** Workspaces nested under this folder; set only when it has any. */
   lineageChildCount?: number

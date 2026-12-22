@@ -15,24 +15,18 @@ import { ALL_GROUP_KEY } from '../sections/group-keys'
 import { getPRLaneKey } from '../../workspace-view/workspace-pr-groups'
 import { compareCodePoints, compareSidebarText } from '../sorting/text-order'
 import type { WorktreeGroupBy } from '../row-types'
-import type { Repo } from '../../repository/repo-types'
 import { getProjectGroupExecutionHostId } from '../../project/groups/project-group-host-identity'
-import { projectGroupToFolderWorkspace } from '../../project-group-workspace'
 
 /** Carry the owning ProjectGroup through emission: FolderWorkspaceRow requires it and emitters cannot resolve owners. */
 export type RenderableFolderWorkspace = {
   folderWorkspace: FolderWorkspace
   projectGroup: ProjectGroup
-  /** Ephemeral group root derived from its parent path or common project ancestor. */
-  isGroupWide?: boolean
 }
 
 /** Resolve membership before grouping so every mode renders the same folder workspaces (#15362); modes choose lanes only. */
 export function getRenderableFolderWorkspaces(
   folderWorkspaces: readonly FolderWorkspace[],
-  projectGroups: readonly ProjectGroup[],
-  /** When set, also emit each group's ephemeral group-wide workspace. */
-  groupWideRepos?: readonly Repo[]
+  projectGroups: readonly ProjectGroup[]
 ): RenderableFolderWorkspace[] {
   const projectGroupsById = new Map<string, ProjectGroup[]>()
   for (const group of projectGroups) {
@@ -67,16 +61,6 @@ export function getRenderableFolderWorkspaces(
           : folderWorkspace,
       projectGroup
     })
-  }
-  for (const projectGroup of groupWideRepos ? projectGroups : []) {
-    const folderWorkspace = projectGroupToFolderWorkspace({
-      group: projectGroup,
-      projectGroups,
-      repos: groupWideRepos!
-    })
-    if (folderWorkspace) {
-      renderable.push({ folderWorkspace, projectGroup, isGroupWide: true })
-    }
   }
   return renderable
 }

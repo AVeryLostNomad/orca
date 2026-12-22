@@ -32,8 +32,6 @@ type TabBarItemActionSource = {
     | 'onMakePreviewFilePermanent'
     | 'onActivateCodeServerTab'
     | 'onCloseCodeServerTab'
-    | 'onActivateDataStudioTab'
-    | 'onCloseDataStudioTab'
   >
   togglePinned: (item: TabBarItem, opts?: TabPinOptions) => void
   toggleTabViewMode: (tabId: string) => void
@@ -59,8 +57,6 @@ export type TabBarItemActions = {
   makePreviewFilePermanent: (fileId: string, tabId?: string) => void
   activateCodeServerTab: (tabId: string) => void
   closeCodeServerTab: (tabId: string) => void
-  activateDataStudioTab: (tabId: string) => void
-  closeDataStudioTab: (tabId: string) => void
   togglePinned: (item: TabBarItem, opts?: TabPinOptions) => void
   toggleViewMode: (tabId: string) => void
 }
@@ -108,9 +104,6 @@ export function useTabBarItemActions(source: TabBarItemActionSource): TabBarItem
       activateCodeServerTab: (tabId) =>
         activateRealTab(() => latest.current.props.onActivateCodeServerTab?.(tabId)),
       closeCodeServerTab: (tabId) => latest.current.props.onCloseCodeServerTab?.(tabId),
-      activateDataStudioTab: (tabId) =>
-        activateRealTab(() => latest.current.props.onActivateDataStudioTab?.(tabId)),
-      closeDataStudioTab: (tabId) => latest.current.props.onCloseDataStudioTab?.(tabId),
       togglePinned: (item, opts) => latest.current.togglePinned(item, opts),
       toggleViewMode: (tabId) => latest.current.toggleTabViewMode(tabId)
     }

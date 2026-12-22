@@ -5,9 +5,10 @@ import { shouldAutoCreateInitialTerminal } from '@/lib/workspace/activation/init
 import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
 import { notifyBlockedFolderWorkspacePath } from '../paths/folder-workspace-path-status'
 import { blocksFolderWorkspaceActivation } from '../../../../../shared/folder-workspaces/folder-workspace-path-status'
-import { getRuntimeEnvironmentIdForFolderWorkspace } from '../ownership/folder-workspace-runtime-owner'
-import { resolveFolderWorkspaceForState } from '../ownership/folder-workspace-connection'
-import { getProjectGroupIdFromWorkspaceFolderId } from '../../../../../shared/project-group-workspace'
+import {
+  findFolderWorkspaceOwner,
+  getRuntimeEnvironmentIdForFolderWorkspace
+} from '../ownership/folder-workspace-runtime-owner'
 import '../../../../../shared/folder-workspaces/folder-workspace-execution-host'
 import { getFolderWorkspaceHostId } from '../../../../../shared/folder-workspaces/folder-workspace-host-id'
 import { ensureFolderWorkspaceInitialTerminal } from '@/lib/workspace/activation/initial-surface/folder-workspace-initial-terminal'
@@ -20,6 +21,7 @@ import { gateAndReseedEmptyWorkspace } from './worktree-activation-gated-empty-r
 import { markVisited, readPreviousActive, recordShownTabFocus } from './worktree-activation-visit'
 import { noteUserWorkspaceOpen } from './workspace-switch-user-act'
 import { signalWorkspaceActivation } from './workspace-activation-signal'
+import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
 import type {
   FolderWorkspaceActivationOptions,
   WorkspaceActivationOutcome
@@ -35,10 +37,13 @@ export function activateAndRevealFolderWorkspaceWithOutcome(
   opts?: FolderWorkspaceActivationOptions
 ): WorkspaceActivationOutcome {
   const state = useAppStore.getState()
-  const folderWorkspace = resolveFolderWorkspaceForState(
+  const folderWorkspaceOwner = findFolderWorkspaceOwner(
     state,
     folderWorkspaceId,
     opts?.executionHostId
+  )
+  const folderWorkspace = selectFolderWorkspaces(state).find(
+    (workspace) => workspace === folderWorkspaceOwner
   )
   if (!folderWorkspace) {
     return { refused: { reason: 'workspace-missing', failureNotified: false } }
@@ -50,17 +55,13 @@ export function activateAndRevealFolderWorkspaceWithOutcome(
     opts && 'runtimeEnvironmentId' in opts
       ? (opts.runtimeEnvironmentId ?? null)
       : getRuntimeEnvironmentIdForFolderWorkspace(state, folderWorkspaceId, opts?.executionHostId)
-  // Group-wide workspaces are synthesized from a project group and have no single folder to stat.
-  const isGroupWideWorkspace = getProjectGroupIdFromWorkspaceFolderId(folderWorkspaceId) !== null
-  const pathStatus = isGroupWideWorkspace
-    ? null
-    : state.getFreshFolderWorkspacePathStatus(
-        {
-          scope: 'folder-workspace',
-          folderWorkspaceId
-        },
-        { runtimeEnvironmentId }
-      )
+  const pathStatus = state.getFreshFolderWorkspacePathStatus(
+    {
+      scope: 'folder-workspace',
+      folderWorkspaceId
+    },
+    { runtimeEnvironmentId }
+  )
   if (blocksFolderWorkspaceActivation(pathStatus)) {
     notifyBlockedFolderWorkspacePath(pathStatus, folderWorkspace.folderPath)
     return { refused: { reason: 'path-blocked', failureNotified: true } }
@@ -74,20 +75,19 @@ export function activateAndRevealFolderWorkspaceWithOutcome(
     state.activeWorktreeId === workspaceKey &&
     state.activeWorkspaceExecutionHostId === (opts?.executionHostId ?? null) &&
     state.activeView === 'terminal'
-  const routing = opts?.fromOwnerRouting ? { fromOwnerRouting: true } : undefined
-  // Group-wide workspaces are not folderWorkspaces rows, so setActiveFolderWorkspace would skip them.
-  const activated = isGroupWideWorkspace
-    ? state.setActiveWorktree(workspaceKey, opts?.executionHostId, routing)
-    : state.setActiveFolderWorkspace(folderWorkspaceId, opts?.executionHostId, routing)
-  if (activated === false) {
+  if (
+    state.setActiveFolderWorkspace(
+      folderWorkspaceId,
+      opts?.executionHostId,
+      opts?.fromOwnerRouting ? { fromOwnerRouting: true } : undefined
+    ) === false
+  ) {
     return { refused: { reason: 'owned-by-other-window', failureNotified: true } }
   }
   signalWorkspaceActivation()
   if (state.activeView !== 'terminal') {
     state.setActiveView('terminal')
   }
-  // Why: activating a workspace is explicit navigation, which closes the settings modal.
-  state.closeSettingsPage()
 
   const providesInitialSurface = activationProvidesInitialSurface(opts)
   const seedUserDefaultSurface = activationSeedsUserDefaultSurface(opts)

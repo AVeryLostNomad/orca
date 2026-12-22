@@ -114,12 +114,11 @@ it('pending shortcuts hide bot workers and top-level bot workspaces when hide se
     getVisibleWorktreeShortcutTargets()
       .map(({ id }) => id)
       .sort()
-  expect(targets()).toEqual(['folder:mine', 'folder:project-group:group-1', 'regular'])
+  expect(targets()).toEqual(['folder:mine', 'regular'])
   useAppStore.setState({ hideWorkspacesFromOtherDevices: false, hideBotCreatedWorkspaces: false })
   expect(targets()).toEqual([
     'folder:mine',
     'folder:other',
-    'folder:project-group:group-1',
     'folder:top-folder',
     'folder:worker',
     'regular',

@@ -238,13 +238,13 @@ export const workerRevealed = defineFixture({
   interact: clickReveal
 })
 
-/** A full-page view: nothing in the sidebar is current, so the button is off and its tooltip says why. */
-export const fullPageViewDisabled = defineFixture({
+/** Settings in front: nothing in the sidebar is current, so the button is off and its tooltip says why. */
+export const settingsDisabled = defineFixture({
   width: 300,
   store: {
     ...BASE_STORE,
     collapsedGroups: new Set([PROJECTS_SECTION_GROUP_KEY]),
-    activeView: 'space',
+    activeView: 'settings',
     activeWorkspaceKey: BUILDER_KEY,
     activeWorkspaceExecutionHostId: 'local'
   },

@@ -1798,6 +1798,11 @@ body[data-modal-overlay-open]
     background-color: var(--shell-frame);
   }
 
+  /* Main web Settings has its own header. Hidden workspace tabs can still be mounted here. */
+  html.web-shell [data-main-settings] .titlebar {
+    display: none;
+  }
+
   /* The navigation sheet is portaled outside .app-layout. */
   html.web-shell [data-settings-navigation-sheet] {
     top: var(--settings-safe-top);
@@ -2005,7 +2010,8 @@ body[data-modal-overlay-open]
 
 /* Without the status bar below, keep a bottom frame band so the rounded bottom corners stay framed.
    Driven by React data attributes rather than root :has() selectors so DOM edits inside panes never trigger shell-wide invalidation. */
-.app-shell-frame[data-shell-card][data-shell-card-no-status-bar] [data-workspace-shell-content] {
+.app-shell-frame[data-shell-card][data-shell-card-no-status-bar]
+  :is([data-workspace-shell-content]:not([data-shell-card-settings]), [data-settings-card]) {
   margin-bottom: var(--shell-card-inset);
 }
 
@@ -2090,6 +2096,30 @@ body[data-modal-overlay-open]
   margin-right: calc(-1 * var(--shell-card-inset));
 }
 
+/* Settings: the nav sidebar sits on the frame and the page body is the floating rounded card, so unframe the
+   outer wrapper around the sidebar and give [data-settings-card] the matching hairline border and radius. */
+[data-shell-card] [data-workspace-shell-content][data-shell-card-settings] {
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  background-color: transparent;
+}
+
+[data-shell-card] .settings-view-shell:has(> [data-settings-sidebar]) {
+  background-color: var(--worktree-sidebar);
+}
+
+[data-shell-card] [data-settings-sidebar] {
+  border-right: none;
+}
+
+[data-shell-card] [data-settings-card] {
+  overflow: hidden;
+  border: 1px solid var(--sidebar-border);
+  border-radius: var(--shell-card-radius);
+  background-color: var(--background);
+}
+
 /* A peeking right drawer is absolutely placed against the frame's own edge already. */
 [data-shell-card] :is(.sidebar-drawer-enter-right, .sidebar-drawer-exit-right) {
   margin-right: 0;
@@ -2128,6 +2158,12 @@ body[data-modal-overlay-open]
   [data-shell-card]
   [data-workspace-shell-content][data-shell-card-below-header]:not([data-shell-card-page])::before {
   background-color: transparent;
+}
+
+:root:is([data-window-material], [data-theme-background])
+  [data-shell-card]
+  [data-workspace-shell-content][data-shell-card-settings] {
+  background-color: var(--shell-frame);
 }
 
 :root:is([data-window-material], [data-theme-background])

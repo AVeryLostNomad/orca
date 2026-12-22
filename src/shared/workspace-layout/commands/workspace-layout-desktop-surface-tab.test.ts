@@ -21,14 +21,12 @@ const open = (contentType: DesktopSurfaceTabKind, tabId: string, entityId = tabI
 it('keeps embedded and notes tabs through the frame main publishes and a restart', () => {
   const { model } = build(testContext(), [
     open('vscode', 'tab-code', 'code-1'),
-    open('datastudio', 'tab-data', 'data-1'),
     { ...open('workspace-notes', 'tab-notes'), isPinned: true }
   ])
   // A pinned tab leads its group.
   const expected = [
     ['tab-notes', 'workspace-notes', 'tab-notes'],
-    ['tab-code', 'vscode', 'code-1'],
-    ['tab-data', 'datastudio', 'data-1']
+    ['tab-code', 'vscode', 'code-1']
   ]
   const framed = publishWorkspaceLayout(model.workspaces[WS]!, LOCAL_EXECUTION_HOST_ID)
   expect(framed.tabs.map((tab) => [tab.id, tab.kind, tab.entityId])).toEqual(expected)

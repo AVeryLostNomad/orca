@@ -262,7 +262,7 @@ export function createAppCommandHandlers(
       'view.tasks',
       () => {
         const store = useAppStore.getState()
-        if (store.settingsOpen || !store.repos.some((repo) => isGitRepoKind(repo))) {
+        if (activeView === 'settings' || !store.repos.some((repo) => isGitRepoKind(repo))) {
           return false
         }
         return claim('view.tasks', () => store.openTaskPage())

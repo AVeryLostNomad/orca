@@ -37,11 +37,11 @@ describe('ActiveViewPreference', () => {
     renameMock.fn.mockRejectedValueOnce(eperm())
     const preference = new ActiveViewPreference(dataFile, 'terminal')
 
-    preference.set('tasks')
+    preference.set('settings')
     await preference.flushAsync()
 
     expect(JSON.parse(readFileSync(getActiveViewPreferenceFile(dataFile), 'utf8'))).toEqual({
-      activeView: 'tasks'
+      activeView: 'settings'
     })
     expect(renameMock.fn).toHaveBeenCalledTimes(2)
     expect(readdirSync(dir).filter((name) => name.endsWith('.tmp'))).toEqual([])

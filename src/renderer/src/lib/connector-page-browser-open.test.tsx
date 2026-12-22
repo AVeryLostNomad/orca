@@ -27,7 +27,6 @@ import { setWindowOwnershipSnapshot } from './workspace/ownership/window-ownersh
 import { publishBots, setBotHostListing } from './bot-catalog-snapshot'
 import { openWorkspaceBrowserTab } from './browser/workspace/workspace-browser-tab-open'
 import { openConnectorPageIn } from './connector-page-browser-open'
-import { registerSettingsLeaveGuard } from '@/components/settings/page/settings-leave-guard'
 
 vi.mock('@/runtime/rpc/calls/runtime-rpc-call', async (importOriginal) =>
   (
@@ -156,7 +155,7 @@ it('keeps a paired bot connector tab on the desktop profile inside its bot works
   expect(useAppStore.getState().browserTabsByWorktree[workspaceId]).toHaveLength(1)
 })
 
-it('opens the install page in the floating browser when another window owns the listed bot home', async () => {
+it('confirms the install page in Settings when another window owns the listed bot home', async () => {
   const bot = triageBot()
   const home = folderWorkspaceKey(bot.folderWorkspaceId)
   const url = 'https://example.com/github/install'
@@ -167,7 +166,7 @@ it('opens the install page in the floating browser when another window owns the 
     ownerByWorkspace: { [workspaceIdentityOf('local', home)]: 'other' }
   })
   useAppStore.setState({
-    settingsOpen: true,
+    activeView: 'settings',
     folderWorkspaces: [
       makeFolderWorkspace({
         id: bot.folderWorkspaceId,
@@ -190,7 +189,7 @@ it('opens the install page in the floating browser when another window owns the 
     })
   ).resolves.toBe(true)
   const state = useAppStore.getState()
-  expect(state.settingsOpen).toBe(false)
+  expect(state.activeView).toBe('settings')
   expect(state.floatingWorkspacePanelOpen).toBe(true)
   expect(state.browserTabsByWorktree[home] ?? []).toHaveLength(0)
   const tab = state.browserTabsByWorktree[FLOATING_TERMINAL_WORKTREE_ID]?.[0]
@@ -199,57 +198,32 @@ it('opens the install page in the floating browser when another window owns the 
   expect(state.browserPagesByWorkspace[tab.id]).toMatchObject([{ url }])
 })
 
-it('closes Settings when falling back to the floating browser, telling the caller once', async () => {
+it('keeps the invoking view in place when falling back to the floating browser', async () => {
   useAppStore.setState({
-    settingsOpen: true,
+    activeView: 'settings',
     settings: { ...getDefaultSettings('/home/fixture'), floatingTerminalEnabled: false }
   })
   drawn = await drawTabsFromMain(useAppStore)
-  const settingsAtReveal: boolean[] = []
+  const controller = new AbortController()
   const result = await openConnectorPageIn(
     'local',
     { id: 'unlisted-bot', hostId: 'runtime:paired' },
     'https://example.com/connect',
-    new AbortController().signal,
-    { onBeforeWorkspaceReveal: () => settingsAtReveal.push(useAppStore.getState().settingsOpen) }
+    controller.signal,
+    { onBeforeWorkspaceReveal: () => controller.abort() }
   )
 
   expect(result).toBe(true)
-  expect(settingsAtReveal).toEqual([true])
   expect(useAppStore.getState()).toMatchObject({
-    settingsOpen: false,
+    activeView: 'settings',
     floatingWorkspacePanelOpen: true
   })
 })
 
-it('opens nothing when unsaved Settings changes are kept', async () => {
-  useAppStore.setState({
-    settingsOpen: true,
-    settings: { ...getDefaultSettings('/home/fixture'), floatingTerminalEnabled: false }
-  })
-  const unregister = registerSettingsLeaveGuard(async () => false)
-  try {
-    await expect(
-      openConnectorPageIn(
-        'local',
-        { id: 'unlisted-bot', hostId: 'runtime:paired' },
-        'https://example.com/connect',
-        new AbortController().signal
-      )
-    ).resolves.toBe(false)
-  } finally {
-    unregister()
-  }
-  const state = useAppStore.getState()
-  expect(state.settingsOpen).toBe(true)
-  expect(state.floatingWorkspacePanelOpen).toBe(false)
-  expect(state.browserTabsByWorktree[FLOATING_TERMINAL_WORKTREE_ID] ?? []).toHaveLength(0)
-})
-
-it('opens a local loopback page over the view that owns setup, closing Settings', async () => {
+it('opens a local loopback page without replacing the view that owns setup', async () => {
   const url = 'http://127.0.0.1:34123/authorize'
   useAppStore.setState({
-    settingsOpen: true,
+    activeView: 'settings',
     settings: { ...getDefaultSettings('/home/fixture'), floatingTerminalEnabled: false }
   })
   drawn = await drawTabsFromMain(useAppStore)
@@ -267,7 +241,7 @@ it('opens a local loopback page over the view that owns setup, closing Settings'
   ).resolves.toBe(true)
 
   const state = useAppStore.getState()
-  expect(state.settingsOpen).toBe(false)
+  expect(state.activeView).toBe('settings')
   expect(state.floatingWorkspacePanelOpen).toBe(true)
   const tab = state.browserTabsByWorktree[FLOATING_TERMINAL_WORKTREE_ID]?.[0]
   assert(tab)

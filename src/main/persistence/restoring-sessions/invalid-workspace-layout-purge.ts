@@ -37,6 +37,9 @@ type PurgeStore = {
   removeWorkspaceSessionStateForWorktrees(targets: readonly HostWorktreeTarget[]): void
 }
 
+// Group Wide workspaces (removed) were derived per project group; nothing can show or close their saved tabs.
+const REMOVED_GROUP_WIDE_FOLDER_ID_PREFIX = 'project-group:'
+
 const ownedByPairedHost = (hostId: string | null | undefined): boolean =>
   parseExecutionHostId(hostId)?.kind === 'runtime'
 
@@ -116,6 +119,15 @@ function dropInvalidWorkspaces(
 
 /** Before listing, purge only unregistered repos; paired-host and staged-migration repos still count. */
 export function dropInvalidWorkspaceLayoutsAtLoad(store: PurgeStore, state: PersistedState): void {
+  dropInvalidWorkspaces(store, (session) =>
+    [...collectPersistedWorktreeIdsForSessionHydration(session)].filter((key) => {
+      const scope = parseWorkspaceKey(key)
+      return (
+        scope?.type === 'folder' &&
+        scope.folderWorkspaceId.startsWith(REMOVED_GROUP_WIDE_FOLDER_ID_PREFIX)
+      )
+    })
+  )
   const repoIds = loadValidRepoIds(store.getRepos(), state)
   if (!repoIds) {
     return

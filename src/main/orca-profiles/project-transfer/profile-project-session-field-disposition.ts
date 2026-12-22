@@ -123,17 +123,7 @@ export const WORKSPACE_SESSION_FIELD_DISPOSITION = {
     onTransfer: 'copiedByOwnerKey',
     onWorkspaceRemoval: 'ownerKey'
   },
-  activeDataStudioTabIdByWorktree: {
-    onRepoRemoval: 'prunedByOwnerKey',
-    onTransfer: 'copiedByOwnerKey',
-    onWorkspaceRemoval: 'ownerKey'
-  },
   codeServerTabsByWorktree: {
-    onRepoRemoval: 'prunedByOwnerKey',
-    onTransfer: 'copiedByBespokeRule',
-    onWorkspaceRemoval: 'ownerKey'
-  },
-  dataStudioTabsByWorktree: {
     onRepoRemoval: 'prunedByOwnerKey',
     onTransfer: 'copiedByBespokeRule',
     onWorkspaceRemoval: 'ownerKey'

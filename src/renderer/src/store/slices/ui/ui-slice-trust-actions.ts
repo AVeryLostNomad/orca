@@ -204,7 +204,7 @@ export function createUiTrustActions(set: UISliceSet, get: UISliceGet): Partial<
                 page: {
                   previousViewBeforeTasks: s.previousViewBeforeTasks,
                   previousViewBeforeAutomations: s.previousViewBeforeAutomations,
-
+                  previousViewBeforeSettings: s.previousViewBeforeSettings,
                   previousViewBeforeActivity: s.previousViewBeforeActivity,
                   previousViewBeforeSpace: s.previousViewBeforeSpace,
                   previousViewBeforeMobile: s.previousViewBeforeMobile,

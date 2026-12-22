@@ -32,7 +32,7 @@ describe('selectLeftColumnWidth', () => {
     ).toBe(380)
   })
 
-  it('drops the list when a rail page hides it', () => {
+  it('drops the list when a rail page or settings hides it', () => {
     expect(
       selectLeftColumnWidth(
         state({
@@ -41,5 +41,6 @@ describe('selectLeftColumnWidth', () => {
         })
       )
     ).toBe(40)
+    expect(selectLeftColumnWidth(state({ activeView: 'settings' }))).toBe(0)
   })
 })

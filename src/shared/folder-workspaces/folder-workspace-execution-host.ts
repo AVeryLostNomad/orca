@@ -4,10 +4,8 @@
 import type { FolderWorkspace } from './folder-workspace-types'
 import type { ProjectGroup } from '../project/groups/project-group-types'
 import type { Repo } from '../repository/repo-types'
-import { getProjectGroupIdFromWorkspaceFolderId } from '../project-group-workspace'
 import {
   findFolderWorkspaceCandidateRepos,
-  findFolderWorkspaceRows,
   folderScopeConnectionId,
   getFolderScopeCandidateRepos,
   getRepoScopeConnectionId
@@ -66,7 +64,7 @@ export function resolveFolderWorkspaceHost<R extends FolderHostRepo>(
   state: FolderHostCatalog<R>,
   folderWorkspaceId: string
 ): FolderWorkspaceHost {
-  const rows = findFolderWorkspaceRows(state, folderWorkspaceId)
+  const rows = state.folderWorkspaces.filter((entry) => entry.id === folderWorkspaceId)
   return rows.length === 0
     ? { kind: 'missing' }
     : rows.length !== 1
@@ -89,9 +87,6 @@ export function resolveFolderWorkspaceRowHost<R extends FolderHostRepo>(
   const groupHosts = new Set(groups.map(getRepoExecutionHostId))
   const explicitHost =
     parseExecutionHostId(workspace.executionHostId) ??
-    (getProjectGroupIdFromWorkspaceFolderId(workspace.id)
-      ? parseExecutionHostId(getRepoExecutionHostId(workspace))
-      : null) ??
     (!normalizeHostPart(workspace.connectionId) &&
     groupHosts.size === 1 &&
     groups.some(hasExplicitHost)
@@ -156,8 +151,7 @@ export type QualifiedFolderHostState<W extends FolderHostWorkspace = FolderHostW
 }
 
 export type QualifiedFolderWorkspaceSelection<W extends FolderHostWorkspace = FolderWorkspace> = {
-  /** Group Wide workspaces are derived in full, whatever subset of fields the caller's rows carry. */
-  workspace: W | FolderWorkspace
+  workspace: W
   hostId: ExecutionHostId
   connectionId: string | null
 }
@@ -177,11 +171,9 @@ export function resolveQualifiedFolderWorkspaceResult<W extends FolderHostWorksp
   index?: FolderHostGroupIndex,
   foldersById?: ReadonlyMap<string, readonly W[]>
 ): QualifiedFolderWorkspaceResult<W> {
-  const rows = findFolderWorkspaceRows(
-    state,
-    folderWorkspaceId,
-    foldersById && (foldersById.get(folderWorkspaceId) ?? [])
-  )
+  const rows = foldersById
+    ? (foldersById.get(folderWorkspaceId) ?? [])
+    : (state.folderWorkspaces?.filter((workspace) => workspace.id === folderWorkspaceId) ?? [])
   let underivable = false
   const matches = rows.flatMap((workspace) => {
     const direct = index && (index.byId.get(workspace.projectGroupId) ?? [])

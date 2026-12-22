@@ -46,14 +46,7 @@ const LazyWorktreeContextMenuPopup = lazyWithRetry(
   { reloadKey: 'worktree-context-menu-popup' }
 )
 
-export default function WorktreeContextMenuView({
-  model,
-  recordMutable
-}: {
-  model: WorktreeContextMenuModel
-  /** False for derived workspaces (Group Wide), which have no record to rename, pin or delete. */
-  recordMutable: boolean
-}) {
+export default function WorktreeContextMenuView({ model }: { model: WorktreeContextMenuModel }) {
   const {
     children,
     contextMenuOpenedAtRef,
@@ -211,7 +204,6 @@ export default function WorktreeContextMenuView({
         <React.Suspense fallback={null}>
           <LazyWorktreeContextMenuPopup
             model={model}
-            recordMutable={recordMutable}
             openedFromAgentRow={openedFromAgentRow}
             agentRow={matchedRow}
             // Keyboard-opened contextmenu events carry no pointer type.

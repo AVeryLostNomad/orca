@@ -1,6 +1,5 @@
 import type { FolderWorkspace } from '../../../../shared/folder-workspaces/folder-workspace-types'
 import type { ProjectGroup } from '../../../../shared/project/groups/project-group-types'
-import { findProjectGroupWorkspaceFolder } from '../../../../shared/project-group-workspace'
 import type {
   Project,
   ProjectCreateArgs,
@@ -207,11 +206,7 @@ export class ProjectCollectionOperations {
   }
 
   getFolderWorkspace(id: string): FolderWorkspace | undefined {
-    return (
-      getFolderWorkspaceOperations(this).getFolderWorkspace(id) ??
-      findProjectGroupWorkspaceFolder(id, this.getProjectGroups(), this.getRepos()) ??
-      undefined
-    )
+    return getFolderWorkspaceOperations(this).getFolderWorkspace(id)
   }
 
   createFolderWorkspace(

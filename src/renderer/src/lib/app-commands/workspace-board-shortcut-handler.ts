@@ -9,7 +9,7 @@ export function createWorkspaceBoardShortcutHandler(
   return () => {
     // A new profile has no board, so its (user-bound) chord falls through like any unbound key.
     if (
-      useAppStore.getState().settingsOpen ||
+      useAppStore.getState().activeView === 'settings' ||
       !isWorkspaceBoardAvailable(useAppStore.getState().settings)
     ) {
       return false

@@ -34,7 +34,6 @@ const TAB_ID_RULES: Record<TabContentType, 'terminal' | 'kept'> = {
   browser: 'kept',
   simulator: 'kept',
   vscode: 'kept',
-  datastudio: 'kept',
   'workspace-notes': 'kept',
   room: 'kept'
 }

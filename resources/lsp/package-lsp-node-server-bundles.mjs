@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 // Prepackage Node-based language servers as self-contained tar.gz bundles so
 // user machines never need npm or a Node toolchain (Orca runs them under
-// Electron's node via ELECTRON_RUN_AS_NODE). Mirrors the ADS web-server
-// packaging approach: assets are published on a GitHub release and pinned by
+// Electron's node via ELECTRON_RUN_AS_NODE). Assets are published on a GitHub release and pinned by
 // sha256 in config/lsp-node-server-bundles.json.
 //
 // Usage: node resources/lsp/package-lsp-node-server-bundles.mjs [--only <bundleId>]

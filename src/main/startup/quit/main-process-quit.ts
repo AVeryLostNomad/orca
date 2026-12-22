@@ -42,7 +42,6 @@ import { retireBrowsers } from './browser-quit-teardowns'
 import { stopQuitService } from './quit-service-stop'
 import { installedBundleRestart } from './installed-bundle-restart'
 import { shutdownCodeServerServiceIfStarted } from '../../code-server/code-server-service'
-import { shutdownDataStudioRegistryIfStarted } from '../../data-studio/data-studio-registry'
 import { shutdownLspSessions } from '../../ipc/lsp'
 
 // First will-quit pass awaits teardown; the re-fired pass must exit without starting writes again.
@@ -139,7 +138,6 @@ function installWillQuitHandler(): void {
     // Embedded editors run outside the desktop core, whichever process owns it.
     const embeddedEditorTeardowns: NamedQuitTeardown[] = [
       { name: 'code-server', promise: shutdownCodeServerServiceIfStarted() },
-      { name: 'data-studio', promise: shutdownDataStudioRegistryIfStarted() },
       { name: 'lsp', promise: shutdownLspSessions() }
     ]
     void (async () => {

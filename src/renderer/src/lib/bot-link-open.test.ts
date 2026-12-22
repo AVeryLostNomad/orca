@@ -10,7 +10,6 @@ type StoreSlice = {
   activeWorktreeId: string | null
   activeWorkspaceExecutionHostId: ExecutionHostId | null
   activeView: string
-  settingsOpen: boolean
   groupsByWorktree: Record<string, never[]>
   activeGroupIdByWorktree: Record<string, string | undefined>
   unifiedTabsByWorktree: Record<string, never[]>
@@ -28,7 +27,6 @@ const mocks = vi.hoisted(() => {
     activeWorktreeId: 'folder:other',
     activeWorkspaceExecutionHostId: 'local',
     activeView: 'terminal',
-    settingsOpen: false,
     groupsByWorktree: {},
     activeGroupIdByWorktree: {},
     unifiedTabsByWorktree: {},
@@ -295,7 +293,7 @@ describe('bot deep-link open reliability', () => {
       )
     )
 
-    mocks.updateState({ settingsOpen: true })
+    mocks.updateState({ activeView: 'settings' })
     slowPeerList.resolve({ bots: [lateBot] })
     await open
 

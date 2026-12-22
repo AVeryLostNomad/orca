@@ -130,7 +130,7 @@ export function buildWorkspaceCardFacts(card: WorktreeCardController): Workspace
       hideRepoBadge: card.hideRepoBadge === true,
       showProjectName: card.showProjectName === true,
       showProjectNameBadge: card.showProjectNameBadge === true,
-      affiliateList: !card.canEditWorkspaceRecord,
+      affiliateList: card.affiliateListMode,
       deleteQuickAction: card.showDeleteQuickAction,
       compactLine: card.compactLine,
       lineHostLabel:

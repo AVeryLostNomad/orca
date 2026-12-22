@@ -204,10 +204,9 @@ function projectTab(tab: LayoutTab, scope: Scope): RuntimeMobileSessionSnapshotT
       // Virtual views have no file to read and no compatible session.tabs kind.
       return []
     // A simulator needs the desktop to draw it; the window lists none either. Embedded
-    // VS Code, Data Studio and workspace notes have no phone row.
+    // VS Code and workspace notes have no phone row.
     case 'simulator':
     case 'vscode':
-    case 'datastudio':
     case 'workspace-notes':
       return []
     // Old clients have no room view; a room reopens from its sidebar row.

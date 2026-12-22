@@ -92,7 +92,7 @@ describe("a refused move's focus", () => {
   })
 
   it('leaves the window on a view other than the workspace', () => {
-    state.activeView = 'tasks'
+    state.activeView = 'settings'
     restoreWslMoveFocus(refused)
     expect(activateAndRevealWorkspace).not.toHaveBeenCalled()
   })

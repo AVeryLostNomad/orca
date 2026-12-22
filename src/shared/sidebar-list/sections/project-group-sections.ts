@@ -32,10 +32,6 @@ export function appendProjectGroupSections(
   // Folder membership is already resolved above grouping; only count here (#15362).
   const folderCountByGroupIdentity = new Map<string, number>()
   for (const pair of args.folderWorkspaces) {
-    // A group-wide workspace alone does not keep a filtered-out group listed.
-    if (args.hideEmptyGroups && pair.isGroupWide) {
-      continue
-    }
     const identity = getProjectGroupHostIdentity(pair.projectGroup)
     folderCountByGroupIdentity.set(identity, (folderCountByGroupIdentity.get(identity) ?? 0) + 1)
   }

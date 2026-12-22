@@ -30,8 +30,6 @@ export type TabBarProps = {
   onNewBrowserTab: () => void
   /** Absent for surfaces without a real local checkout (e.g. floating terminal). */
   onNewVSCodeTab?: () => void
-  /** Absent for surfaces without a repo-backed workspace (e.g. floating terminal). */
-  onNewDataStudioTab?: () => void
   onNewSimulatorTab?: () => void
   onOpenEntry?: (args: TabCreateEntryArgs) => Promise<void>
   terminalOnly?: boolean
@@ -46,7 +44,6 @@ export type TabBarProps = {
   editorFiles?: (OpenFile & { tabId?: string })[]
   browserTabs?: (BrowserWorkspace & { tabId?: string })[]
   codeServerTabs?: { id: string; label: string }[]
-  dataStudioTabs?: { id: string; label: string }[]
   /** Pages rendering on a paired client. Appended after the real tabs; never part of tab order. */
   clientHostedBrowserRows?: readonly ClientHostedBrowserRow[]
   /** The group's own active tab at render time; a client-hosted selection dies when it moves. */
@@ -55,7 +52,6 @@ export type TabBarProps = {
   activeFileId?: string | null
   activeBrowserTabId?: string | null
   activeCodeServerTabId?: string | null
-  activeDataStudioTabId?: string | null
   activeSimulatorTabId?: string | null
   activeTabType?: WorkspaceVisibleTabType
   onActivateFile?: (fileId: string) => void
@@ -66,8 +62,6 @@ export type TabBarProps = {
   onDuplicateBrowserTab?: (tabId: string, unifiedTabId: string) => void
   onActivateCodeServerTab?: (tabId: string) => void
   onCloseCodeServerTab?: (tabId: string) => void
-  onActivateDataStudioTab?: (tabId: string) => void
-  onCloseDataStudioTab?: (tabId: string) => void
   onCloseAllFiles?: () => void
   onMakePreviewFilePermanent?: (fileId: string, tabId?: string) => void
   onPinFile?: (fileId: string, tabId?: string) => void

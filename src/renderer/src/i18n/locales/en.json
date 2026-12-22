@@ -7539,22 +7539,15 @@
                   "7ecdc5ef08": "ipad",
                   "14965cc123": "mobile",
                   "vscode": "vscode",
-                  "dataStudio": "data studio",
                   "scratch": "scratch",
-                  "sql": "sql",
-                  "newDataStudio": "New Data Studio Tab",
                   "editor": "editor",
-                  "database": "database",
                   "code": "code",
                   "newVscode": "New VS Code Tab",
-                  "query": "query",
                   "vsCode": "vs code",
                   "newVscodeRemoteDisabled": "VS Code is only available for local worktrees",
                   "tempFile": "temp file",
                   "snippet": "snippet",
                   "paste": "paste",
-                  "newDataStudioRemoteDisabled": "Data Studio is only available for local worktrees",
-                  "db": "db",
                   "newScratchFile": "New Scratch File",
                   "scratchFile": "scratch file"
                 }
@@ -7612,9 +7605,6 @@
           "CodeServerTab": {
             "title": "VS Code",
             "9dd880bd56": "Close Tabs To The Right"
-          },
-          "DataStudioTab": {
-            "title": "Data Studio"
           },
           "WorkspaceNotesTab": {
             "a91f4c07d2": "Notes"
@@ -13836,13 +13826,10 @@
             "editorColorKw": "color",
             "menuKw": "menu",
             "editorColorThemeDesc": "Syntax and editor colors for code files — bundled themes plus color themes installed in VS Code, Cursor, or VSCodium.",
-            "dataStudioKw": "data studio",
             "vscodeKw": "vscode",
             "editorColorTheme": "Editor Color Theme",
             "vsCodeKw": "vs code",
             "codeServerKw": "code server",
-            "sqlKw": "sql",
-            "databaseKw": "database",
             "languageServersDesc": "Rich intellisense in the file editor: completions, diagnostics, go-to-definition and more.",
             "newTabKw": "new tab",
             "languageServerKw": "language server",
@@ -13850,8 +13837,6 @@
             "lspKw": "lsp",
             "editorVsCodeKw": "vs code",
             "editorThemeKw": "theme",
-            "newTabDataStudio": "Data Studio Tab",
-            "newTabDataStudioDesc": "Offer \"New Data Studio Tab\" in the new tab menu.",
             "editorSyntaxKw": "syntax highlighting",
             "languageServers": "Code Intelligence (Language Servers)",
             "intellisenseKw": "intellisense",
@@ -17366,13 +17351,8 @@
         "EditorColorThemeSetting": {
           "missing": "Missing theme"
         },
-        "SettingsModal": {
-          "title": "Settings"
-        },
         "NewTabMenuTabTypeSettings": {
-          "dataStudioTitle": "Data Studio Tab",
           "vscodeDescription": "Offer \"New VS Code Tab\" in the new tab menu.",
-          "dataStudioDescription": "Offer \"New Data Studio Tab\" in the new tab menu.",
           "vscodeTitle": "VS Code Tab"
         },
         "EditorSettingsPreview": {
@@ -23584,19 +23564,6 @@
           "CombinedDiffStatsFooter": {
             "21779f63e1": "files changed",
             "ada01f259a": "file changed"
-          }
-        }
-      },
-      "data": {
-        "studio": {
-          "pane": {
-            "DataStudioPane": {
-              "9c7b7b091e": "Something went wrong.",
-              "160f61c356": "Installing Data Studio…",
-              "73e18cb54e": "Retry",
-              "daf4265008": "Starting Data Studio…",
-              "6dfe584357": "Data Studio failed to load."
-            }
           }
         }
       },

@@ -55,14 +55,13 @@ export function areDetectedWorktreeResultsEqual(
   )
 }
 
-// Why: vscode/datastudio must round-trip on session restore, not collapse to 'editor'.
+// Why: vscode must round-trip on session restore, not collapse to 'editor'.
 export function toVisibleTabType(contentType: string): WorkspaceVisibleTabType {
   if (
     contentType === 'browser' ||
     contentType === 'terminal' ||
     contentType === 'simulator' ||
-    contentType === 'vscode' ||
-    contentType === 'datastudio'
+    contentType === 'vscode'
   ) {
     return contentType
   }

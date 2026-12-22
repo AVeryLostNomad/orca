@@ -18,7 +18,7 @@ const DevToolsPane = import.meta.env.DEV
       () => import('../advanced/DevToolsPane').then((module) => ({ default: module.DevToolsPane })),
       {
         reloadKey: 'settings-dev-tools-pane',
-        canRecover: () => useAppStore.getState().settingsOpen
+        canRecover: () => useAppStore.getState().activeView === 'settings'
       }
     )
   : null

@@ -1,5 +1,5 @@
 import type React from 'react'
-import { Database, Eye, ShieldAlert, SquareCode } from 'lucide-react'
+import { Eye, ShieldAlert, SquareCode } from 'lucide-react'
 import { FileTypeIcon } from '@/components/icons/FileTypeIcon'
 import { BrowserFavicon } from '@/components/browser-pane/describe-page/browser-favicon'
 import { AgentCursorGlyph } from '../../browser-pane/agent-cursor/agent-cursor-glyph'
@@ -35,7 +35,6 @@ export type TabLeadingIconSpec =
       customEditorIconUrl?: string
     }
   | { kind: 'vscode' }
-  | { kind: 'datastudio' }
 
 /** Shared editor/simulator/mode icon chain for tabs, drag previews, and hover cards. */
 export function EditorFileTabIcon({
@@ -111,9 +110,6 @@ export function TabLeadingIcon({
   if (spec.kind === 'vscode') {
     return <SquareCode className="mr-1 size-3 shrink-0 text-blue-500" />
   }
-  if (spec.kind === 'datastudio') {
-    return <Database className="mr-1 size-3 shrink-0 text-amber-500" />
-  }
 
   if (spec.file.mode === 'conflict-review') {
     return (
@@ -146,8 +142,8 @@ export function resolveTabDragLeadingIconSpec(drag: TabDragItemData): TabLeading
   if (drag.leadingIcon) {
     return drag.leadingIcon
   }
-  if (drag.tabType === 'vscode' || drag.tabType === 'datastudio') {
-    return { kind: drag.tabType }
+  if (drag.tabType === 'vscode') {
+    return { kind: 'vscode' }
   }
   if (drag.tabType === 'browser') {
     return {

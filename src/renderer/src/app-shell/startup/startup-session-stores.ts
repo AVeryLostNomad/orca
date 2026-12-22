@@ -46,7 +46,6 @@ export function hydrateStartupSessionStores(
     actions.hydrateEditorSession(sessionRead.session, sessionHydrationOptions)
     actions.hydrateBrowserSession(sessionRead.session, sessionHydrationOptions)
     actions.hydrateCodeServerSession(sessionRead.session)
-    actions.hydrateDataStudioSession(sessionRead.session)
     seedHydratedMainOwnedSessionBaselines(sessionRead.hydratedMainOwnedSessionsByHost)
     layoutStreams.startHydratedWorkspaceLayoutStreams()
   })

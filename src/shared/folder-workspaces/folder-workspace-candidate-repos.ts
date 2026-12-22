@@ -1,19 +1,13 @@
-import type { FolderWorkspace } from './folder-workspace-types'
 import {
   buildProjectGroupChildIndex,
   collectProjectGroupSubtreeIds
 } from '../project/groups/project-groups'
-import {
-  findProjectGroupWorkspaceFolders,
-  getProjectGroupIdFromWorkspaceFolderId
-} from '../project-group-workspace'
 import { isPathInsideOrEqual } from '../file-access/cross-platform-path'
-import { normalizeFolderHostGroups, type FolderHostGroup } from './folder-host-group-index'
+import type { FolderHostGroup } from './folder-host-group-index'
 import type {
   FolderHostCatalog,
   FolderHostRepo,
-  FolderHostWorkspace,
-  QualifiedFolderHostState
+  FolderHostWorkspace
 } from './folder-workspace-execution-host'
 import {
   getRepoExecutionHostId,
@@ -27,23 +21,6 @@ import {
 export function getRepoScopeConnectionId(repo: FolderHostRepo): string | null {
   const host = parseExecutionHostId(getRepoExecutionHostId(repo))
   return host?.kind === 'ssh' ? host.targetId : normalizeHostPart(repo.connectionId)
-}
-
-/** Stored rows win; otherwise a project group's Group Wide workspace, which is derived and never stored. */
-export function findFolderWorkspaceRows<W extends FolderHostWorkspace>(
-  state: QualifiedFolderHostState<W>,
-  folderWorkspaceId: string,
-  storedRows: readonly W[] = state.folderWorkspaces?.filter(
-    (entry) => entry.id === folderWorkspaceId
-  ) ?? []
-): readonly (W | FolderWorkspace)[] {
-  return storedRows.length > 0 || !state.projectGroups
-    ? storedRows
-    : findProjectGroupWorkspaceFolders(
-        folderWorkspaceId,
-        normalizeFolderHostGroups(state.projectGroups),
-        state.repos ?? []
-      )
 }
 
 /** Nested groups are linked within one host, so start from the group copy on the folder's own host. */
@@ -103,24 +80,13 @@ export function findFolderWorkspaceCandidateRepos<R extends FolderHostRepo>(
   state: FolderHostCatalog<R>,
   folderWorkspaceId: string
 ): R[] {
-  const rows = findFolderWorkspaceRows(state, folderWorkspaceId)
+  const rows = state.folderWorkspaces.filter((entry) => entry.id === folderWorkspaceId)
   if (rows.length !== 1) {
     return []
   }
   const [row] = rows
   const groups = state.projectGroups.filter((group) => group.id === row.projectGroupId)
-  const connectionId = folderScopeConnectionId(row, groups)
-  if (!getProjectGroupIdFromWorkspaceFolderId(row.id)) {
-    return getFolderScopeCandidateRepos(state, row, groups, connectionId)
-  }
-  // Group Wide runs on the group's own host; projects the group holds on other hosts are not in it.
-  const hostId = getRepoExecutionHostId(row)
-  return getFolderScopeCandidateRepos(
-    { ...state, repos: state.repos.filter((repo) => getRepoExecutionHostId(repo) === hostId) },
-    row,
-    groups,
-    connectionId
-  )
+  return getFolderScopeCandidateRepos(state, row, groups, folderScopeConnectionId(row, groups))
 }
 
 export function folderScopeConnectionId(

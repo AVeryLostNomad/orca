@@ -11,6 +11,7 @@ type PageCloseActions = Pick<
   | 'closeAutomationsPage'
   | 'closeArtifactsPage'
   | 'closeSkillsPage'
+  | 'closeSettingsPage'
   | 'closeActivityPage'
   | 'closeSpacePage'
   | 'closeMobilePage'
@@ -28,7 +29,7 @@ const CLOSE_PAGE: Record<Exclude<UISlice['activeView'], 'terminal'>, keyof PageC
   automations: 'closeAutomationsPage',
   artifacts: 'closeArtifactsPage',
   skills: 'closeSkillsPage',
-
+  settings: 'closeSettingsPage',
   activity: 'closeActivityPage',
   space: 'closeSpacePage',
   mobile: 'closeMobilePage',
@@ -140,13 +141,7 @@ export function listHiddenByRailPage(): boolean {
   return selectRailPageHidesWorkspaceList(useAppStore.getState())
 }
 
-/** Every rail exit from the Settings modal goes through its discard check; Cancel leaves everything as it was. */
+/** Every rail exit from Settings goes through Settings' discard check; Cancel leaves everything as it was. */
 export function navigateFromRail(intent: () => void): void {
-  void leaveSettingsThen(
-    () => useAppStore.getState().settingsOpen,
-    () => {
-      useAppStore.getState().closeSettingsPage()
-      intent()
-    }
-  )
+  void leaveSettingsThen(() => useAppStore.getState().activeView === 'settings', intent)
 }

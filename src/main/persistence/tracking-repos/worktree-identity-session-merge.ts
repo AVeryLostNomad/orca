@@ -14,7 +14,6 @@ const LIST_FIELDS = [
   'browserTabsByWorktree',
   'clientHostedBrowserPagesByWorktree',
   'codeServerTabsByWorktree',
-  'dataStudioTabsByWorktree',
   'unifiedTabs',
   'tabGroups'
 ] as const satisfies readonly (keyof WorkspaceSessionState)[]
@@ -28,7 +27,6 @@ const VALUE_FIELDS = [
   'tabGroupLayouts',
   'activeGroupIdByWorktree',
   'activeCodeServerTabIdByWorktree',
-  'activeDataStudioTabIdByWorktree',
   'defaultTerminalTabsAppliedByWorktreeId'
 ] as const satisfies readonly (keyof WorkspaceSessionState)[]
 

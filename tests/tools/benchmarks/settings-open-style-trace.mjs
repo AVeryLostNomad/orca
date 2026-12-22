@@ -35,14 +35,16 @@ await page.evaluate(async () => {
   })
 })
 const buffer = await browser.stopTracing()
-const modalElements = await page.evaluate(
-  () => document.querySelectorAll('[data-settings-modal-root] *').length
+const settingsElements = await page.evaluate(
+  () => document.querySelectorAll('.settings-view-shell *').length
 )
 await page.evaluate(() => window.__store.getState().closeSettingsPage())
 const events = JSON.parse(buffer.toString()).traceEvents
 const mark = events.find((event) => event.name === 'settings-open-start')
 const origin = mark?.ts ?? Math.min(...events.filter((e) => e.ts).map((e) => e.ts))
-console.log(`document elements before open: ${totalElements}, modal elements: ${modalElements}`)
+console.log(
+  `document elements before open: ${totalElements}, settings elements: ${settingsElements}`
+)
 const names = new Set(['UpdateLayoutTree', 'Layout', 'Paint', 'PrePaint', 'Layerize', 'Commit'])
 for (const event of events) {
   if (event.ph !== 'X' || !names.has(event.name) || event.ts < origin || event.dur < 500) {

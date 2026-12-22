@@ -210,7 +210,6 @@ export function computeRenderedSidebarRows(
       groupingSettings: getProjectGroupingSettings(state.settings)
     },
     folderWorkspaces,
-    includeGroupWideWorkspaces: !projectWindowScope,
     // Why no hostLabelById: it only feeds display-only host context labels, never row order.
     defaultHostId,
     pinnedDisplayPolicy,

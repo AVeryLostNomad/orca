@@ -135,8 +135,7 @@ export function sectionArgs(): Parameters<typeof useSidebarSectionRows>[0] {
     newExternalWorktreesInboxByRepo: new Map(),
     filterRepoIds: [],
     visibleWorkspaceHostIds: null,
-    workspaceHostScope: 'all',
-    includeGroupWideWorkspaces: true
+    workspaceHostScope: 'all'
   }
 }
 

@@ -135,8 +135,7 @@ export function useWindowSidebarListModel(args: SidebarListModelArgs): SidebarLi
     filterRepoIds: effectiveFilterState.filterRepoIds,
     visibleWorkspaceHostIds: effectiveFilterState.visibleWorkspaceHostIds,
     workspaceHostScope: effectiveFilterState.workspaceHostScope,
-    ignoreHiddenProjects: isTabScope,
-    includeGroupWideWorkspaces: !projectWindowScope
+    ignoreHiddenProjects: isTabScope
   })
   const rowModel = useMemo(
     () =>

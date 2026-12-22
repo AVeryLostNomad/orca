@@ -1,23 +1,19 @@
 import type { Tab } from '../../../../shared/workspace-layout/tab-groups/tab-types'
 import type { TabBarItem } from './model/tab-bar-item-model'
 
-type EmbeddedTabData = { id: string; label: string }
-
-/** VS Code (code-server) and Data Studio chips: overlay-rendered tabs keyed by their entity id. */
+/** VS Code (code-server) chips: overlay-rendered tabs keyed by their entity id. */
 export function buildEmbeddedTabBarItem(
   id: string,
-  codeServerMap: Map<string, EmbeddedTabData>,
-  dataStudioMap: Map<string, EmbeddedTabData>,
+  codeServerMap: Map<string, { id: string; label: string }>,
   unifiedTabByVisibleId: Map<string, Tab>
 ): TabBarItem | null {
-  const codeServerTab = codeServerMap.get(id)
-  const data = codeServerTab ?? dataStudioMap.get(id)
+  const data = codeServerMap.get(id)
   if (!data) {
     return null
   }
   const unifiedTab = unifiedTabByVisibleId.get(id)
   return {
-    type: codeServerTab ? 'vscode' : 'datastudio',
+    type: 'vscode',
     id,
     unifiedTabId: unifiedTab?.id ?? data.id,
     isPinned: unifiedTab?.isPinned === true,

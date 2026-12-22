@@ -16,9 +16,9 @@ vi.mock('../../shared/app-lifecycle/app-environment', () => ({
   getAppEnvironment: () => ({}),
   hasAppEnvironment: () => false
 }))
-const embeddedEditorPidsMock = vi.hoisted(() => vi.fn<() => number[]>(() => []))
+const codeServerPidMock = vi.hoisted(() => vi.fn<() => number | null>(() => null))
 vi.mock('../code-server/code-server-process-registry', () => ({
-  getAllEmbeddedEditorPids: embeddedEditorPidsMock
+  getCodeServerPid: codeServerPidMock
 }))
 vi.mock('../bots/team-share/team-sharing-switch', () => ({ teamSharingOn: () => true }))
 vi.mock('./host-process-index', () => ({
@@ -63,7 +63,7 @@ afterEach(() => {
     hasPrivateMemory: false,
     memoryMetric: 'footprint'
   }
-  embeddedEditorPidsMock.mockReturnValue([])
+  codeServerPidMock.mockReturnValue(null)
 })
 
 it('rejects a sweep with an empty process table instead of reporting zero usage', async () => {
@@ -161,31 +161,30 @@ it('drops a PID-less teammate terminal from its group and counts it unattributed
   expect(sessions.some((session) => session.memory === 0)).toBe(false)
 })
 
-it('counts embedded editor subtrees once in the app footprint, after terminals claim theirs', async () => {
+it('counts the embedded editor subtree once in the app footprint, after terminals claim theirs', async () => {
   const mib = 1024 ** 2
   hostProcessMock.index = {
     byPid: new Map([
       [500, { pid: 500, ppid: 1, cpu: 2, memory: 20 * mib }],
       [501, { pid: 501, ppid: 500, cpu: 3, memory: 10 * mib }],
-      [502, { pid: 502, ppid: 500, cpu: 0, memory: 5 * mib }],
-      [600, { pid: 600, ppid: 1, cpu: 1, memory: 40 * mib }]
+      [502, { pid: 502, ppid: 500, cpu: 0, memory: 5 * mib }]
     ]),
     childrenOf: new Map([
-      [1, [500, 600]],
+      [1, [500]],
       [500, [501, 502]]
     ]),
     hasPrivateMemory: false,
     memoryMetric: 'footprint'
   }
-  embeddedEditorPidsMock.mockReturnValue([500, 600])
+  codeServerPidMock.mockReturnValue(500)
   registerPty({ ptyId: 'pty-a', worktreeId: 'wt-1', sessionId: 's-a', paneKey: 'p-a', pid: 502 })
   registeredIds.push('pty-a')
 
   const store = { getRepo: () => undefined, getWorktreeMeta: () => undefined }
   const snapshot = await collectMemorySnapshot(store)
 
-  expect(snapshot.app.editor.memory).toBe(70 * mib)
-  expect(snapshot.app.memory).toBe(170 * mib)
+  expect(snapshot.app.editor.memory).toBe(30 * mib)
+  expect(snapshot.app.memory).toBe(130 * mib)
   expect(snapshot.worktrees[0].memory).toBe(5 * mib)
-  expect(snapshot.totalMemory).toBe(175 * mib)
+  expect(snapshot.totalMemory).toBe(135 * mib)
 })

@@ -4,8 +4,6 @@ import type {
   FolderWorkspaceHostState,
   FolderWorkspaceHostState as FolderWorkspaceConnectionState
 } from '../../../../../shared/folder-workspaces/folder-workspace-execution-host'
-import type { FolderWorkspace } from '../../../../../shared/folder-workspaces/folder-workspace-types'
-import { findProjectGroupWorkspaceFolders } from '../../../../../shared/project-group-workspace'
 import {
   getRepoExecutionHostId,
   LOCAL_EXECUTION_HOST_ID,
@@ -29,25 +27,6 @@ const folderConnections = new WeakMap<
   FolderWorkspaceHostState['folderWorkspaces'],
   WeakMap<FolderWorkspaceHostState['projectGroups'], ConnectionsByRepos>
 >()
-
-/** The stored folder row, or the Group Wide workspace its project group derives. */
-export function resolveFolderWorkspaceForState(
-  state: FolderWorkspaceConnectionState,
-  folderWorkspaceId: string,
-  executionHostId?: ExecutionHostId
-): FolderWorkspace | null {
-  const isOnHost = (row: FolderWorkspace): boolean =>
-    !executionHostId || getRepoExecutionHostId(row) === executionHostId
-  return (
-    selectFolderWorkspaces(state).find(
-      (entry) => entry.id === folderWorkspaceId && isOnHost(entry)
-    ) ??
-    findProjectGroupWorkspaceFolders(folderWorkspaceId, state.projectGroups, state.repos).find(
-      isOnHost
-    ) ??
-    null
-  )
-}
 
 function resolveFolderWorkspaceHostWithGroup(
   state: FolderWorkspaceConnectionState,

@@ -117,7 +117,7 @@ describe('QuickCommandModalTerminal', () => {
       'workspace-1::workspace:popup-1',
       undefined,
       undefined,
-      { activate: false, recordInteraction: false }
+      { activate: false, recordInteraction: false, drawLocally: true }
     )
     expect(mocks.state.queueTabStartupCommand).not.toHaveBeenCalled()
   })

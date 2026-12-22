@@ -52,8 +52,7 @@ export function buildSidebarRowPlan(
   hostLabelById?: ReadonlyMap<string, string>,
   defaultHostId: ExecutionHostId = LOCAL_EXECUTION_HOST_ID,
   pinnedDisplayPolicy: PinnedWorktreeDisplayPolicy = getPinnedWorktreeDisplayPolicy(settings),
-  filterRepoIds: readonly string[] = [],
-  includeGroupWideWorkspaces = false
+  filterRepoIds: readonly string[] = []
 ) {
   return planSidebarRows({
     groupBy,
@@ -75,7 +74,6 @@ export function buildSidebarRowPlan(
     pendingCreations,
     projectGrouping,
     folderWorkspaces,
-    includeGroupWideWorkspaces,
     hostLabelById,
     defaultHostId,
     pinnedDisplayPolicy,
@@ -85,16 +83,4 @@ export function buildSidebarRowPlan(
 
 export function buildRows(...args: Parameters<typeof buildSidebarRowPlan>): Row[] {
   return buildSidebarRowPlan(...args).render(args[4])
-}
-
-/** buildRows plus the desktop's ephemeral group-wide workspace rows. */
-export function buildRowsWithGroupWide(
-  ...args: Partial<Parameters<typeof buildSidebarRowPlan>>
-): Row[] {
-  // Undefined slots fall back to defaults; the last slot opts into group-wide rows.
-  const full = [...args] as unknown[]
-  full.length = 24
-  full[23] = true
-  const plan = buildSidebarRowPlan(...(full as Parameters<typeof buildSidebarRowPlan>))
-  return plan.render((args[4] as Set<string> | undefined) ?? new Set())
 }

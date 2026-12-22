@@ -72,7 +72,6 @@ const OTHER_KINDS: Record<Exclude<TabContentType, keyof typeof EDITOR_KIND_CASES
   'agent-session': true,
   simulator: true,
   vscode: true,
-  datastudio: true,
   'workspace-notes': true,
   room: true
 }

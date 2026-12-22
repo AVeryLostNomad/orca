@@ -6199,18 +6199,11 @@
                   "7ecdc5ef08": "iPad",
                   "14965cc123": "移动端",
                   "vscode": "vscode",
-                  "dataStudio": "data studio",
-                  "sql": "sql",
-                  "newDataStudio": "新建 Data Studio 标签页",
                   "editor": "editor",
-                  "database": "数据库",
                   "code": "code",
                   "newVscode": "New VS Code Tab",
-                  "query": "查询",
                   "vsCode": "vs code",
-                  "newVscodeRemoteDisabled": "VS Code is only available for local worktrees",
-                  "newDataStudioRemoteDisabled": "Data Studio 仅适用于本地工作树",
-                  "db": "db"
+                  "newVscodeRemoteDisabled": "VS Code is only available for local worktrees"
                 }
               }
             }
@@ -6266,9 +6259,6 @@
           "CodeServerTab": {
             "title": "VS Code",
             "9dd880bd56": "Close Tabs To The Right"
-          },
-          "DataStudioTab": {
-            "title": "Data Studio"
           }
         }
       },
@@ -21768,19 +21758,6 @@
               "3d3fe86c25": "Manual install instructions",
               "1d7589e99e": "Retry",
               "231da812b0": "code-server failed to load."
-            }
-          }
-        }
-      },
-      "data": {
-        "studio": {
-          "pane": {
-            "DataStudioPane": {
-              "9c7b7b091e": "出了点问题。",
-              "160f61c356": "正在安装 Data Studio…",
-              "73e18cb54e": "重试",
-              "daf4265008": "正在启动 Data Studio…",
-              "6dfe584357": "Data Studio 加载失败。"
             }
           }
         }

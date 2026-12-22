@@ -18,7 +18,7 @@ export function AddConnectorButton({
   // A setup started in Settings for this bot continues here, on its page.
   const handedOff = useConnectorSetupWaiting(bot)
   // Settings' own button for the bot stays mounted a moment after the page opens; it never takes it.
-  const inSettings = useAppStoreKey('settingsOpen')
+  const inSettings = useAppStoreKey('activeView', (activeView) => activeView === 'settings')
   const { start } = setup
   useEffect(() => {
     const connector = handedOff && !inSettings ? takeConnectorSetup(bot) : null

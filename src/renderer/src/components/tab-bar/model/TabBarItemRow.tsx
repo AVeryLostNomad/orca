@@ -335,19 +335,14 @@ function TabBarItemRow({
       />
     )
   }
-  if (effectiveItem.type === 'vscode' || effectiveItem.type === 'datastudio') {
-    const { type: kind } = effectiveItem
-    const activate =
-      kind === 'vscode' ? actions.activateCodeServerTab : actions.activateDataStudioTab
-    const close = kind === 'vscode' ? actions.closeCodeServerTab : actions.closeDataStudioTab
+  if (effectiveItem.type === 'vscode') {
     return (
       <EmbeddedWorkbenchTab
-        kind={kind}
         {...shared}
         {...closeScope}
         label={effectiveItem.data.label}
-        onActivate={() => activate(effectiveItem.id)}
-        onClose={() => close(effectiveItem.id)}
+        onActivate={() => actions.activateCodeServerTab(effectiveItem.id)}
+        onClose={() => actions.closeCodeServerTab(effectiveItem.id)}
       />
     )
   }

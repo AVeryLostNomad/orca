@@ -5,13 +5,7 @@ import { parseCommandBarMode } from '@/components/cmd-j/command-bar-mode'
 export function toggleQuickOpenFromShortcut(
   state: Pick<
     AppState,
-    | 'activeModal'
-    | 'modalData'
-    | 'activeView'
-    | 'activeWorktreeId'
-    | 'settingsOpen'
-    | 'openModal'
-    | 'closeModal'
+    'activeModal' | 'modalData' | 'activeView' | 'activeWorktreeId' | 'openModal' | 'closeModal'
   >
 ): void {
   if (
@@ -21,7 +15,7 @@ export function toggleQuickOpenFromShortcut(
     state.closeModal()
     return
   }
-  if (state.activeView === 'terminal' && state.activeWorktreeId !== null && !state.settingsOpen) {
+  if (state.activeView === 'terminal' && state.activeWorktreeId !== null) {
     state.openModal('worktree-palette', { paletteMode: 'files' })
   }
 }

@@ -43,7 +43,6 @@ import type { FloatingWorkspacePanelState } from '../components/floating-termina
 import type { OnboardingGate } from './startup/use-onboarding-and-feature-tips'
 import { UnityBackgroundServices } from '../components/unity/UnityBackgroundServices'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
-import { SettingsModal } from '../components/settings/SettingsModal'
 
 import {
   AddProjectFromFolderDialog,
@@ -98,7 +97,6 @@ export const AppRootSurfaces = memo(function AppRootSurfaces({
   useLocalAgentCliUpdateCheck()
   const activeView = useAppStoreKey('activeView')
   const activeModal = useAppStoreKey('activeModal')
-  const settingsOpen = useAppStoreKey('settingsOpen')
   // Subscribe only to consumed settings so unrelated preferences cannot rerender every overlay.
   const shouldMountDictation = useAppStore(
     (s) => surfaceSettings.selectAppRootSurfaceVoiceEnabled(s) || s.dictationState !== 'idle'
@@ -152,11 +150,6 @@ export const AppRootSurfaces = memo(function AppRootSurfaces({
           </OverlayBoundary>
         </Suspense>
       ) : null}
-      {/* Why: the shell stays mounted so Radix keeps the close animation; the
-          heavy Settings tree inside is lazy and only fetches on first open. */}
-      <ModalBoundary boundaryId="modal.settings" resetKey={settingsOpen}>
-        <SettingsModal />
-      </ModalBoundary>
       {activeModal === 'new-workspace-composer' ? (
         <ModalBoundary boundaryId="modal.new-workspace-composer" resetKey>
           <Suspense fallback={<WorkspaceDialogLoading modal="new-workspace-composer" />}>

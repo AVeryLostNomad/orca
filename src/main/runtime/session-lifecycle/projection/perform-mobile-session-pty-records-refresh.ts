@@ -18,7 +18,6 @@ import type { ResolvedWorktree } from '../../workspaces/catalog/runtime-worktree
 import { includeTargetResolvedWorktree } from '../../workspaces/catalog/runtime-worktree-path-identity'
 import { parseExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { parseWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
-import { findProjectGroupWorkspaceFolder } from '../../../../shared/project-group-workspace'
 import { navigationTargetsHost } from '../../../../shared/remote-runtime/session-graph/runtime-navigation'
 import { isAutomaticTabActivation } from '../../../../shared/workspace-layout/tab-groups/tab-activation-intent'
 import { isWorktreeTerminalsSleepingError } from '../../../../shared/workspace/lifecycle/workspace-sleep'
@@ -115,16 +114,9 @@ export abstract class OrcaRuntimeWithPerformMobileSessionPtyRecordsRefresh exten
       (() => {
         const scope = parseWorkspaceKey(targetWorktreeId)
         if (scope?.type === 'folder') {
-          // Project-group folders are not stored folder workspaces but still resolve here.
-          const folder =
-            this.store
-              ?.getFolderWorkspaces?.()
-              .find((workspace) => workspace.id === scope.folderWorkspaceId) ??
-            findProjectGroupWorkspaceFolder(
-              scope.folderWorkspaceId,
-              this.store?.getProjectGroups?.() ?? [],
-              this.store?.getRepos() ?? []
-            )
+          const folder = this.store
+            ?.getFolderWorkspaces?.()
+            .find((workspace) => workspace.id === scope.folderWorkspaceId)
           return folder ? this.folderWorkspaceToResolvedWorktree(folder) : null
         }
         return this.buildResolvedWorktreeFromId(targetWorktreeId)

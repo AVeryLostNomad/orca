@@ -18,7 +18,6 @@ type TabState = Pick<
   | 'tabsByWorktree'
   | 'browserTabsByWorktree'
   | 'codeServerTabsByWorktree'
-  | 'dataStudioTabsByWorktree'
   | 'openFiles'
   | 'expandedPaneByTabId'
 >
@@ -32,7 +31,6 @@ const { store } = await vi.hoisted(async () => {
       tabsByWorktree: {},
       browserTabsByWorktree: {},
       codeServerTabsByWorktree: {},
-      dataStudioTabsByWorktree: {},
       openFiles: [],
       expandedPaneByTabId: {}
     }))
@@ -146,7 +144,6 @@ it.each([
           tabsByWorktree: { [worktreeId]: terminal.bucket },
           browserTabsByWorktree: { [worktreeId]: browsers.bucket },
           codeServerTabsByWorktree: {},
-          dataStudioTabsByWorktree: {},
           openFiles: [],
           expandedPaneByTabId: {}
         },

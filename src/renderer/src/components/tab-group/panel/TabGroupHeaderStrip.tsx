@@ -70,7 +70,6 @@ export function TabGroupHeaderStrip({
     browserItems,
     codeServerItems,
     commands,
-    dataStudioItems,
     editorItems,
     tabBarOrder,
     terminalTabs
@@ -171,7 +170,6 @@ export function TabGroupHeaderStrip({
               onNewTerminalWithShell={commands.newTerminalWithShell}
               onNewBrowserTab={commands.newBrowserTab}
               onNewVSCodeTab={offersCheckoutTabs ? commands.newVSCodeTab : undefined}
-              onNewDataStudioTab={offersCheckoutTabs ? commands.newDataStudioTab : undefined}
               onNewSimulatorTab={commands.newSimulatorTab}
               onOpenEntry={commands.openEntry}
               onNewFileTab={commands.newFileTab}
@@ -182,7 +180,6 @@ export function TabGroupHeaderStrip({
               editorFiles={editorItems}
               browserTabs={browserItems}
               codeServerTabs={codeServerItems}
-              dataStudioTabs={dataStudioItems}
               clientHostedBrowserRows={clientHostedRows}
               groupActiveTabId={activeTab?.id ?? null}
               agentSessionTabs={agentSessionItems}
@@ -194,9 +191,6 @@ export function TabGroupHeaderStrip({
               activeBrowserTabId={activeTab?.contentType === 'browser' ? activeTab.entityId : null}
               activeCodeServerTabId={
                 activeTab?.contentType === 'vscode' ? activeTab.entityId : null
-              }
-              activeDataStudioTabId={
-                activeTab?.contentType === 'datastudio' ? activeTab.entityId : null
               }
               activeSimulatorTabId={activeTab?.contentType === 'simulator' ? activeTab.id : null}
               activeTabType={activeTab ? toVisibleTabType(activeTab.contentType) : 'editor'}
@@ -219,16 +213,6 @@ export function TabGroupHeaderStrip({
                 const item = model.groupTabs.find(
                   (candidate) =>
                     candidate.entityId === codeServerTabId && candidate.contentType === 'vscode'
-                )
-                if (item) {
-                  commands.closeItem(item.id)
-                }
-              }}
-              onActivateDataStudioTab={commands.activateDataStudio}
-              onCloseDataStudioTab={(dataStudioTabId) => {
-                const item = model.groupTabs.find(
-                  (candidate) =>
-                    candidate.entityId === dataStudioTabId && candidate.contentType === 'datastudio'
                 )
                 if (item) {
                   commands.closeItem(item.id)

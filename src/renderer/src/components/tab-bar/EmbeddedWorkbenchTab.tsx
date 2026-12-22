@@ -28,9 +28,10 @@ import { useTabStripActivation } from './strip/tab-strip-activation'
 import { TAB_LABEL_WIDTH_CLASSES } from './strip/tab-width-rules'
 import { useTabStripSlotProps } from './strip/use-tab-strip-slot-props'
 
-/** The tab of an embedded VS Code or Data Studio workbench: BrowserTab's shell without its page controls. */
+const LEADING_ICON: TabLeadingIconSpec = { kind: 'vscode' }
+
+/** The tab of the embedded VS Code workbench: BrowserTab's shell without its page controls. */
 export function EmbeddedWorkbenchTab({
-  kind,
   label,
   isActive,
   isPinned,
@@ -44,7 +45,6 @@ export function EmbeddedWorkbenchTab({
   dragData,
   dropIndicator
 }: {
-  kind: 'vscode' | 'datastudio'
   label: string
   isActive: boolean
   isPinned: boolean
@@ -63,12 +63,11 @@ export function EmbeddedWorkbenchTab({
 }): React.JSX.Element {
   const t = useTranslate()
   const [menuOpen, setMenuOpen] = useState(false)
-  const leadingIcon: TabLeadingIconSpec = { kind }
   const tabId = dragData.visibleTabId
   // Keep dragged tabs anchored; only the insertion bar moves.
   const { attributes, listeners, setNodeRef } = useSortable({
     id: tabId,
-    data: { ...dragData, leadingIcon }
+    data: { ...dragData, leadingIcon: LEADING_ICON }
   })
 
   // Webview clicks bypass renderer pointerdown, so window blur dismisses menus Radix cannot detect as outside clicks.
@@ -123,7 +122,7 @@ export function EmbeddedWorkbenchTab({
         }
       }}
     >
-      <TabLeadingIcon spec={leadingIcon} isActive={isActive} />
+      <TabLeadingIcon spec={LEADING_ICON} isActive={isActive} />
       <span className={`${TAB_LABEL_WIDTH_CLASSES} mr-1`}>{label}</span>
       <button
         type="button"
@@ -161,12 +160,8 @@ export function EmbeddedWorkbenchTab({
           ) : (
             <TabHoverCard
               title={label}
-              icon={<TabLeadingIcon spec={leadingIcon} isActive={isActive} />}
-              programName={
-                kind === 'vscode'
-                  ? t('auto.components.tab.bar.CodeServerTab.title', 'VS Code')
-                  : t('auto.components.tab.bar.DataStudioTab.title', 'Data Studio')
-              }
+              icon={<TabLeadingIcon spec={LEADING_ICON} isActive={isActive} />}
+              programName={t('auto.components.tab.bar.CodeServerTab.title', 'VS Code')}
             >
               {tabRoot}
             </TabHoverCard>

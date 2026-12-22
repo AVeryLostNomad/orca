@@ -9,7 +9,6 @@ import {
   isFloatingWorkspaceSelector
 } from '../../../../shared/workspace/identity/floating-workspace-worktree'
 import { parseWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
-import { findProjectGroupWorkspaceFolder } from '../../../../shared/project-group-workspace'
 import { getRepoIdFromWorktreeId } from '../../../../shared/worktree/id'
 import { WORKSPACE_SELECTOR_NOT_FOUND } from '../../workspaces/catalog/workspace-selector-candidates'
 import type { RuntimeMobileSessionTabsSnapshot } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
@@ -44,10 +43,7 @@ export function resolveBrowserHostWorkspaceSelector<T extends { id: string }>(
 
 /** This runtime's own workspaces, plus the one an SSH host's bridged command is scoped to. */
 export function ownsBrowserTabBarWorkspace(
-  store:
-    | Pick<RuntimeStore, 'getRepos' | 'getFolderWorkspaces' | 'getProjectGroups'>
-    | null
-    | undefined,
+  store: Pick<RuntimeStore, 'getRepos' | 'getFolderWorkspaces'> | null | undefined,
   id: string
 ): boolean {
   // Why: an SSH host's bridged workspace may have no row here, yet its pages render in this window;
@@ -60,13 +56,9 @@ export function ownsBrowserTabBarWorkspace(
     return true
   }
   const scope = parseWorkspaceKey(id)
-  const repos = store?.getRepos() ?? []
-  if (scope?.type !== 'folder') {
-    return repos.some((repo) => repo.id === getRepoIdFromWorktreeId(id))
-  }
-  const folderId = scope.folderWorkspaceId
-  return (
-    (store?.getFolderWorkspaces?.() ?? []).some((workspace) => workspace.id === folderId) ||
-    findProjectGroupWorkspaceFolder(folderId, store?.getProjectGroups?.() ?? [], repos) !== null
-  )
+  return scope?.type === 'folder'
+    ? (store?.getFolderWorkspaces?.() ?? []).some(
+        (workspace) => workspace.id === scope.folderWorkspaceId
+      )
+    : (store?.getRepos() ?? []).some((repo) => repo.id === getRepoIdFromWorktreeId(id))
 }

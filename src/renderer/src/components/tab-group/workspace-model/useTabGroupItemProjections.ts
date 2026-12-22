@@ -8,11 +8,7 @@ import type { useAppStore } from '../../../store/index'
 import { isEditorTabContentType } from '@/store/slices/editor/tabs/editor-tab-content-type'
 import { openFileIndex } from '@/store/slices/editor/tabs/workspace-editor-files'
 import type { CodeServerTab } from '../../../../../shared/code-server-types'
-import type { DataStudioTab } from '../../../../../shared/data-studio-types'
-import {
-  useCodeServerTabItems,
-  useDataStudioTabItems
-} from './useTabGroupCodeServerDataStudioItems'
+import { useCodeServerTabItems } from './useTabGroupCodeServerItems'
 
 type TabGroupAppState = ReturnType<typeof useAppStore.getState>
 
@@ -22,7 +18,6 @@ export type TabGroupWorktreeSnapshot = {
   terminalTabs: readonly TerminalTab[]
   browserTabs: readonly BrowserWorkspace[]
   codeServerTabs: readonly CodeServerTab[]
-  dataStudioTabs: readonly DataStudioTab[]
   expandedPaneByTabId: TabGroupAppState['expandedPaneByTabId']
   terminalLayoutsByTabId: NonNullable<TabGroupAppState['terminalLayoutsByTabId']>
   generatedTabTitlesEnabled: boolean
@@ -288,7 +283,6 @@ export function useTabGroupItemProjections({
   )
 
   const codeServerItems = useCodeServerTabItems(groupTabs, worktreeState.codeServerTabs)
-  const dataStudioItems = useDataStudioTabItems(groupTabs, worktreeState.dataStudioTabs)
 
   const tabBarOrder = useMemo(
     () =>
@@ -299,8 +293,7 @@ export function useTabGroupItemProjections({
         }
         return item.contentType === 'terminal' ||
           item.contentType === 'browser' ||
-          item.contentType === 'vscode' ||
-          item.contentType === 'datastudio'
+          item.contentType === 'vscode'
           ? item.entityId
           : item.id
       }),
@@ -314,7 +307,6 @@ export function useTabGroupItemProjections({
     terminalTabs,
     browserItems,
     codeServerItems,
-    dataStudioItems,
     agentSessionItems,
     tabBarOrder
   }

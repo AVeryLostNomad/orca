@@ -6,7 +6,6 @@ import { isFloatingWorkspaceInSettings } from '../../../../../shared/settings/fl
 
 export function createUiSettingsActions(set: UISliceSet, get: UISliceGet): Partial<UISlice> {
   return {
-    settingsOpen: false,
     openSettingsPage: () => {
       if (!isMainWindow()) {
         // Settings opens in the main window for all secondary windows (plan §1.3), re-creating main if closed.
@@ -22,14 +21,17 @@ export function createUiSettingsActions(set: UISliceSet, get: UISliceGet): Parti
       }
       // Why: settings search is a transient filter; opening Settings shouldn't inherit hidden sections from last visit.
       get().setSettingsSearchQuery('')
-      set({ settingsOpen: true })
+      set((state) => ({
+        activeView: 'settings',
+        // Why: preserve the originating view so Settings back returns there (e.g. in-progress draft), not always terminal.
+        previousViewBeforeSettings:
+          state.activeView === 'settings' ? state.previousViewBeforeSettings : state.activeView
+      }))
     },
-    // No-op when closed so navigation can close settings unconditionally without a store write.
-    closeSettingsPage: () => {
-      if (get().settingsOpen) {
-        set({ settingsOpen: false })
-      }
-    },
+    closeSettingsPage: () =>
+      set((state) => {
+        return { activeView: state.previousViewBeforeSettings }
+      }),
     settingsNavigationTarget: null,
     openSettingsTarget: (target) => {
       if (!isSettingsNavigationTarget(target)) {
@@ -39,16 +41,11 @@ export function createUiSettingsActions(set: UISliceSet, get: UISliceGet): Parti
         return
       }
       // New profiles never get this section, so a link to it falls back to the default section.
-      const reachable =
-        target.pane !== 'floating-workspace' || isFloatingWorkspaceInSettings(get().settings)
-      const settingsNavigationTarget = reachable ? target : null
-      if (!isMainWindow()) {
-        // openSettingsPage hands this target to the main window.
-        set({ settingsNavigationTarget })
+      if (target.pane === 'floating-workspace' && !isFloatingWorkspaceInSettings(get().settings)) {
+        set({ settingsNavigationTarget: null })
         return
       }
-      get().setSettingsSearchQuery('')
-      set({ settingsNavigationTarget, settingsOpen: true })
+      set({ settingsNavigationTarget: target })
     },
     clearSettingsTarget: () => set({ settingsNavigationTarget: null }),
     settingsProjectHostSelection: {},

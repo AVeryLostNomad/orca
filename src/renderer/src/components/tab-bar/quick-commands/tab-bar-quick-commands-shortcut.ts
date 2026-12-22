@@ -45,11 +45,10 @@ export function useTabBarQuickCommandsShortcut({
     (settings) => settings?.terminalShortcutPolicy ?? 'orca-first'
   )
   const activeView = useAppStoreKey('activeView')
-  const settingsOpen = useAppStoreKey('settingsOpen')
 
   // Why: every strip stays mounted for stable layout, but only the visible focused group owns shortcuts.
   useEffect(() => {
-    if (!isFocused || activeView !== 'terminal' || settingsOpen) {
+    if (!isFocused || activeView !== 'terminal') {
       return
     }
     const platform = getShortcutPlatform()
@@ -140,19 +139,10 @@ export function useTabBarQuickCommandsShortcut({
       removeAppKeyListener('keyup', onKeyUp)
       window.removeEventListener('blur', onBlur)
     }
-  }, [
-    activeView,
-    canOpen,
-    isFocused,
-    keybindings,
-    menuOpen,
-    onOpenChange,
-    settingsOpen,
-    terminalShortcutPolicy
-  ])
+  }, [activeView, canOpen, isFocused, keybindings, menuOpen, onOpenChange, terminalShortcutPolicy])
 
   useEffect(() => {
-    if (!isFocused || activeView !== 'terminal' || settingsOpen) {
+    if (!isFocused || activeView !== 'terminal') {
       return
     }
     const onToggleQuickCommandsMenu = (): void => {
@@ -165,7 +155,7 @@ export function useTabBarQuickCommandsShortcut({
     return () => {
       window.removeEventListener(TOGGLE_QUICK_COMMANDS_MENU_EVENT, onToggleQuickCommandsMenu)
     }
-  }, [activeView, canOpen, isFocused, menuOpen, onOpenChange, settingsOpen])
+  }, [activeView, canOpen, isFocused, menuOpen, onOpenChange])
 
   // Why: the menu stays mounted after its group loses focus or its workspace hides, so it must not keep targeting that group.
   useEffect(() => {

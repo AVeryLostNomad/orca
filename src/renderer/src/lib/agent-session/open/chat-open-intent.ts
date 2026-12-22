@@ -82,7 +82,6 @@ export function watchChatOpenIntent(key?: string): ChatOpenIntent {
         ((previous.activeOrcaProfileId != null &&
           state.activeOrcaProfileId !== previous.activeOrcaProfileId) ||
           state.activeView !== previous.activeView ||
-          state.settingsOpen !== previous.settingsOpen ||
           state.activeWorktreeId !== previous.activeWorktreeId ||
           (state.activeWorkspaceKey ?? state.activeWorktreeId) !==
             (previous.activeWorkspaceKey ?? previous.activeWorktreeId) ||

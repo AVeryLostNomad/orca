@@ -66,7 +66,6 @@ type TabBarNewTabMenuBodyProps = {
   onNewBrowserTab: TabBarStaticCreateMenuActions['onNewBrowserTab']
   onNewPopupTerminal: TabBarStaticCreateMenuActions['onNewPopupTerminal']
   onNewVSCodeTab: TabBarStaticCreateMenuActions['onNewVSCodeTab']
-  onNewDataStudioTab: TabBarStaticCreateMenuActions['onNewDataStudioTab']
   onNewScratchFileTab: TabBarStaticCreateMenuActions['onNewScratchFileTab']
   onNewSimulatorTab: TabBarStaticCreateMenuActions['onNewSimulatorTab']
   onNewFileTab: TabBarStaticCreateMenuActions['onNewFileTab']
@@ -107,7 +106,6 @@ const TabBarNewTabMenuBody = React.memo(function TabBarNewTabMenuBody({
   onNewBrowserTab,
   onNewPopupTerminal,
   onNewVSCodeTab,
-  onNewDataStudioTab,
   onNewScratchFileTab,
   onNewSimulatorTab,
   onNewFileTab,
@@ -121,7 +119,6 @@ const TabBarNewTabMenuBody = React.memo(function TabBarNewTabMenuBody({
     worktreeId,
     terminalOnly,
     hasVSCodeCallback: Boolean(onNewVSCodeTab),
-    hasDataStudioCallback: Boolean(onNewDataStudioTab),
     hasScratchFileCallback: Boolean(onNewScratchFileTab)
   })
   const createMenu = useTabBarCreateMenuController({
@@ -142,14 +139,12 @@ const TabBarNewTabMenuBody = React.memo(function TabBarNewTabMenuBody({
     windowsTerminalCapabilities,
     // A teammate's shells are the host's: it starts them, whatever this computer runs.
     hasNewVSCode: embeddedGates.hasNewVSCode,
-    hasNewDataStudio: embeddedGates.hasNewDataStudio,
     hasNewScratchFile: embeddedGates.hasNewScratchFile,
     hostShells: sharedBot ? (sharedBot.hostShells ?? NO_HOST_SHELLS) : undefined,
     onNewTerminalTab,
     onNewTerminalWithShell,
     onNewBrowserTab,
     onNewVSCodeTab,
-    onNewDataStudioTab,
     onNewSimulatorTab,
     onNewFileTab,
     onNewScratchFileTab,
@@ -178,7 +173,6 @@ const TabBarNewTabMenuBody = React.memo(function TabBarNewTabMenuBody({
     onNewBrowserTab,
     onNewPopupTerminal,
     onNewVSCodeTab,
-    onNewDataStudioTab,
     onNewScratchFileTab,
     onNewSimulatorTab,
     onNewFileTab,
@@ -357,7 +351,6 @@ export function TabBarNewTabMenuContent({
         onNewBrowserTab={props.onNewBrowserTab}
         onNewPopupTerminal={props.onNewPopupTerminal}
         onNewVSCodeTab={props.onNewVSCodeTab}
-        onNewDataStudioTab={props.onNewDataStudioTab}
         onNewScratchFileTab={props.onNewScratchFileTab}
         onNewSimulatorTab={props.onNewSimulatorTab}
         onNewFileTab={props.onNewFileTab}

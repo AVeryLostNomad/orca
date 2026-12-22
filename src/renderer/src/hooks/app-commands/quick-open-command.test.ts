@@ -5,10 +5,7 @@ type QuickOpenShortcutState = Parameters<typeof toggleQuickOpenFromShortcut>[0]
 
 function makeState(
   overrides: Partial<
-    Pick<
-      QuickOpenShortcutState,
-      'activeModal' | 'modalData' | 'activeView' | 'activeWorktreeId' | 'settingsOpen'
-    >
+    Pick<QuickOpenShortcutState, 'activeModal' | 'modalData' | 'activeView' | 'activeWorktreeId'>
   >
 ) {
   const openModal = vi.fn()
@@ -16,7 +13,6 @@ function makeState(
   const state: QuickOpenShortcutState = {
     activeModal: 'none',
     modalData: {},
-    settingsOpen: false,
     activeView: 'terminal',
     activeWorktreeId: 'wt-1',
     openModal,
@@ -53,8 +49,7 @@ describe('toggleQuickOpenFromShortcut', () => {
 
   it('does nothing outside the terminal view or without an active worktree', () => {
     for (const { state, openModal, closeModal } of [
-      makeState({ activeView: 'tasks' }),
-      makeState({ settingsOpen: true }),
+      makeState({ activeView: 'settings' }),
       makeState({ activeWorktreeId: null })
     ]) {
       toggleQuickOpenFromShortcut(state)

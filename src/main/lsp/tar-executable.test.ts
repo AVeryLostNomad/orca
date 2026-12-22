@@ -1,12 +1,6 @@
 import { join } from 'node:path'
-import { describe, expect, it, vi } from 'vitest'
-
-vi.mock('electron', () => ({
-  app: { getPath: vi.fn(() => '/userData') },
-  net: { request: vi.fn() }
-}))
-
-import { tarExecutable } from './ads-server-installer'
+import { describe, expect, it } from 'vitest'
+import { tarExecutable } from './tar-executable'
 
 describe('tarExecutable', () => {
   // PATH tar on Windows can be Git for Windows' GNU tar, which parses C:\...

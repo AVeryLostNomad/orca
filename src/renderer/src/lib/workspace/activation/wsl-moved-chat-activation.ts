@@ -12,7 +12,7 @@ export function activateWslMovedWorkspace(workspaceKey: string, chatTabId?: stri
   if (!findWslMovedProjectForWorkspace(state, workspaceKey)) {
     return false
   }
-  if (state.activeView !== 'terminal' || state.settingsOpen) {
+  if (state.activeView !== 'terminal') {
     state.setActiveView('terminal')
   }
   if (state.activeWorktreeId !== workspaceKey) {

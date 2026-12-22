@@ -115,19 +115,13 @@ describe('migrateWorktreeIdentity worktree-reference coverage', () => {
     )
   })
 
-  it('moves embedded VS Code and Data Studio tabs to the new worktree folder', () => {
+  it('moves embedded VS Code tabs to the new worktree folder', () => {
     const state = persistedState({
       ...getDefaultWorkspaceSession(),
       codeServerTabsByWorktree: {
         [OLD]: [{ id: 'cs', worktreeId: OLD, folderPath: '/old/path', label: 'VS Code' }]
       },
-      activeCodeServerTabIdByWorktree: { [OLD]: 'cs' },
-      dataStudioTabsByWorktree: {
-        [OLD]: [
-          { id: 'ds', worktreeId: OLD, repoId: REPO, folderPath: '/old/path', label: 'Database' }
-        ]
-      },
-      activeDataStudioTabIdByWorktree: { [OLD]: 'ds' }
+      activeCodeServerTabIdByWorktree: { [OLD]: 'cs' }
     })
 
     expect(migrateWorktreeIdentity(state, OLD, NEW)).toBe(true)
@@ -135,13 +129,7 @@ describe('migrateWorktreeIdentity worktree-reference coverage', () => {
       codeServerTabsByWorktree: {
         [NEW]: [{ id: 'cs', worktreeId: NEW, folderPath: '/new/path', label: 'VS Code' }]
       },
-      activeCodeServerTabIdByWorktree: { [NEW]: 'cs' },
-      dataStudioTabsByWorktree: {
-        [NEW]: [
-          { id: 'ds', worktreeId: NEW, repoId: REPO, folderPath: '/new/path', label: 'Database' }
-        ]
-      },
-      activeDataStudioTabIdByWorktree: { [NEW]: 'ds' }
+      activeCodeServerTabIdByWorktree: { [NEW]: 'cs' }
     })
   })
 

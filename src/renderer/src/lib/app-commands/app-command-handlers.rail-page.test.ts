@@ -110,7 +110,7 @@ it('elsewhere the list commands keep their behavior', () => {
 
   // Settings: the board command is not claimed and fires nothing.
   setUp(true, true)
-  useAppStore.setState({ settingsOpen: true })
+  useAppStore.setState({ activeView: 'settings' })
   let fired = 0
   const listener = (): void => {
     fired += 1

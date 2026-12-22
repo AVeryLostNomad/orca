@@ -88,8 +88,6 @@ export type SidebarRowPlanInputs = {
   pendingCreations: readonly PendingCreationRef[]
   projectGrouping?: ProjectSectionModel
   folderWorkspaces: readonly FolderWorkspace[]
-  /** Emit each project group's ephemeral group-wide workspace row. */
-  includeGroupWideWorkspaces?: boolean
   hostLabelById?: ReadonlyMap<string, string>
   defaultHostId: ExecutionHostId
   pinnedDisplayPolicy: PinnedWorktreeDisplayPolicy
@@ -124,7 +122,6 @@ export function planSidebarRows(inputs: SidebarRowPlanInputs) {
     pendingCreations,
     projectGrouping,
     folderWorkspaces,
-    includeGroupWideWorkspaces,
     hostLabelById,
     defaultHostId,
     pinnedDisplayPolicy
@@ -137,11 +134,7 @@ export function planSidebarRows(inputs: SidebarRowPlanInputs) {
   const projectIndex = buildProjectGroupingIndex(projectGrouping)
   const repoOf = repoOfWorktree ?? ((worktree: Worktree) => repoMap.get(worktree.repoId))
   // Resolve folder membership before groupBy; every mode renders the same set (#15362).
-  const renderableFolderWorkspaces = getRenderableFolderWorkspaces(
-    folderWorkspaces,
-    projectGroups,
-    includeGroupWideWorkspaces ? repos : undefined
-  )
+  const renderableFolderWorkspaces = getRenderableFolderWorkspaces(folderWorkspaces, projectGroups)
   const pendingByRepo = groupPendingCreationsByRepo(pendingCreations)
 
   const projectGroupPaths = getProjectGroupOccurrencePaths(projectGroups)

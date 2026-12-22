@@ -22,8 +22,6 @@ export type WorkbenchSettings = {
   lspDisabledServers?: string[]
   /** Offer "New VS Code Tab" in the new-tab menu (like disabling an agent type). */
   newTabVSCodeEnabled?: boolean
-  /** Offer "New Data Studio Tab" in the new-tab menu. */
-  newTabDataStudioEnabled?: boolean
   /** Unity project features (toolbar, console, tests, meta-file handling). Unset means true. */
   unityIntegrationEnabled?: boolean
   /** Hide `*.meta` files inside Unity projects in the explorer and quick open. Unset means true. */

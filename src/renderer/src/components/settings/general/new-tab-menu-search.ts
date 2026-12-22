@@ -19,22 +19,5 @@ export const getNewTabMenuSearchEntries = createLocalizedCatalog(() => [
       ...translateSearchKeyword('auto.components.settings.general.search.newTabKw', 'new tab'),
       ...translateSearchKeyword('auto.components.settings.general.search.menuKw', 'menu')
     ]
-  },
-  {
-    title: translate('auto.components.settings.general.search.newTabDataStudio', 'Data Studio Tab'),
-    description: translate(
-      'auto.components.settings.general.search.newTabDataStudioDesc',
-      'Offer "New Data Studio Tab" in the new tab menu.'
-    ),
-    keywords: [
-      ...translateSearchKeyword(
-        'auto.components.settings.general.search.dataStudioKw',
-        'data studio'
-      ),
-      ...translateSearchKeyword('auto.components.settings.general.search.databaseKw', 'database'),
-      ...translateSearchKeyword('auto.components.settings.general.search.sqlKw', 'sql'),
-      ...translateSearchKeyword('auto.components.settings.general.search.newTabKw', 'new tab'),
-      ...translateSearchKeyword('auto.components.settings.general.search.menuKw', 'menu')
-    ]
   }
 ])

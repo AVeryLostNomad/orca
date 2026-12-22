@@ -25,7 +25,7 @@ export function createWorkspaceTabCloseCommands({
   worktreeId: string
   groupTabs: Tab[]
 }) {
-  const { closeUnifiedTab, closeCodeServerTab, closeDataStudioTab } = useAppStore.getState()
+  const { closeUnifiedTab, closeCodeServerTab } = useAppStore.getState()
 
   const canCloseEditorTab = (closingTabId: string, whenEmptied: (() => void) | null) => {
     // Prompt only when this tab is the last view of a dirty document, even if another tab shows the file.
@@ -141,8 +141,6 @@ export function createWorkspaceTabCloseCommands({
     } else if (item.contentType === 'vscode') {
       // Why: closeCodeServerTab removes the matching unified tab itself; closeUnifiedTab would double-close.
       closeCodeServerTab(item.entityId)
-    } else if (item.contentType === 'datastudio') {
-      closeDataStudioTab(item.entityId)
     } else {
       // Why: a custom editor frame may still hold edits the dirty check must see.
       runAfterEditorFramesFlush(useAppStore.getState(), [item.entityId], (deferred) => {

@@ -64,8 +64,14 @@ import { registerWslMoveWorktreeRepairHandler } from './wsl-move-worktree-repair
 import { registerWslMoveOrchestrator } from './wsl-move-orchestrator-wiring'
 import type { WslMoveHostConnectMode } from './wsl-move-host-connect'
 import { connectWslMoveHost } from './wsl-move-host-wiring'
-import { wslMoveReloadableWindow } from './wsl-move-reloadable-window'
-import { setWslMoveReloadableWindow } from '../../persistence/moving-wsl-projects/quiescence/wsl-move-window-write-hold'
+import {
+  leaveSettingsForWslMoveReload,
+  wslMoveReloadableWindow
+} from './wsl-move-reloadable-window'
+import {
+  setWslMoveReloadLanding,
+  setWslMoveReloadableWindow
+} from '../../persistence/moving-wsl-projects/quiescence/wsl-move-window-write-hold'
 import { makeTerminalScrollbackSnapshotRef } from '../../pty/scrollback/terminal-scrollback-snapshots'
 import { pauseWorkspacesForProjectMove } from '../../window/renderer-relays/project-move-pause'
 import { readWslGuestProcessTable } from '../../wsl/execution/wsl-guest-process-table'
@@ -78,6 +84,7 @@ export function registerWslMoveWiring(store: Store, runtime: OrcaRuntimeService)
     const contents = mainWindowWebContents()
     return contents && wslMoveReloadableWindow(contents)
   })
+  setWslMoveReloadLanding(() => leaveSettingsForWslMoveReload(store))
   registerWslMoveHandlers(
     () => app.getPath('userData'),
     (senderId) => mainWindowWebContents()?.id === senderId,

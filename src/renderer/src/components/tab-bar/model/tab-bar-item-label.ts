@@ -56,9 +56,6 @@ export function tabItemLabel(
   if (item.type === 'vscode') {
     return item.data.label || 'VS Code'
   }
-  if (item.type === 'datastudio') {
-    return item.data.label || 'Data Studio'
-  }
   if (item.type === 'simulator') {
     return formatSimulatorTabLabel(item.data.label, t)
   }

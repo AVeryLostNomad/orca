@@ -37,7 +37,6 @@ export type TabBarItem =
   /** A bot group's room, drawn from its unified tab alone like the simulator. */
   | TabBarItemBase<'room', Tab>
   | TabBarItemBase<'vscode', { id: string; label: string }>
-  | TabBarItemBase<'datastudio', { id: string; label: string }>
   | TabBarItemBase<'agent-session', Tab & { contentType: 'agent-session' }>
 
 /** The terminal tab as the strip shows it: its title resolved against the generated-titles setting. */
@@ -77,8 +76,7 @@ export function createUnifiedTabLookup(tabs: readonly Tab[], groupId: string): M
     if (
       tab.contentType === 'terminal' ||
       tab.contentType === 'browser' ||
-      tab.contentType === 'vscode' ||
-      tab.contentType === 'datastudio'
+      tab.contentType === 'vscode'
     ) {
       lookup.set(tab.entityId, tab)
     }
@@ -93,14 +91,12 @@ export function buildOrderedTabItems({
   browserTabIds,
   simulatorTabIds,
   codeServerTabIds,
-  dataStudioTabIds,
   roomTabIds = [],
   agentSessionTabIds,
   terminalMap,
   editorMap,
   browserMap,
   codeServerMap,
-  dataStudioMap,
   agentSessionMap,
   unifiedTabByVisibleId
 }: {
@@ -110,14 +106,12 @@ export function buildOrderedTabItems({
   browserTabIds: string[]
   simulatorTabIds: string[]
   codeServerTabIds: string[]
-  dataStudioTabIds: string[]
   roomTabIds?: string[]
   agentSessionTabIds: string[]
   terminalMap: Map<string, TerminalTab & { unifiedTabId?: string }>
   editorMap: Map<string, OpenFile & { tabId?: string }>
   browserMap: Map<string, BrowserWorkspace & { tabId?: string }>
   codeServerMap: Map<string, { id: string; label: string }>
-  dataStudioMap: Map<string, { id: string; label: string }>
   agentSessionMap: Map<string, Tab & { contentType: 'agent-session' }>
   unifiedTabByVisibleId: Map<string, Tab>
 }): TabBarItem[] {
@@ -128,7 +122,6 @@ export function buildOrderedTabItems({
     browserTabIds,
     [...simulatorTabIds, ...roomTabIds],
     codeServerTabIds,
-    dataStudioTabIds,
     agentSessionTabIds
   )
   const items: TabBarItem[] = []
@@ -169,12 +162,7 @@ export function buildOrderedTabItems({
       })
       continue
     }
-    const embeddedItem = buildEmbeddedTabBarItem(
-      id,
-      codeServerMap,
-      dataStudioMap,
-      unifiedTabByVisibleId
-    )
+    const embeddedItem = buildEmbeddedTabBarItem(id, codeServerMap, unifiedTabByVisibleId)
     if (embeddedItem) {
       items.push(embeddedItem)
       continue
@@ -225,7 +213,6 @@ export function findActiveVisibleTabId(
     activeFileId?: string | null
     activeBrowserTabId?: string | null
     activeCodeServerTabId?: string | null
-    activeDataStudioTabId?: string | null
     activeSimulatorTabId?: string | null
     activeTabType?: WorkspaceVisibleTabType
   }
@@ -242,9 +229,6 @@ export function findActiveVisibleTabId(
     }
     if (item.type === 'vscode') {
       return active.activeTabType === 'vscode' && item.id === active.activeCodeServerTabId
-    }
-    if (item.type === 'datastudio') {
-      return active.activeTabType === 'datastudio' && item.id === active.activeDataStudioTabId
     }
     if (item.type === 'simulator') {
       return active.activeTabType === 'simulator' && item.id === active.activeSimulatorTabId

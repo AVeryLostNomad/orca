@@ -16,9 +16,6 @@ const LazyRetainedBrowserPaneOverlayLayer = lazy(() =>
 const LazyCodeServerPaneOverlayLayer = lazy(
   () => import('../../code-server-pane/CodeServerPaneOverlayLayer')
 )
-const LazyDataStudioPaneOverlayLayer = lazy(
-  () => import('../../data-studio-pane/DataStudioPaneOverlayLayer')
-)
 const LazyEmulatorPaneOverlayLayer = lazy(
   () => import('../../emulator-pane/EmulatorPaneOverlayLayer')
 )
@@ -71,10 +68,6 @@ export function WorkspacePaneOverlayLayers({
     'codeServerTabsByWorktree',
     (codeServerTabsByWorktree) => (codeServerTabsByWorktree[worktreeId]?.length ?? 0) > 0
   )
-  const hasDataStudioTabs = useAppStoreKey(
-    'dataStudioTabsByWorktree',
-    (dataStudioTabsByWorktree) => (dataStudioTabsByWorktree[worktreeId]?.length ?? 0) > 0
-  )
   const hasClientHostedBrowserRows = useClientHostedBrowserRows(worktreeId).length > 0
   const hasEmulatorTabs = useAppStoreKey(
     'unifiedTabsByWorktree',
@@ -107,11 +100,6 @@ export function WorkspacePaneOverlayLayers({
       {hasCodeServerTabs ? (
         <Suspense fallback={null}>
           <LazyCodeServerPaneOverlayLayer worktreeId={worktreeId} isWorktreeActive={isVisible} />
-        </Suspense>
-      ) : null}
-      {hasDataStudioTabs ? (
-        <Suspense fallback={null}>
-          <LazyDataStudioPaneOverlayLayer worktreeId={worktreeId} isWorktreeActive={isVisible} />
         </Suspense>
       ) : null}
       {hasBrowserTabs || hasClientHostedBrowserRows ? (

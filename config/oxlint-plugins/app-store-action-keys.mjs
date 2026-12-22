@@ -259,13 +259,13 @@ const ACTION_KEY_LIST = [
   'updateWorktreeBaseStatus updateWorktreeGitIdentity',
   'updateWorktreeLineage updateWorktreeMeta updateWorktreeRemoteBranchConflict',
   'updateWorktreesMeta upsertTerminalQuickCommand',
-  'acceptWorkingDocumentLoad closeCodeServerTab closeDataStudioTab closeQuickCommandModal',
-  'commitWorkingDocumentSave createCodeServerTab createDataStudioTab cycleRightSidebar',
+  'acceptWorkingDocumentLoad closeCodeServerTab closeQuickCommandModal',
+  'commitWorkingDocumentSave createCodeServerTab cycleRightSidebar',
   'cycleSidebar discardWorkingDocument discardWorkingDocumentEdits hydrateCodeServerSession',
-  'hydrateDataStudioSession openNewScratchFileInActiveWorkspace openQuickCommandModal',
+  'openNewScratchFileInActiveWorkspace openQuickCommandModal',
   'releaseWorkingDocumentsForTab restoreWorkingDocumentDraft retainWorkingDocument',
-  'setActiveCodeServerTab setActiveDataStudioTab setAppThemeTerminalTheme setCodeServerStatus',
-  'setDataStudioStatus setExpandedDirs setRightSidebarDrawer setSidebarDrawer',
+  'setActiveCodeServerTab setAppThemeTerminalTheme setCodeServerStatus',
+  'setExpandedDirs setRightSidebarDrawer setSidebarDrawer',
   'setSidebarHostPageId setWorkingDocumentContent setWorkingDocumentDiskBaseline',
   'setWorkingDocumentExternalState setWorkingDocumentHeldDirty setWorkingDocumentLoadState'
 ]

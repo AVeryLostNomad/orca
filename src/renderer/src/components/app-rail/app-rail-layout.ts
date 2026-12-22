@@ -59,7 +59,7 @@ export function selectRailPageHidesWorkspaceList(state: AppRailPageState): boole
 }
 
 export const showsWorkspaceSidebarForView = (v: TopLevelView): boolean =>
-  v !== 'activity' && v !== 'space'
+  v !== 'settings' && v !== 'activity' && v !== 'space'
 
 /**
  * Whether the workspace list is shown. Only layout reads this; the saved `sidebarOpen` is never written for a rail

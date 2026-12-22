@@ -58,6 +58,7 @@ export const SshStatusSegment = React.memo(function SshStatusSegment(): React.JS
   const runtimeStatusByEnvironmentId = useRuntimeStatusByEnvironmentId()
   const readRuntimeHostStatusSnapshots = appStoreActions.readRuntimeHostStatusSnapshots
   const hydrateRuntimeEnvironmentStatuses = appStoreActions.hydrateRuntimeEnvironmentStatuses
+  const setActiveView = appStoreActions.setActiveView
   const openSettingsTarget = appStoreActions.openSettingsTarget
   const recordFeatureInteraction = appStoreActions.recordFeatureInteraction
   const [menuOpen, setMenuOpen] = useState(false)
@@ -335,6 +336,7 @@ export const SshStatusSegment = React.memo(function SshStatusSegment(): React.JS
             onSelect={() => {
               recordFeatureInteraction('ssh')
               openSettingsTarget({ pane: 'servers', repoId: null })
+              setActiveView('settings')
             }}
           >
             {t('auto.components.status.bar.SshStatusSegment.3ad70e0365', 'Manage Remote Hosts…')}

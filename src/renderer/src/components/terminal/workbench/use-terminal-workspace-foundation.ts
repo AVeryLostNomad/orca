@@ -16,8 +16,6 @@ import { useReusedArrayIdentity } from '../../sidebar/worktree-list/listing/use-
 import { usePairedRuntimeParkingEnvironmentIds } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { createTerminalWorktreeTopologyProjection } from '../../terminal-pane/parking/retention/terminal-hidden-worktree-retention'
 import { isMainTerminalSideEffectAuthorityForPty } from '../../terminal-pane/pty-transport/output/terminal-side-effect-facts-handler'
-import { projectGroupToFolderWorkspace } from '../../../../../shared/project-group-workspace'
-import { buildProjectGroupChildIndex } from '../../../../../shared/project/groups/project-groups'
 import {
   selectFolderWorkspaces,
   selectWorktreesByRepo
@@ -54,29 +52,7 @@ export function useTerminalWorkspaceFoundation() {
   const terminalWorktreeParkCooldownUntilRef = useRef(new Map<string, number>())
   const terminalWorktreeParkingTimersRef = useRef(new Map<string, number>())
   const worktreesById = useWorktreeMap()
-  const persistedFolderWorkspaces = useAppStore((state) => selectFolderWorkspaces(state))
-  const projectGroups = useAppStoreKey('projectGroups')
-  const repos = useAppStoreKey('repos')
-  // Project-group workspace folders are synthesized, so terminal surfaces include them too.
-  const folderWorkspaces = useMemo(() => {
-    if (projectGroups.length === 0) {
-      return persistedFolderWorkspaces
-    }
-    const workspaces = [...persistedFolderWorkspaces]
-    const childGroupIndex = buildProjectGroupChildIndex(projectGroups)
-    for (const group of projectGroups) {
-      const workspace = projectGroupToFolderWorkspace({
-        group,
-        projectGroups,
-        repos,
-        childGroupIndex
-      })
-      if (workspace) {
-        workspaces.push(workspace)
-      }
-    }
-    return workspaces
-  }, [persistedFolderWorkspaces, projectGroups, repos])
+  const folderWorkspaces = useAppStore((state) => selectFolderWorkspaces(state))
   const activeWorktreeId = useAppStoreKey('activeWorktreeId')
   const renderedActiveWorktreeId = activeWorktreeId
   const activeWorktreeDeferralHostId = useAppStore((state) =>

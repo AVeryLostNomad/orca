@@ -134,14 +134,3 @@ export const codeServerTabSchema = lazyZodSchema(() =>
     label: z.string()
   })
 )
-
-/** An embedded database workbench tab's record. */
-export const dataStudioTabSchema = lazyZodSchema(() =>
-  z.object({
-    id: z.string(),
-    worktreeId: z.string(),
-    repoId: z.string(),
-    folderPath: z.string(),
-    label: z.string()
-  })
-)

@@ -38,8 +38,6 @@ export type WorktreeContextMenuProps = {
   selectedWorktrees?: readonly Worktree[]
   onContextMenuSelect?: (event: React.MouseEvent<HTMLElement>) => readonly Worktree[]
   onAssignWorkspaceStatus?: (worktreeIds: readonly string[], status: string) => void
-  /** Synthetic folder workspaces resolve from group membership and cannot be mutated as records. */
-  workspaceRecordMutable?: boolean
   onOpenChange?: (open: boolean) => void
   onLifecycleComplete?: () => void
 }

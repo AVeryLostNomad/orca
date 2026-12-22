@@ -1,15 +1,17 @@
-import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
+import {
+  selectWorktreesByRepo,
+  selectFolderWorkspaces
+} from '@/store/workspaces/catalog/workspace-record-fields'
 import type { AppState } from '@/store/types'
 import { getIndexedWorktreeMap } from '@/store/slices/worktrees/listing/worktree-catalog-index'
 import { makePaneKey } from '../../../../../../shared/workspace-layout/stable-pane-id'
 import { parseWorkspaceKey } from '../../../../../../shared/workspace/identity/workspace-scope'
-import { resolveFolderWorkspaceForState } from '@/lib/workspace/ownership/folder-workspace-connection'
 
 export function getWorkspacePath(state: AppState, worktreeId: string): string | null {
   const parsed = parseWorkspaceKey(worktreeId)
-  // Project-group workspace folders are synthesized, not persisted folder workspaces.
   return parsed?.type === 'folder'
-    ? (resolveFolderWorkspaceForState(state, parsed.folderWorkspaceId)?.folderPath ?? null)
+    ? (selectFolderWorkspaces(state).find((workspace) => workspace.id === parsed.folderWorkspaceId)
+        ?.folderPath ?? null)
     : (getIndexedWorktreeMap(selectWorktreesByRepo(state)).get(worktreeId)?.path ?? null)
 }
 
@@ -22,7 +24,7 @@ export function buildPaneIdentityEnv(
   const parsed = parseWorkspaceKey(worktreeId)
   const folderWorkspace =
     parsed?.type === 'folder'
-      ? resolveFolderWorkspaceForState(state, parsed.folderWorkspaceId)
+      ? selectFolderWorkspaces(state).find((workspace) => workspace.id === parsed.folderWorkspaceId)
       : null
   return {
     ORCA_WORKSPACE_ID: worktreeId,

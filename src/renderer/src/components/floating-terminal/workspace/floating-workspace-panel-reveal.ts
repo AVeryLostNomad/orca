@@ -6,7 +6,6 @@ import {
 import { toast } from 'sonner'
 import { TOGGLE_FLOATING_TERMINAL_EVENT } from './floating-workspace-open-intent'
 import { floatingWorkspaceUnavailableReason } from './floating-workspace-availability'
-import { requestSettingsModalClose } from '@/components/settings/settings-modal-close'
 
 function toggleFloatingWorkspacePanel(): void {
   window.dispatchEvent(new Event(TOGGLE_FLOATING_TERMINAL_EVENT))
@@ -30,8 +29,6 @@ export function revealFloatingWorkspacePanel(
     toast.info(unavailable)
     return false
   }
-  // The Settings modal covers the panel, so whatever Settings opened there would look like nothing happened.
-  void requestSettingsModalClose()
   if (selectFloatingWorkspaceEnabled(state)) {
     if (!selectFloatingWorkspacePanelVisible(state)) {
       toggleFloatingWorkspacePanel()

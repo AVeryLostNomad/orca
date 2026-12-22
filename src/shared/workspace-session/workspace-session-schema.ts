@@ -30,7 +30,6 @@ import {
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import {
   codeServerTabSchema,
-  dataStudioTabSchema,
   executionHostIdSchema,
   tabGroupLayoutNodeSchema,
   tabGroupSchema,
@@ -105,14 +104,6 @@ export const workspaceSessionStateSchema: z.ZodType<WorkspaceSessionState> = laz
     ),
     activeCodeServerTabIdByWorktree: salvagedOptional(
       'activeCodeServerTabIdByWorktree',
-      salvagingRecord(worktreeIdSchema, z.string().nullable())
-    ),
-    dataStudioTabsByWorktree: salvagedOptional(
-      'dataStudioTabsByWorktree',
-      salvagingRecord(worktreeIdSchema, salvagingArray(dataStudioTabSchema))
-    ),
-    activeDataStudioTabIdByWorktree: salvagedOptional(
-      'activeDataStudioTabIdByWorktree',
       salvagingRecord(worktreeIdSchema, z.string().nullable())
     ),
     clientHostedBrowserPagesByWorktree: salvagedOptional(

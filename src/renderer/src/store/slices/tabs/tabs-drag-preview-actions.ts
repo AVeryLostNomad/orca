@@ -2,17 +2,15 @@ import type { AppState } from '../../types'
 import type { TabDragActivationSnapshot, TabsSlice, TabsSliceSet } from './tabs-slice-contract'
 import { replaceRecordEntries } from '../../record-transitions/keyed-record-transitions'
 
-// Why: vscode/datastudio point the active surface at their overlay tab, not the editor.
+// Why: vscode points the active surface at its overlay tab, not the editor.
 function surfaceOverlaySelection(
   state: AppState,
   worktreeId: string,
-  tabType: 'simulator' | 'vscode' | 'datastudio',
+  tabType: 'simulator' | 'vscode',
   entityId: string
 ): {
   current: boolean
-  patch: Partial<
-    Pick<AppState, 'activeCodeServerTabIdByWorktree' | 'activeDataStudioTabIdByWorktree'>
-  >
+  patch: Partial<Pick<AppState, 'activeCodeServerTabIdByWorktree'>>
 } {
   if (tabType === 'vscode') {
     return {
@@ -20,17 +18,6 @@ function surfaceOverlaySelection(
       patch: {
         activeCodeServerTabIdByWorktree: {
           ...state.activeCodeServerTabIdByWorktree,
-          [worktreeId]: entityId
-        }
-      }
-    }
-  }
-  if (tabType === 'datastudio') {
-    return {
-      current: state.activeDataStudioTabIdByWorktree[worktreeId] === entityId,
-      patch: {
-        activeDataStudioTabIdByWorktree: {
-          ...state.activeDataStudioTabIdByWorktree,
           [worktreeId]: entityId
         }
       }
@@ -100,11 +87,7 @@ function previewActiveSurfacePatch(
       activeTabTypeByWorktree: nextActiveTabTypeByWorktree('browser')
     }
   }
-  if (
-    unifiedTab.contentType === 'simulator' ||
-    unifiedTab.contentType === 'vscode' ||
-    unifiedTab.contentType === 'datastudio'
-  ) {
+  if (unifiedTab.contentType === 'simulator' || unifiedTab.contentType === 'vscode') {
     const tabType = unifiedTab.contentType
     const selection = surfaceOverlaySelection(state, worktreeId, tabType, unifiedTab.entityId)
     if (

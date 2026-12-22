@@ -448,11 +448,6 @@
 1 src/main/daemon/transport/stream/daemon-stream-data-batcher.ts
 2 src/main/daemon/transport/stream/daemon-stream-droppable-membership.ts
 1 src/main/daemon/transport/stream/daemon-stream-keep-tail-drop.ts
-1 src/main/data-studio/ads-desktop-import.ts # Data Studio: probes and writes its own install and profile files while installing or opening
-1 src/main/data-studio/ads-product-overrides.ts # Data Studio: probes and writes its own install and profile files while installing or opening
-4 src/main/data-studio/ads-server-installer.ts # Data Studio: probes and writes its own install and profile files while installing or opening
-4 src/main/data-studio/ads-server.ts # Data Studio: probes and writes its own install and profile files while installing or opening
-8 src/main/data-studio/data-studio-registry.ts # Data Studio: probes and writes its own install and profile files while installing or opening
 2 src/main/devin/hook-config-json.ts # readDevinHooksConfig delegates to readDevinHooksSource (main-sync-fs 4 -> 2); the .bak is read only when a crash NUL-filled the hook config (#53927)
 6 src/main/devin/hook-service.ts
 2 src/main/diagnostics/main-thread-churn-probe.ts

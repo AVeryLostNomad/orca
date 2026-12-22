@@ -2,7 +2,6 @@ import { tabAgentLaunchOptionDisabled } from './tab-agent-launch-options'
 import { terminalPendingLabel } from '../../agent/launch-menu/new-tab-agent-menu-model'
 import React, { useEffect, useRef, useState } from 'react'
 import {
-  Database,
   FileCode2,
   FilePlus,
   FileText,
@@ -298,8 +297,6 @@ function getActionPresentation(
         <FileText className="size-3.5 shrink-0" aria-hidden="true" />
       ) : option.option.kind === 'new-simulator' || option.option.kind === 'go-to-simulator' ? (
         <Smartphone className="size-3.5 shrink-0" aria-hidden="true" />
-      ) : option.option.kind === 'new-datastudio' ? (
-        <Database className="size-3.5 shrink-0" aria-hidden="true" />
       ) : (
         <TerminalSquare className="size-3.5 shrink-0" aria-hidden="true" />
       )

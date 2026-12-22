@@ -15,11 +15,10 @@ export const tabContentTypeSchema = lazyZodSchema(() =>
     'simulator',
     'room',
     'vscode',
-    'datastudio',
     'workspace-notes'
   ])
 )
 
 export const workspaceVisibleTabTypeSchema = lazyZodSchema(() =>
-  z.enum(['terminal', 'editor', 'agent-session', 'browser', 'simulator', 'vscode', 'datastudio'])
+  z.enum(['terminal', 'editor', 'agent-session', 'browser', 'simulator', 'vscode'])
 )

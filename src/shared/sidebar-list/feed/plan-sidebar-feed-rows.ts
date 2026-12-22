@@ -288,8 +288,6 @@ export function planSidebarFeedRows(
     pendingCreations,
     projectGrouping: catalog.projectGrouping,
     folderWorkspaces: visibleFolderWorkspaces,
-    // Hosts resolve group-wide workspaces too, so every client lists them like the desktop.
-    includeGroupWideWorkspaces: !projectWindowScope,
     hostLabelById: new Map(hostOptions.map((host) => [host.id, host.label])),
     defaultHostId,
     pinnedDisplayPolicy: view.pinnedDisplayPolicy,

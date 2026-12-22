@@ -152,13 +152,6 @@ function selectTabNumberTarget(
     return
   }
 
-  // Why: datastudio mirrors vscode.
-  if (target.contentType === 'datastudio') {
-    store.setActiveDataStudioTab(target.entityId)
-    store.setActiveTabType('datastudio', worktreeId)
-    return
-  }
-
   if (!FILE_SETTER_CONTENT_TYPES.has(target.contentType)) {
     store.activateTab(target.id, { worktreeId })
   }

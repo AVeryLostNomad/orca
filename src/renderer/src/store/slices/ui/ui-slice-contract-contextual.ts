@@ -58,8 +58,6 @@ export type AppRailIntroStage = 'intro' | 'preview'
 export type WorktreeCardsIntroChoice = 'classic' | 'v1' | 'v2'
 
 export type UISliceContextual = {
-  /** Settings is an ephemeral modal over the active top-level view. */
-  settingsOpen: boolean
   openSettingsPage: () => void
   closeSettingsPage: () => void
   settingsNavigationTarget: SettingsNavigationTarget | null

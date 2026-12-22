@@ -79,9 +79,7 @@ function resolveActiveTab(state: TabState, worktreeId: string): Tab | null {
         ? state.activeFileId
         : state.activeTabType === 'vscode'
           ? state.activeCodeServerTabIdByWorktree[worktreeId]
-          : state.activeTabType === 'datastudio'
-            ? state.activeDataStudioTabIdByWorktree[worktreeId]
-            : state.activeTabId
+          : state.activeTabId
   return (
     (state.unifiedTabsByWorktree[worktreeId] ?? []).find(
       (tab) =>
@@ -90,17 +88,13 @@ function resolveActiveTab(state: TabState, worktreeId: string): Tab | null {
   )
 }
 
-/** VS Code and Data Studio guests report their own tab id as the source of a close. */
+/** VS Code guests report their own tab id as the source of a close. */
 function resolveEmbeddedGuestTab(
   state: TabState,
   entityId: string
 ): { worktreeId: string; tab: Tab } | null {
   for (const [worktreeId, tabs] of ownWorkspaceEntries(state.unifiedTabsByWorktree)) {
-    const tab = tabs.find(
-      (tab) =>
-        (tab.contentType === 'vscode' || tab.contentType === 'datastudio') &&
-        tab.entityId === entityId
-    )
+    const tab = tabs.find((tab) => tab.contentType === 'vscode' && tab.entityId === entityId)
     if (tab) {
       return { worktreeId, tab }
     }

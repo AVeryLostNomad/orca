@@ -1,6 +1,5 @@
 import React from 'react'
 import {
-  Database,
   FileCode2,
   FilePlus,
   FileText,
@@ -42,7 +41,6 @@ export type TabBarStaticCreateMenuActions = Pick<
   | 'onNewPopupTerminal'
   | 'onNewBrowserTab'
   | 'onNewVSCodeTab'
-  | 'onNewDataStudioTab'
   | 'onNewScratchFileTab'
   | 'onNewSimulatorTab'
   | 'onNewFileTab'
@@ -87,7 +85,6 @@ export function TabBarStaticCreateMenu({
     onNewPopupTerminal,
     onNewBrowserTab,
     onNewVSCodeTab,
-    onNewDataStudioTab,
     onNewScratchFileTab,
     onNewSimulatorTab,
     onNewFileTab,
@@ -136,8 +133,8 @@ export function TabBarStaticCreateMenu({
         }
       ]
     : []
-  const embeddedItems: TabBarCreateRowItem[] = [
-    ...(onNewVSCodeTab && (embeddedGates.hasNewVSCode || embeddedGates.vscodeRemoteDisabled)
+  const embeddedItems: TabBarCreateRowItem[] =
+    onNewVSCodeTab && (embeddedGates.hasNewVSCode || embeddedGates.vscodeRemoteDisabled)
       ? [
           {
             id: 'vscode',
@@ -155,28 +152,7 @@ export function TabBarStaticCreateMenu({
               : undefined
           }
         ]
-      : []),
-    ...(onNewDataStudioTab &&
-    (embeddedGates.hasNewDataStudio || embeddedGates.dataStudioRemoteDisabled)
-      ? [
-          {
-            id: 'data-studio',
-            label: t(
-              'auto.components.tab.bar.tab.create.menu.options.newDataStudio',
-              'New Data Studio Tab'
-            ),
-            icon: <Database className={ICON_CLASS} />,
-            run: onNewDataStudioTab,
-            disabledReason: embeddedGates.dataStudioRemoteDisabled
-              ? t(
-                  'auto.components.tab.bar.tab.create.menu.options.newDataStudioRemoteDisabled',
-                  'Data Studio is only available for local worktrees'
-                )
-              : undefined
-          }
-        ]
-      : [])
-  ]
+      : []
   const scratchItems: TabBarCreateRowItem[] =
     onNewScratchFileTab && embeddedGates.hasNewScratchFile
       ? [

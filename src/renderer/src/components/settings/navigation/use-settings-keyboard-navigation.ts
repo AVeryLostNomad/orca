@@ -5,7 +5,6 @@ import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
 import { hasVisibleOverlay } from '@/lib/overlay-interaction/visible-overlay'
 import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store'
-import { SETTINGS_MODAL_SELECTOR, wasSettingsModalEscapePrevented } from '../settings-modal-close'
 import type { SettingsStoreModel } from '../page/use-settings-store-model'
 import type { SettingsInteractionController } from '../page/use-settings-interaction-controller'
 import {
@@ -34,7 +33,7 @@ export function useSettingsKeyboardNavigation(
       changed &&
       !settingsNavigationTarget &&
       document.activeElement === document.body &&
-      !hasVisibleOverlay({ ignoreDismissed: true, ignoreMatches: SETTINGS_MODAL_SELECTOR })
+      !hasVisibleOverlay({ ignoreDismissed: true })
     ) {
       const target = compact ? browseButtonRef.current : searchInputRef.current
       target?.focus({ preventScroll: true })
@@ -43,19 +42,12 @@ export function useSettingsKeyboardNavigation(
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent): void => {
-      const preventedByWidget = event.defaultPrevented && !wasSettingsModalEscapePrevented(event)
-      if (preventedByWidget || event.isComposing) {
+      if (event.defaultPrevented || event.isComposing) {
         return
       }
       const input = searchInputRef.current
       if (keybindingMatchesAction('settings.search', event, getShortcutPlatform(), keybindings)) {
-        if (
-          hasVisibleOverlay({
-            ignoreContaining: input ?? undefined,
-            ignoreDismissed: true,
-            ignoreMatches: SETTINGS_MODAL_SELECTOR
-          })
-        ) {
+        if (hasVisibleOverlay({ ignoreContaining: input ?? undefined, ignoreDismissed: true })) {
           return
         }
         if (compact && !navigationOpen) {
@@ -69,7 +61,7 @@ export function useSettingsKeyboardNavigation(
         }
         return
       }
-      if (event.key !== 'Escape' || hasVisibleOverlay({ ignoreMatches: SETTINGS_MODAL_SELECTOR })) {
+      if (event.key !== 'Escape' || hasVisibleOverlay()) {
         return
       }
       if (input?.value) {

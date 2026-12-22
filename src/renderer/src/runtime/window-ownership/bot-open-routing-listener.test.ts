@@ -190,9 +190,9 @@ async function expectFocusedFile(name: string, contentType: 'editor' | 'browser'
 
 it.each([
   ['activity', 'notes.md', 'editor'],
-  ['tasks', 'notes.md', 'editor'],
+  ['settings', 'notes.md', 'editor'],
   ['activity', 'report.html', 'orca-browser'],
-  ['tasks', 'report.html', 'orca-browser'],
+  ['settings', 'report.html', 'orca-browser'],
   ['activity', 'source.html', 'editor']
 ] as const)('switches from %s to %s in the requested %s', async (activeView, name, destination) => {
   const frames = await drawTabsFromMain(useAppStore)

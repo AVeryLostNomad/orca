@@ -185,14 +185,12 @@ export const WORKSPACE_SESSION_DISPOSITIONS = {
   }),
   // Names terminals of the host the project leaves, as the incarnation map does.
   closedTerminalPanesByPaneKey: { disposition: 'drop-pty-binding', item: 36 },
-  // Fork: embedded VS Code / Data Studio tabs bind to a desktop-local server process.
+  // Fork: embedded VS Code tabs bind to a desktop-local server process.
   codeServerTabsByWorktree: notApplicableDisposition(29, 'Desktop-local embedded editor server.'),
   activeCodeServerTabIdByWorktree: notApplicableDisposition(
     29,
     'Desktop-local embedded editor server.'
-  ),
-  dataStudioTabsByWorktree: notApplicableDisposition(29, 'Desktop-local Data Studio server.'),
-  activeDataStudioTabIdByWorktree: notApplicableDisposition(29, 'Desktop-local Data Studio server.')
+  )
 } as const satisfies Record<keyof WorkspaceSessionState, WslMoveFieldDisposition>
 
 /** Nested PTY bindings dropped wherever they appear in moved session rows (item 36). */

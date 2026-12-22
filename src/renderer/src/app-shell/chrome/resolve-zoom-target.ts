@@ -71,8 +71,8 @@ export function resolveZoomTarget(args: {
     return 'simulator'
   }
   // Why: with focus outside the pane, the chord belongs to Orca's own zoom. Embedded
-  // VS Code / Data Studio webviews own their own zoom, so terminal/editor zoom must not apply.
-  if (activeTabType === 'browser' || activeTabType === 'vscode' || activeTabType === 'datastudio') {
+  // VS Code webviews own their own zoom, so terminal/editor zoom must not apply.
+  if (activeTabType === 'browser' || activeTabType === 'vscode') {
     return 'ui'
   }
   if (chatFocused) {

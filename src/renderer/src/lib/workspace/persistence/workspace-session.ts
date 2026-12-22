@@ -11,7 +11,6 @@ import { buildPersistedUnifiedTabSessionData } from './workspace-session-unified
 import { buildLastVisitedAtByWorktreeId } from './workspace-session-focus-recency'
 import { buildSleepingAgentSessionData } from './workspace-session-sleeping-agents'
 import { buildCodeServerSessionData } from '../../workspace-session-code-server'
-import { buildDataStudioSessionData } from '../../workspace-session-data-studio'
 import { buildActiveConnectionIdsAtShutdown } from './workspace-session-reconnect-targets'
 import { withoutStagedBrowserTabs } from './workspace-session-staged-browser-tabs'
 import { savedWorkspaceKey } from './workspace-session-view-routing'
@@ -50,8 +49,6 @@ export type WorkspaceSessionSnapshot = Pick<
   | 'activeBrowserTabIdByWorktree'
   | 'codeServerTabsByWorktree'
   | 'activeCodeServerTabIdByWorktree'
-  | 'dataStudioTabsByWorktree'
-  | 'activeDataStudioTabIdByWorktree'
   | 'browserUrlHistory'
   | 'workspaceDocHistory'
   | 'remoteBrowserPageHandlesByPageId'
@@ -99,8 +96,6 @@ export const SESSION_RELEVANT_FIELDS = [
   'activeBrowserTabIdByWorktree',
   'codeServerTabsByWorktree',
   'activeCodeServerTabIdByWorktree',
-  'dataStudioTabsByWorktree',
-  'activeDataStudioTabIdByWorktree',
   'browserUrlHistory',
   'workspaceDocHistory',
   'remoteBrowserPageHandlesByPageId',
@@ -229,7 +224,6 @@ export function buildWorkspaceSessionPayload(
       snapshot.browserAnnotationsByPageId
     ),
     ...buildCodeServerSessionData(snapshot),
-    ...buildDataStudioSessionData(snapshot),
     browserUrlHistory: normalizeBrowserHistoryEntries(snapshot.browserUrlHistory),
     workspaceDocHistory: normalizeWorkspaceDocHistoryEntries(snapshot.workspaceDocHistory ?? []),
     ...buildPersistedUnifiedTabSessionData(snapshot),

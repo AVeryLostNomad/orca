@@ -6198,18 +6198,11 @@
                   "7ecdc5ef08": "iPad",
                   "14965cc123": "모바일",
                   "vscode": "vscode",
-                  "dataStudio": "data studio",
-                  "sql": "sql",
-                  "newDataStudio": "새 Data Studio 탭",
                   "editor": "editor",
-                  "database": "데이터베이스",
                   "code": "code",
                   "newVscode": "New VS Code Tab",
-                  "query": "쿼리",
                   "vsCode": "vs code",
-                  "newVscodeRemoteDisabled": "VS Code is only available for local worktrees",
-                  "newDataStudioRemoteDisabled": "Data Studio는 로컬 워크트리에서만 사용할 수 있습니다",
-                  "db": "db"
+                  "newVscodeRemoteDisabled": "VS Code is only available for local worktrees"
                 }
               }
             }
@@ -6264,9 +6257,6 @@
           "CodeServerTab": {
             "title": "VS Code",
             "9dd880bd56": "Close Tabs To The Right"
-          },
-          "DataStudioTab": {
-            "title": "Data Studio"
           }
         }
       },
@@ -21763,19 +21753,6 @@
               "3d3fe86c25": "Manual install instructions",
               "1d7589e99e": "Retry",
               "231da812b0": "code-server failed to load."
-            }
-          }
-        }
-      },
-      "data": {
-        "studio": {
-          "pane": {
-            "DataStudioPane": {
-              "9c7b7b091e": "문제가 발생했습니다.",
-              "160f61c356": "Data Studio 설치 중…",
-              "73e18cb54e": "다시 시도",
-              "daf4265008": "Data Studio 시작 중…",
-              "6dfe584357": "Data Studio를 불러오지 못했습니다."
             }
           }
         }

@@ -23,7 +23,6 @@ import {
   type ProjectGroupChildIndex
 } from '../../../../shared/project/groups/project-groups'
 import { getProjectGroupExecutionHostId } from '../../../../shared/project/groups/project-group-host-identity'
-import { deriveProjectGroupWorkspacePath } from '../../../../shared/project-group-workspace'
 import {
   LOCAL_EXECUTION_HOST_ID,
   type ExecutionHostId
@@ -95,17 +94,10 @@ function getLocalFolderScopeRoots(store: RuntimeStore, repos: readonly Repo[]): 
     if (hasRemoteFilesystemOwner(group)) {
       continue
     }
-    // Groups without a parentPath still scope the common folder their repos share.
-    const groupPath = deriveProjectGroupWorkspacePath({
-      group,
-      projectGroups,
-      repos,
-      childGroupIndex
-    })
     if (
-      groupPath &&
+      group.parentPath &&
       !isRemoteOnlyFolderScope(
-        groupPath,
+        group.parentPath,
         group.id,
         getProjectGroupExecutionHostId(group),
         false,
@@ -113,7 +105,7 @@ function getLocalFolderScopeRoots(store: RuntimeStore, repos: readonly Repo[]): 
         repos
       )
     ) {
-      roots.push(resolve(groupPath))
+      roots.push(resolve(group.parentPath))
     }
   }
   for (const workspace of scopeStore.getFolderWorkspaces?.() ?? []) {

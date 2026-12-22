@@ -38,8 +38,6 @@ const KEYED_BY = {
   activeFileIdByWorktree: 'workspace-claim',
   codeServerTabsByWorktree: 'workspace-claim',
   activeCodeServerTabIdByWorktree: 'workspace-claim',
-  dataStudioTabsByWorktree: 'workspace-claim',
-  activeDataStudioTabIdByWorktree: 'workspace-claim',
   browserTabsByWorktree: 'workspace',
   browserPagesByWorkspace: 'none',
   activeBrowserTabIdByWorktree: 'workspace-claim',

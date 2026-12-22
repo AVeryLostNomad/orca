@@ -1,4 +1,4 @@
-// Main records desktop-only tabs (embedded VS Code, Data Studio, notes) under the window's ids; the content stays in the window.
+// Main records desktop-only tabs (embedded VS Code, notes) under the window's ids; the content stays in the window.
 
 import { applied, type Applied } from './workspace-layout-command-steps'
 import type { CommandOf, LayoutContext } from '../workspace-layout-command-types'

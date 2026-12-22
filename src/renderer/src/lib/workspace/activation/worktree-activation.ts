@@ -92,8 +92,6 @@ export function activateAndRevealWorktreeWithOutcome(
   if (state.activeView !== 'terminal') {
     state.setActiveView('terminal')
   }
-  // Why: activating a workspace is explicit navigation, which closes the settings modal.
-  state.closeSettingsPage()
   noteUserWorkspaceOpen(worktreeId, opts?.navigationIntent)
   const postActivationState = useAppStore.getState()
   const ownerRuntimeEnvironmentId =

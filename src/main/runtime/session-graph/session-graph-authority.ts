@@ -30,7 +30,6 @@ import {
   parseWorkspaceKey
 } from '../../../shared/workspace/identity/workspace-scope'
 import {
-  folderCatalogOf,
   resolveKeyedFolderWorkspaceFromStore as resolveFolderKey,
   type FolderCatalog,
   type WorkspaceSelectorOptions
@@ -277,9 +276,10 @@ export abstract class OrcaRuntimeWithTransitionGraphReloadToTerminalState extend
     const parsed = parseWorkspaceKey(key)
     // Emulator association needs a unique folder identity, not a physical launch host.
     if (parsed?.type === 'folder') {
-      const rows = folderCatalogOf(this.store, parsed.folderWorkspaceId).folderWorkspaces.filter(
-        (workspace) => workspace.id === parsed.folderWorkspaceId
-      )
+      const rows =
+        this.store
+          ?.getFolderWorkspaces?.()
+          .filter((workspace) => workspace.id === parsed.folderWorkspaceId) ?? []
       if (rows.length !== 1) {
         throw new Error(rows.length ? 'selector_ambiguous' : 'selector_not_found')
       }

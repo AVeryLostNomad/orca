@@ -112,7 +112,7 @@ export function migrateWorkspaceSessionWorktreeIdentity(
   )
   setField('tabGroupLayouts', moveSessionKey(session.tabGroupLayouts))
   setField('activeGroupIdByWorktree', moveSessionKey(session.activeGroupIdByWorktree))
-  // Embedded VS Code / Data Studio rows open their worktree folder, so follow a path move too.
+  // Embedded VS Code rows open their worktree folder, so follow a path move too.
   const withNewEditorTarget = <T extends { worktreeId: string; folderPath: string }>(
     value: T
   ): T => {
@@ -128,14 +128,6 @@ export function migrateWorkspaceSessionWorktreeIdentity(
   setField(
     'activeCodeServerTabIdByWorktree',
     moveSessionKey(session.activeCodeServerTabIdByWorktree)
-  )
-  setField(
-    'dataStudioTabsByWorktree',
-    moveSessionKey(session.dataStudioTabsByWorktree, (tabs) => tabs.map(withNewEditorTarget))
-  )
-  setField(
-    'activeDataStudioTabIdByWorktree',
-    moveSessionKey(session.activeDataStudioTabIdByWorktree)
   )
   if (session.lastVisitedAtByWorktreeId) {
     const nextRecency = { ...session.lastVisitedAtByWorktreeId }

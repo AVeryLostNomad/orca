@@ -10,7 +10,6 @@ import {
   type TypeCyclableTab
 } from '@/lib/workspace/tabs/tab-type-cycle'
 import { activateCycledTabOnOwner } from '@/lib/workspace/tabs/cycled-tab-owner-activation'
-import { activateEmbeddedAppTab } from '@/lib/workspace/tabs/activate-embedded-app-tab'
 import { cancelPendingBotThreadOpen } from '@/lib/agent-session/open/bot-thread-open-lifecycle'
 import { cancelPendingChatOpen } from '@/lib/agent-session/open/chat-open-intent'
 import { noteUserWorkspaceSwitch } from '@/lib/workspace/activation/workspace-switch-user-act'
@@ -79,8 +78,12 @@ export function activateCyclableTab(store: AppStoreState, next: TypeCyclableTab)
       store.activateTab?.(next.tabId)
     }
     store.setActiveTabType('agent-session', worktreeId)
-  } else if (next.type === 'vscode' || next.type === 'datastudio') {
-    activateEmbeddedAppTab(store, next.type, next, worktreeId)
+  } else if (next.type === 'vscode') {
+    store.setActiveCodeServerTab(next.id)
+    if (next.tabId) {
+      store.activateTab?.(next.tabId)
+    }
+    store.setActiveTabType('vscode', worktreeId)
   } else {
     // setActiveFile selects the entity; activateTab disambiguates its split copy.
     store.setActiveFile(next.id)

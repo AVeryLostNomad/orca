@@ -51,6 +51,8 @@ export default function QuickCommandModalTerminalContent({
     const tab = createTab(modalWorktreeId, undefined, undefined, {
       activate: false,
       recordInteraction: false,
+      // Why: the pane mounts on this id now; a main-first tab lands later and the pane never mounts.
+      drawLocally: true,
       ...(command ? { quickCommandLabel: command.label } : {})
     })
     setActiveTabForWorktree(modalWorktreeId, tab.id)

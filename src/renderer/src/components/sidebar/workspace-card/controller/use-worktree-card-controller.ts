@@ -132,8 +132,8 @@ export function useWorktreeCardController(props: ResolvedWorktreeCardProps) {
     setWorkspaceUnreadByUser: foundation.setWorkspaceUnreadByUser
   })
 
+  // Why: delete is destructive, so it only appears while holding Option/Alt, not in the ordinary hover chrome.
   const showDeleteQuickAction =
-    props.workspaceRecordMutable &&
     !props.affiliateListMode &&
     canShowWorkspaceDeleteQuickAction({
       deleteModifierPressed: linked.deleteModifierPressed,
@@ -195,8 +195,6 @@ export function useWorktreeCardController(props: ResolvedWorktreeCardProps) {
 
   return {
     ...props,
-    // Affiliate lists only point at a workspace, and a derived (group-wide) one has no record to edit.
-    canEditWorkspaceRecord: props.workspaceRecordMutable && !props.affiliateListMode,
     isActive: effectiveIsActive,
     isActiveSurface: effectiveIsActiveSurface,
     ...foundation,

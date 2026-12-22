@@ -55,7 +55,6 @@ export function useTabBarItemProjection({
     editorFiles,
     browserTabs,
     codeServerTabs,
-    dataStudioTabs,
     agentSessionTabs,
     tabBarOrder,
     hoveredTabInsertion,
@@ -63,7 +62,6 @@ export function useTabBarItemProjection({
     activeFileId,
     activeBrowserTabId,
     activeCodeServerTabId,
-    activeDataStudioTabId,
     activeSimulatorTabId,
     activeTabType,
     expandedPaneByTabId
@@ -95,14 +93,6 @@ export function useTabBarItemProjection({
     () => codeServerTabs?.map((tab) => tab.id) ?? [],
     [codeServerTabs]
   )
-  const dataStudioMap = useMemo(
-    () => new Map((dataStudioTabs ?? []).map((tab) => [tab.id, tab])),
-    [dataStudioTabs]
-  )
-  const dataStudioTabIds = useMemo(
-    () => dataStudioTabs?.map((tab) => tab.id) ?? [],
-    [dataStudioTabs]
-  )
   const simulatorTabIds = useMemo(
     () =>
       unifiedTabs
@@ -130,14 +120,12 @@ export function useTabBarItemProjection({
         browserTabIds,
         simulatorTabIds,
         codeServerTabIds,
-        dataStudioTabIds,
         roomTabIds,
         agentSessionTabIds,
         terminalMap,
         editorMap,
         browserMap,
         codeServerMap,
-        dataStudioMap,
         agentSessionMap,
         unifiedTabByVisibleId
       }),
@@ -148,14 +136,12 @@ export function useTabBarItemProjection({
       browserTabIds,
       simulatorTabIds,
       codeServerTabIds,
-      dataStudioTabIds,
       roomTabIds,
       agentSessionTabIds,
       terminalMap,
       editorMap,
       browserMap,
       codeServerMap,
-      dataStudioMap,
       agentSessionMap,
       unifiedTabByVisibleId
     ]
@@ -184,14 +170,12 @@ export function useTabBarItemProjection({
         activeFileId,
         activeBrowserTabId,
         activeCodeServerTabId,
-        activeDataStudioTabId,
         activeSimulatorTabId,
         activeTabType
       }),
     [
       activeBrowserTabId,
       activeCodeServerTabId,
-      activeDataStudioTabId,
       activeFileId,
       activeSimulatorTabId,
       activeTabId,

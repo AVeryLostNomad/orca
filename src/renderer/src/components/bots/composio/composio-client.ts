@@ -244,7 +244,10 @@ export async function startComposioSetupInChat(
     from,
     ...(app ? { app } : {})
   })
-  useAppStore.getState().closeSettingsPage()
+  const { activeView, closeSettingsPage } = useAppStore.getState()
+  if (activeView === 'settings') {
+    closeSettingsPage()
+  }
   await openBotHomeTab(bot)
 }
 

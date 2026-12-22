@@ -42,9 +42,8 @@ export function createEditorTabsStore(): StoreApi<AppState> {
     activeTabId: null,
     activeTabIdByWorktree: {},
     tabBarOrderByWorktree: {},
-    // Tab reconciliation also counts embedded VS Code and database tabs.
+    // Tab reconciliation also counts embedded VS Code tabs.
     codeServerTabsByWorktree: {},
-    dataStudioTabsByWorktree: {},
     setTabBarOrder: (worktreeId: string, order: string[]) =>
       args[0]((state: AppState) => ({
         tabBarOrderByWorktree: { ...state.tabBarOrderByWorktree, [worktreeId]: order }

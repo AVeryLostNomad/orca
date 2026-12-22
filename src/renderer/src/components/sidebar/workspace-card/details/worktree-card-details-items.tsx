@@ -119,7 +119,7 @@ export function renderWorktreeCardIndicators(
 }
 
 function canUnlink(card: WorktreeCardController): boolean {
-  if (!card.canEditWorkspaceRecord) {
+  if (card.affiliateListMode) {
     return false
   }
   if (card.canUnlinkReview) {
@@ -172,7 +172,7 @@ export function WorktreeCardReferenceDetailsHover({
   linkedItems?: boolean | 'reviews' | 'tasks'
   children: React.ReactElement<React.HTMLAttributes<HTMLElement>>
 }): React.JSX.Element {
-  const { worktree, repo, canEditWorkspaceRecord, titleRenaming, reportReferenceHoverOpen } = card
+  const { worktree, repo, affiliateListMode, titleRenaming, reportReferenceHoverOpen } = card
   const control = useWorktreeCardDetailsHoverControl()
   const { hoverOpen, closeHover, handleHoverOpenChange } = control
   React.useEffect(() => {
@@ -188,7 +188,7 @@ export function WorktreeCardReferenceDetailsHover({
     reportReferenceHoverOpen(true)
     return () => reportReferenceHoverOpen(false)
   }, [hoverOpen, reportReferenceHoverOpen])
-  const onUnlinkReview = !canEditWorkspaceRecord
+  const onUnlinkReview = affiliateListMode
     ? undefined
     : linkedItems === 'reviews'
       ? card.handleUnlinkReview
@@ -231,7 +231,7 @@ export function WorktreeCardReferenceDetailsHover({
       workspace={worktree}
       linkedItems={linkedItems}
       referenceDetails={card.referenceDetails}
-      onManageLinks={canEditWorkspaceRecord ? card.handleManageLinks : undefined}
+      onManageLinks={affiliateListMode ? undefined : card.handleManageLinks}
       issue={linkedItems === 'tasks' ? card.hoverIssue : null}
       linearIssue={linkedItems === 'tasks' ? card.hoverLinearIssue : linearIssue}
       jiraIssue={linkedItems === 'tasks' ? card.hoverJiraIssue : null}
@@ -245,7 +245,7 @@ export function WorktreeCardReferenceDetailsHover({
           }
         }
       }}
-      onEditIssue={canEditWorkspaceRecord ? card.handleEditIssue : undefined}
+      onEditIssue={affiliateListMode ? undefined : card.handleEditIssue}
       onOpenGitHubIssueInOrca={canOpenGitHubIssue ? card.handleOpenGitHubIssueInOrca : undefined}
       onOpenIssueInBrowser={canOpenGitHubIssue ? card.handleOpenIssueInBrowser : undefined}
       onOpenLinearIssueInOrca={canOpenLinear ? card.handleOpenLinearIssueInOrca : undefined}
@@ -269,12 +269,12 @@ export function WorktreeCardMetaDetailsHover({
   card: WorktreeCardController
   children: React.ReactElement
 }): React.JSX.Element {
-  const { worktree, repo, canEditWorkspaceRecord, metaIssue, metaReview, workspacePorts } = card
+  const { worktree, repo, affiliateListMode, metaIssue, metaReview, workspacePorts } = card
   return (
     <WorktreeCardDetailsHover
       workspace={worktree}
       referenceDetails={card.referenceDetails}
-      onManageLinks={canEditWorkspaceRecord ? card.handleManageLinks : undefined}
+      onManageLinks={affiliateListMode ? undefined : card.handleManageLinks}
       issue={metaIssue}
       linearIssue={card.metaLinearIssue}
       jiraIssue={card.metaJiraIssue}
@@ -293,8 +293,8 @@ export function WorktreeCardMetaDetailsHover({
         ) : null
       }
       hoverControl={card.detailsHoverControl}
-      onEditIssue={canEditWorkspaceRecord ? card.handleEditIssue : undefined}
-      onEditComment={canEditWorkspaceRecord ? card.handleEditComment : undefined}
+      onEditIssue={affiliateListMode ? undefined : card.handleEditIssue}
+      onEditComment={affiliateListMode ? undefined : card.handleEditComment}
       onOpenGitHubIssueInOrca={
         metaIssue && 'url' in metaIssue && metaIssue.url
           ? card.handleOpenGitHubIssueInOrca
@@ -306,8 +306,8 @@ export function WorktreeCardMetaDetailsHover({
       onOpenLinearIssueInOrca={card.linearIssue?.url ? card.handleOpenLinearIssueInOrca : undefined}
       onOpenReviewInOrca={repo ? card.handleOpenReviewInOrca : undefined}
       onOpenReviewInBrowser={metaReview?.url ? card.handleOpenReviewInBrowser : undefined}
-      onOpenAutomation={canEditWorkspaceRecord ? card.handleOpenAutomation : undefined}
-      onOpenAutomationRun={canEditWorkspaceRecord ? card.handleOpenAutomationRun : undefined}
+      onOpenAutomation={affiliateListMode ? undefined : card.handleOpenAutomation}
+      onOpenAutomationRun={affiliateListMode ? undefined : card.handleOpenAutomationRun}
       onUnlinkReview={canUnlink(card) ? card.handleUnlinkReview : undefined}
     >
       {children}
@@ -330,7 +330,7 @@ export function WorktreeCardIdentityHover({
   closed?: boolean
   children: React.ReactElement<React.RefAttributes<HTMLElement>>
 }): React.JSX.Element {
-  const { worktree, repo, canEditWorkspaceRecord, hoverIssue, hoverReview, workspacePorts } = card
+  const { worktree, repo, affiliateListMode, hoverIssue, hoverReview, workspacePorts } = card
   const identityRef = React.useRef<HTMLElement>(null)
   const ref = useComposedRefs(children.props.ref, identityRef)
   const hoverControl = card.detailsHoverControl
@@ -338,7 +338,7 @@ export function WorktreeCardIdentityHover({
     <WorktreeCardDetailsHover
       workspace={worktree}
       referenceDetails={card.referenceDetails}
-      onManageLinks={canEditWorkspaceRecord ? card.handleManageLinks : undefined}
+      onManageLinks={affiliateListMode ? undefined : card.handleManageLinks}
       issue={hoverIssue}
       linearIssue={card.hoverLinearIssue}
       jiraIssue={card.hoverJiraIssue}
@@ -350,7 +350,7 @@ export function WorktreeCardIdentityHover({
       autoNameFailure={card.autoNameFailure}
       branchName={branchName}
       workspaceTitle={workspaceTitle}
-      workspaceTitleRenameDisabled={card.isDeleting || !canEditWorkspaceRecord}
+      workspaceTitleRenameDisabled={card.isDeleting || affiliateListMode}
       detailsAfter={
         card.compactLine || workspacePorts.length > 0 ? (
           <>
@@ -359,7 +359,7 @@ export function WorktreeCardIdentityHover({
                 worktreeId={worktree.id}
                 executionHostId={worktree.hostId ?? 'local'}
                 runtimeOwnerEnvironmentId={worktree.runtimeOwnerEnvironmentId}
-                workspaceMenuEnabled={!card.affiliateListMode}
+                workspaceMenuEnabled={!affiliateListMode}
               />
             ) : null}
             {workspacePorts.length > 0 ? (
@@ -389,9 +389,9 @@ export function WorktreeCardIdentityHover({
           }
         }
       }}
-      onRenameWorkspaceTitle={canEditWorkspaceRecord ? card.handleRenameTitle : undefined}
-      onEditIssue={canEditWorkspaceRecord ? card.handleEditIssue : undefined}
-      onEditComment={canEditWorkspaceRecord ? card.handleEditComment : undefined}
+      onRenameWorkspaceTitle={affiliateListMode ? undefined : card.handleRenameTitle}
+      onEditIssue={affiliateListMode ? undefined : card.handleEditIssue}
+      onEditComment={affiliateListMode ? undefined : card.handleEditComment}
       onOpenGitHubIssueInOrca={
         hoverIssue && 'url' in hoverIssue && hoverIssue.url
           ? card.handleOpenGitHubIssueInOrca
@@ -405,8 +405,8 @@ export function WorktreeCardIdentityHover({
       onOpenLinearIssueInOrca={card.linearIssue?.url ? card.handleOpenLinearIssueInOrca : undefined}
       onOpenReviewInOrca={repo ? card.handleOpenReviewInOrca : undefined}
       onOpenReviewInBrowser={hoverReview?.url ? card.handleOpenReviewInBrowser : undefined}
-      onOpenAutomation={canEditWorkspaceRecord ? card.handleOpenAutomation : undefined}
-      onOpenAutomationRun={canEditWorkspaceRecord ? card.handleOpenAutomationRun : undefined}
+      onOpenAutomation={affiliateListMode ? undefined : card.handleOpenAutomation}
+      onOpenAutomationRun={affiliateListMode ? undefined : card.handleOpenAutomationRun}
       onUnlinkReview={canUnlink(card) ? card.handleUnlinkReview : undefined}
     >
       {React.cloneElement(children, { ref })}

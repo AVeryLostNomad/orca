@@ -196,12 +196,7 @@ export function buildWorkspaceSessionPatch(
   if (stagedVisibilityChanged || changed.has('activeBrowserTabIdByWorktree')) {
     patch.activeBrowserTabIdByWorktree = snapshot.activeBrowserTabIdByWorktree
   }
-  for (const field of [
-    'codeServerTabsByWorktree',
-    'activeCodeServerTabIdByWorktree',
-    'dataStudioTabsByWorktree',
-    'activeDataStudioTabIdByWorktree'
-  ] as const) {
+  for (const field of ['codeServerTabsByWorktree', 'activeCodeServerTabIdByWorktree'] as const) {
     if (changed.has(field)) {
       Object.assign(patch, { [field]: snapshot[field] })
     }

@@ -149,14 +149,14 @@ it('keeps focus on the rail when closing the list turns More back into Customize
 })
 
 it('does not keep a focus sample from a list toggle off Workspaces', async () => {
-  // On a rail page the list column is hidden, so Mod+B flips the saved list state but moves nothing on the rail.
-  act(() => useAppStore.setState({ activeView: 'tasks' }))
-  const railOnPage = (): React.JSX.Element => (
+  // On Settings the list column is hidden, so Mod+B flips the saved list state but moves nothing on the rail.
+  act(() => useAppStore.setState({ activeView: 'settings' }))
+  const railOnSettings = (): React.JSX.Element => (
     <TooltipProvider>
       <AppRail listVisible={false} />
     </TooltipProvider>
   )
-  const { rerender } = render(railOnPage())
+  const { rerender } = render(railOnSettings())
   const itemsBefore = railItemCount()
   act(() => item('tasks')?.focus())
   act(() => useAppStore.setState({ sidebarOpen: false }))
@@ -171,7 +171,7 @@ it('does not keep a focus sample from a list toggle off Workspaces', async () =>
     }
   })
   rail.capacity = 3
-  rerender(railOnPage())
+  rerender(railOnSettings())
   await settle()
   expect(item('more')).not.toBeNull()
   expect(document.activeElement).toBe(document.body)

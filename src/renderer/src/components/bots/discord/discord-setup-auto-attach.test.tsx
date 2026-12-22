@@ -219,11 +219,11 @@ function setupRuntime(initialGuilds: ConnectorDiscordGuild[], bots: Bot[]) {
 }
 
 function SettingsHost({ bots }: { bots: Bot[] }) {
-  const settingsOpen = useAppStore((state) => state.settingsOpen)
+  const activeView = useAppStore((state) => state.activeView)
   return (
     <ConfirmationDialogProvider>
       <TooltipProvider>
-        {settingsOpen && (
+        {activeView === 'settings' && (
           <div>
             {bots.map((bot) => (
               <OpenDiscordButton key={bot.id} bot={bot} />
@@ -269,7 +269,7 @@ beforeEach(async () => {
   useAppStore.setState(
     {
       ...useAppStore.getInitialState(),
-      settingsOpen: true,
+      activeView: 'settings',
       settings: { ...getDefaultSettings('/home/fixture'), floatingTerminalEnabled: false }
     },
     true
@@ -339,7 +339,7 @@ describe('Discord setup auto-attach paths', () => {
     const workspaceId = folderWorkspaceKey(cedar.folderWorkspaceId)
     publishBots([cedar], undefined, LOCAL_EXECUTION_HOST_ID)
     useAppStore.setState({
-      settingsOpen: true,
+      activeView: 'settings',
       folderWorkspaces: [
         makeFolderWorkspace({
           id: cedar.folderWorkspaceId,

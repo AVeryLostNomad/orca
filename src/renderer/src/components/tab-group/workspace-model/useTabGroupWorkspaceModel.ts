@@ -14,12 +14,10 @@ import { useTabGroupActivationCommands } from './useTabGroupActivationCommands'
 import { useTabGroupCreationCommands } from './useTabGroupCreationCommands'
 import { appStoreActions } from '@/store/actions'
 import type { CodeServerTab } from '../../../../../shared/code-server-types'
-import type { DataStudioTab } from '../../../../../shared/data-studio-types'
 
 const EMPTY_GROUPS: readonly TabGroup[] = []
 const EMPTY_BROWSER_TABS: readonly BrowserWorkspace[] = []
 const EMPTY_CODE_SERVER_TABS: readonly CodeServerTab[] = []
-const EMPTY_DATA_STUDIO_TABS: readonly DataStudioTab[] = []
 const EMPTY_TERMINAL_TABS: readonly TerminalTab[] = []
 
 export function useTabGroupWorkspaceModel({
@@ -43,7 +41,6 @@ export function useTabGroupWorkspaceModel({
       terminalTabs: state.tabsByWorktree[worktreeId] ?? EMPTY_TERMINAL_TABS,
       browserTabs: state.browserTabsByWorktree[worktreeId] ?? EMPTY_BROWSER_TABS,
       codeServerTabs: state.codeServerTabsByWorktree[worktreeId] ?? EMPTY_CODE_SERVER_TABS,
-      dataStudioTabs: state.dataStudioTabsByWorktree[worktreeId] ?? EMPTY_DATA_STUDIO_TABS,
       expandedPaneByTabId: selectExpandedPaneByTabId(state),
       terminalLayoutsByTabId: selectTerminalLayoutsByTabId(state),
       generatedTabTitlesEnabled: state.settings?.tabAutoGenerateTitle === true,
@@ -65,7 +62,6 @@ export function useTabGroupWorkspaceModel({
     terminalTabs,
     browserItems,
     codeServerItems,
-    dataStudioItems,
     agentSessionItems,
     tabBarOrder
   } = useTabGroupItemProjections({ groupId, worktreeId, worktreeState })
@@ -86,7 +82,6 @@ export function useTabGroupWorkspaceModel({
     activateEditor,
     activateBrowser,
     activateCodeServer,
-    activateDataStudio,
     activateAgentSession
   } = useTabGroupActivationCommands({ groupId, worktreeId, groupTabs, worktreeState })
 
@@ -97,7 +92,6 @@ export function useTabGroupWorkspaceModel({
     activeTab,
     browserItems,
     codeServerItems,
-    dataStudioItems,
     editorItems,
     agentSessionItems,
     terminalTabs,
@@ -111,7 +105,6 @@ export function useTabGroupWorkspaceModel({
       activateAgentSession,
       activateBrowser,
       activateCodeServer,
-      activateDataStudio,
       activateEditor,
       activateTerminal,
       closeAllEditorTabsInGroup,

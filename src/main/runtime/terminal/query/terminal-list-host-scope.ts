@@ -5,8 +5,6 @@ import {
   parseExecutionHostId,
   toSshExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
-import type { FolderWorkspace } from '../../../../shared/folder-workspaces/folder-workspace-types'
-import { findProjectGroupWorkspaceFolder } from '../../../../shared/project-group-workspace'
 import type { RuntimeTerminalSummary } from '../../../../shared/terminal/runtime/runtime-terminal-contracts'
 import type { ResolvedWorktree } from '../../workspaces/catalog/runtime-worktree-path-identity'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../shared/workspace/identity/floating-workspace-id'
@@ -14,17 +12,6 @@ import { RuntimeFederationOperations } from '../../orchestration/federation/runt
 
 export abstract class TerminalListHostScope extends RuntimeFederationOperations {
   protected abstract tryGetExecutionHostIdForWorktree(worktreeId: string): ExecutionHostId | null
-  /** Includes derived Group Wide workspaces, unlike the store's folder list. */
-  private findFolderWorkspaceById(folderWorkspaceId: string): FolderWorkspace | null {
-    return (
-      this.store?.getFolderWorkspaces?.().find((entry) => entry.id === folderWorkspaceId) ??
-      findProjectGroupWorkspaceFolder(
-        folderWorkspaceId,
-        this.store?.getProjectGroups?.() ?? [],
-        this.store?.getRepos() ?? []
-      )
-    )
-  }
 
   protected listKnownExecutionHostIds(
     additionalHostIds: Iterable<ExecutionHostId> = [],
@@ -103,7 +90,9 @@ export abstract class TerminalListHostScope extends RuntimeFederationOperations 
     }
     if (targetWorktreeId?.startsWith('folder:')) {
       const folderId = targetWorktreeId.slice('folder:'.length)
-      const folder = this.findFolderWorkspaceById(folderId)
+      const folder = this.store
+        ?.getFolderWorkspaces?.()
+        .find((candidate) => candidate.id === folderId)
       if (
         folder?.executionHostId &&
         parseExecutionHostId(folder.executionHostId)?.kind === 'runtime' &&

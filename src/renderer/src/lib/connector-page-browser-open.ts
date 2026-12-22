@@ -1,5 +1,4 @@
 import { revealFloatingWorkspacePanel } from '@/components/floating-terminal/workspace/floating-workspace-panel-reveal'
-import { requestSettingsModalClose } from '@/components/settings/settings-modal-close'
 import { useAppStore } from '@/store'
 import { parseRoutableExecutionHostId } from '../../../shared/execution-host/execution-host'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../shared/workspace/identity/floating-workspace-id'
@@ -229,13 +228,6 @@ export async function openConnectorPageIn(
   }
   if (!bot) {
     return false
-  }
-  if (useAppStore.getState().settingsOpen) {
-    // The Settings modal covers every Orca browser. Told first: closing it unmounts the asking surface.
-    onBeforeWorkspaceReveal?.()
-    if (!(await requestSettingsModalClose()) || signal.aborted) {
-      return false
-    }
   }
   try {
     if (destination === 'paired') {

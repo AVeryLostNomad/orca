@@ -36,7 +36,7 @@ export function LanguagePackDiscoveryController({
   const settings = useAppStoreKey('settings')
   const persistedUIReady = useAppStoreKey('persistedUIReady')
   const activeModal = useAppStoreKey('activeModal')
-  const settingsOpen = useAppStoreKey('settingsOpen')
+  const activeView = useAppStoreKey('activeView')
   const detection = useLanguageReadiness((state) => state.detection)
   const cardsVisible = useNotificationCardStackOccupied()
   const surfaceBlocked = useLanguageSuggestionSurfaceBlocked()
@@ -79,7 +79,7 @@ export function LanguagePackDiscoveryController({
     cardsVisible ||
     anotherToast ||
     activeModal !== 'none' ||
-    settingsOpen ||
+    activeView === 'settings' ||
     onboardingVisible
 
   useEffect(() => {
@@ -93,7 +93,7 @@ export function LanguagePackDiscoveryController({
         current.settings?.languagePackSuggestionShown ||
         current.settings?.uiLanguage !== 'system' ||
         current.activeModal !== 'none' ||
-        current.settingsOpen ||
+        current.activeView === 'settings' ||
         isLanguageSuggestionSurfaceBlocked() ||
         isNotificationCardStackOccupied() ||
         toast.getToasts().some((entry) => entry.id !== SUGGESTION_ID)

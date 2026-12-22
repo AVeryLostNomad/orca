@@ -91,7 +91,6 @@ import { registerWindowsPathAccessEnvironments } from '@/lib/files/os-open/windo
 import { STORE_OBSERVER_INSTALLERS } from './store-observer-installers'
 import { createAppThemeTerminalThemeSlice } from './slices/app-theme-terminal-theme'
 import { createCodeServerSlice } from './slices/code-server'
-import { createDataStudioSlice } from './slices/data-studio'
 
 // Dev-only churn probe cannot be armed in shipped builds; avoid its per-write wrapper. Cascade probe stays enabled for field crash telemetry.
 const withDevelopmentStoreProbes = (createState: StateCreator<AppState, [], []>) =>
@@ -142,7 +141,6 @@ export const useAppStore = createChunkedStore<AppState>()(
             ...createBrowserSlice(...a),
             ...createAppThemeTerminalThemeSlice(...a),
             ...createCodeServerSlice(...a),
-            ...createDataStudioSlice(...a),
             ...createRateLimitSlice(...a),
             ...createSshSlice(...a),
             ...createRuntimeEnvironmentSshSlice(...a),

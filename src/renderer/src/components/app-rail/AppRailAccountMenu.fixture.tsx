@@ -160,14 +160,13 @@ const SettingsPage = React.lazy(() => import('../settings/Settings'))
 /** The rail next to the page area, mounting the real Settings page the way the app shell does. */
 function RailWithPage(): React.JSX.Element {
   const activeView = useAppStoreKey('activeView')
-  const settingsOpen = useAppStoreKey('settingsOpen')
   return (
     <div className="flex" style={{ height: 640 }}>
       <div className="flex w-10 shrink-0 flex-col">
         <AppRail listVisible />
       </div>
       <div data-fixture-active-view={activeView} className="flex min-w-0 flex-1 flex-col">
-        {settingsOpen ? (
+        {activeView === 'settings' ? (
           // The app shell provides the confirmation dialog Settings uses for unsaved changes.
           <ConfirmationDialogProvider>
             <React.Suspense fallback={null}>

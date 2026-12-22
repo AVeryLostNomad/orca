@@ -61,7 +61,6 @@ import { createTeammateViewSlice } from '../slices/teammate-view/teammate-view-s
 import '@/i18n/i18n'
 import { createAppThemeTerminalThemeSlice } from '../slices/app-theme-terminal-theme'
 import { createCodeServerSlice } from '../slices/code-server'
-import { createDataStudioSlice } from '../slices/data-studio'
 import { withAgentConversationRetention } from '../slices/agent-status/conversation/agent-conversation-retention'
 import { TEST_REPO } from '../repos/repo.test-fixture'
 import { resetProviderRuntimeSessionGenerationForTests } from '@/runtime/hosts/observations/provider-runtime-context'
@@ -101,7 +100,6 @@ export function createTestStore(
       ...createBrowserSlice(...a),
       ...createAppThemeTerminalThemeSlice(...a),
       ...createCodeServerSlice(...a),
-      ...createDataStudioSlice(...a),
       ...createRateLimitSlice(...a),
       ...createSshSlice(...a),
       ...createRuntimeEnvironmentSshSlice(...a),

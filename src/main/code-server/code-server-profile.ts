@@ -13,20 +13,17 @@ import {
 } from './code-server-paths'
 import { buildCodeServerArgs } from './code-server-launch-args'
 
-// Everything instance-specific about a workbench server process. The shared
-// editor (coder/code-server) and each per-repo Data Studio server (Azure Data
-// Studio's web server, built from Microsoft's source) run through the same
-// CodeServerManager lifecycle; only the profile differs.
+// Everything instance-specific about the embedded editor server process
+// (coder/code-server) that the CodeServerManager lifecycle drives.
 export type CodeServerProfile = {
-  key: string // 'editor' | `datastudio:${repoIdHash}`
+  key: string
   userDataDir: string
   extensionsDir: string
   pidFilePath: string
   // Install location this server runs from. On Windows, orphan reaping only
   // tree-kills a pidfile process whose command line references this root.
   installRoot: string
-  // Editor: fresh ephemeral port each start. Data Studio: stable per-repo port,
-  // because the workbench's client-side storage is keyed to the http origin.
+  // Fresh ephemeral port each start.
   allocatePort(): Promise<number>
   // Null when the server binary/entry is missing → status 'not-installed' and
   // ensureInstalled runs before the first start.
@@ -44,8 +41,7 @@ export type CodeServerProfile = {
     port: number,
     platform: NodeJS.Platform
   ): { command: string; args: string[]; env?: Record<string, string> }
-  // HTTP path polled for readiness. coder/code-server exposes /healthz; the
-  // upstream VS Code / ADS server has no health endpoint, so '/' is used there.
+  // HTTP path polled for readiness (coder/code-server exposes /healthz).
   readinessProbePath: string
   // Publishes the child pid so the memory collector can attribute the subtree.
   onPidChanged(pid: number | null): void

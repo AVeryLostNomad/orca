@@ -90,11 +90,15 @@ export const selectCurrentRailDestination = (s: AppState): AppRailDestinationId 
   isRailDestinationId(s.activeView) ? s.activeView : null
 
 /**
- * Open a rail destination. From Settings this runs only after its discard check approves, and Settings closes first.
- * An already-current destination is left as it is: re-opening would reset its page state.
+ * Open a rail destination. From Settings this runs only after its discard check approves, and Settings closes first so
+ * the destination's own Close returns to the view before Settings rather than into Settings. An already-current
+ * destination is left as it is: re-opening would reset its page state.
  */
 export function activateRailDestination(id: AppRailDestinationId): void {
   navigateFromRail(() => {
+    if (useAppStore.getState().activeView === 'settings') {
+      useAppStore.getState().closeSettingsPage()
+    }
     const state = useAppStore.getState()
     if (state.activeView === id) {
       return

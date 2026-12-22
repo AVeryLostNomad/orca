@@ -32,8 +32,6 @@ export const SESSION_FIELD_OWNERS = {
   // Fork tab kinds the layout model does not own yet; carried verbatim.
   codeServerTabsByWorktree: 'carried',
   activeCodeServerTabIdByWorktree: 'carried',
-  dataStudioTabsByWorktree: 'carried',
-  activeDataStudioTabIdByWorktree: 'carried',
   clientHostedBrowserPagesByWorktree: 'layout',
   clientHostedBrowserCloseIntentsByEnvironment: 'carried',
   pairedTerminalTabCloseIntentsByEnvironment: 'carried',
