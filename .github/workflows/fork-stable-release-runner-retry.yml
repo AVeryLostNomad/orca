@@ -1,0 +1,62 @@
+name: Fork Stable Release runner retry
+
+# GitHub's hosted macOS arm64 pool intermittently never hands a job a machine: the job is
+# cancelled after 15 minutes with zero steps ("The job was not acquired by Runner of type hosted
+# even after multiple attempts", actions/runner-images#15291). The release needs native arm64 for
+# the orcad persistence slot and build-mac, so rerun only those unacquired jobs; any real failure
+# stops the loop. The loop lives in one job because reruns made with GITHUB_TOKEN do not raise
+# further workflow_run events.
+
+on:
+  workflow_run:
+    workflows: [Fork Stable Release]
+    types: [completed]
+
+permissions:
+  actions: write
+
+concurrency:
+  group: fork-stable-release-runner-retry-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  rerun-unacquired:
+    if: github.repository == 'AVeryLostNomad/orca' && github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      MAX_RERUNS: 12
+    steps:
+      - name: Rerun jobs that never got a runner
+        run: |
+          set -euo pipefail
+          classify() {
+            gh api --paginate "repos/$GH_REPO/actions/runs/$RUN_ID/jobs?filter=latest&per_page=100" \
+              --jq '.jobs[] | if .conclusion == "cancelled" and (.steps | length) == 0 then "unacquired"
+                elif .conclusion == "failure" or .conclusion == "timed_out" or .conclusion == "cancelled" then "failed"
+                else empty end'
+          }
+          for attempt in $(seq 0 "$MAX_RERUNS"); do
+            kinds="$(classify)"
+            failed="$(grep -c '^failed$' <<<"$kinds" || true)"
+            unacquired="$(grep -c '^unacquired$' <<<"$kinds" || true)"
+            echo "Attempt $attempt: $unacquired unacquired, $failed failed job(s)."
+            if [ "$failed" -gt 0 ]; then
+              echo "::error::Run $RUN_ID has real job failures; not retrying."
+              exit 1
+            fi
+            if [ "$unacquired" -eq 0 ]; then
+              echo "Run $RUN_ID has nothing left to retry."
+              exit 0
+            fi
+            if [ "$attempt" -eq "$MAX_RERUNS" ]; then
+              echo "::error::Run $RUN_ID still had unacquired jobs after $MAX_RERUNS reruns."
+              exit 1
+            fi
+            gh run rerun "$RUN_ID" --failed
+            sleep 30
+            gh run watch "$RUN_ID" --interval 60 >/dev/null || true
+          done
