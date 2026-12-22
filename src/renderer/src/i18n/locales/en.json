@@ -9894,8 +9894,7 @@
           "copyAutoNameError": "Auto-Name Error",
           "mergeInto": "Merge into…",
           "rebaseOnto": "Rebase onto…",
-          "removePrototype": "Remove Prototype",
-          "3350101edb": "Copy Path"
+          "removePrototype": "Remove Prototype"
         },
         "WorktreeList": {
           "7a8b9c0d1e": "Update required",
