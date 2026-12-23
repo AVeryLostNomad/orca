@@ -21,6 +21,8 @@ const GENERATION_MARKER = '.generating'
 const READY_MARKER = '.ready'
 const MANIFEST_FILE = 'manifest.json'
 const GENERATION_TIMEOUT_MS = 120_000
+// Rosetta translates the freshly signed app on first launch, which takes about 2 minutes on CI arm64 runners.
+const ROSETTA_GENERATION_TIMEOUT_MS = 600_000
 const KILL_ESCALATION_MS = 5_000
 const WIN_UNLOCK_TIMEOUT_MS = 15_000
 const MAX_OUTPUT_CHARS = 32_768
@@ -395,7 +397,7 @@ async function generateNodeCompileCache({
   arch,
   productFilename,
   executableName,
-  timeoutMs = GENERATION_TIMEOUT_MS,
+  timeoutMs: requestedTimeoutMs,
   killEscalationMs = KILL_ESCALATION_MS
 }) {
   const cacheDir = join(resourcesDir, COMPILE_CACHE_DIRNAME)
@@ -407,6 +409,9 @@ async function generateNodeCompileCache({
     )
     return { skipped: true }
   }
+  const timeoutMs =
+    requestedTimeoutMs ??
+    (prefix.length > 0 ? ROSETTA_GENERATION_TIMEOUT_MS : GENERATION_TIMEOUT_MS)
 
   const executablePath = resolvePackagedExecutablePath({
     appOutDir,
