@@ -126,6 +126,11 @@ export class Store {
     } else {
       throw new Error('Store requires an authority or a frozen serialized import')
     }
+    // `loaded` can be the live state object, which load repairs edit in place.
+    const loadedSessions = {
+      workspaceSession: loaded.workspaceSession,
+      workspaceSessionsByHostId: loaded.workspaceSessionsByHostId
+    }
     const normalized = normalizePersistedPaneIdentityState(
       nameEmptyPersistedTerminalLayoutRoots(loaded),
       {
@@ -154,8 +159,8 @@ export class Store {
     // Live startup copies the profile aside first (ensureProfileStatePreMigrationBackup).
     if (!options.skipLayoutOwnerLoadRepairs) {
       dropInvalidWorkspaceLayoutsAtLoad(this, this.state)
-      this.state = repairPersistedTabTerminalPanes(this.state)
-      this.runtime.state = this.state
+      // In place: domain operations already hold this object, and a replacement would leave them on stale repos.
+      Object.assign(this.state, repairPersistedTabTerminalPanes(this.state))
     }
     // Imported snapshots cannot own the live hook server or write their source file.
     if (!imported) {
@@ -182,7 +187,7 @@ export class Store {
       }
       initializeLoadedDurableSessionDomains(
         this.runtime,
-        loaded,
+        loadedSessions,
         this.state,
         profileDocumentExisted
       )
