@@ -1,4 +1,4 @@
-import { mkdir, readdir, realpath } from 'node:fs/promises'
+import { mkdir, readdir, readFile, realpath } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { Store } from '../persistence/loading-store/store'
@@ -8,8 +8,12 @@ import {
   isPathInsideOrEqual,
   normalizeRuntimePathForComparison
 } from '../../shared/file-access/cross-platform-path'
+import { writeFileAtomically } from '../filesystem/atomic-file-publication'
 
 const PROTOTYPE_DIR_PREFIX = 'prototype-'
+const PROTOTYPE_DIR_PATTERN = /^prototype-(\d{1,9})$/i
+// Why: kept beside the folders so every Orca profile sharing this root shares one count.
+const LAST_NUMBER_FILE = '.last-prototype-number'
 
 export function getPrototypesRoot(): string {
   return join(homedir(), 'orca', 'prototypes')
@@ -50,17 +54,32 @@ export function findLocalPrototypeRepo(store: Store, repoId: string): Repo | nul
   )
 }
 
-/** Creates the root and returns the first free `prototype-N` slot. */
+async function readLastPrototypeNumber(root: string): Promise<number> {
+  try {
+    const value = Number((await readFile(join(root, LAST_NUMBER_FILE), 'utf8')).trim())
+    return Number.isSafeInteger(value) && value > 0 ? value : 0
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return 0
+    }
+    throw error
+  }
+}
+
+/** Creates the root and claims the next `prototype-N`; numbers are never reused, even after deletion. */
 export async function allocatePrototypeSlot(
   store: Store
 ): Promise<{ path: string; displayName: string }> {
   const root = getPrototypesRoot()
   await mkdir(root, { recursive: true })
-  const taken = new Set((await readdir(root)).map((entry) => entry.toLowerCase()))
-  for (let index = 1; ; index++) {
-    const dirName = `${PROTOTYPE_DIR_PREFIX}${index}`
-    const path = join(root, dirName)
-    if (!taken.has(dirName) && !isRegisteredRepoPath(store, path)) {
+  let last = await readLastPrototypeNumber(root)
+  for (const entry of await readdir(root)) {
+    last = Math.max(last, Number(PROTOTYPE_DIR_PATTERN.exec(entry)?.[1] ?? 0))
+  }
+  for (let index = last + 1; ; index++) {
+    const path = join(root, `${PROTOTYPE_DIR_PREFIX}${index}`)
+    if (!isRegisteredRepoPath(store, path)) {
+      writeFileAtomically(join(root, LAST_NUMBER_FILE), `${index}\n`)
       return { path, displayName: `Prototype ${index}` }
     }
   }

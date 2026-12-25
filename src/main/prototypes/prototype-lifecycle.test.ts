@@ -114,6 +114,18 @@ describe('prototype lifecycle (live Git)', () => {
     expect(git(first.path, ['log', '--format=%s'])).toBe('Initial commit')
   })
 
+  it('never reuses the number of a deleted prototype', async () => {
+    const store = createStore()
+    await createRegisteredPrototype(store)
+    const second = await createRegisteredPrototype(store)
+    unregister(store, second.id)
+    await expect(deletePrototypeFiles(store, second.path)).resolves.toEqual({ warnings: [] })
+
+    const third = await createRegisteredPrototype(store)
+    expect(path.basename(third.path)).toBe('prototype-3')
+    expect(third.displayName).toBe('Prototype 3')
+  })
+
   it('rejects promotion targets inside the prototypes root or onto non-empty folders', async () => {
     const store = createStore()
     const prototype = await createRegisteredPrototype(store)
