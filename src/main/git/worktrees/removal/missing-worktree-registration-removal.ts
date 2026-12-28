@@ -225,6 +225,31 @@ export class MissingCheckoutReappearedError extends Error {
   }
 }
 
+/** Unregisters a worktree being deleted whose folder a program that cannot be ended still holds. */
+export async function removeHeldWorktreeRegistration(
+  repoPath: string,
+  worktreePath: string,
+  options: GitWorktreeExecOptions = {}
+): Promise<void> {
+  const { adminDir, adminOptions } = await resolveLinkedWorktreeAdminDir(
+    repoPath,
+    worktreePath,
+    options
+  )
+  if (adminDir) {
+    await stageAndDisposeLinkedWorktreeAdminDir({
+      repoPath,
+      worktreePath,
+      adminDir,
+      adminOptions,
+      options,
+      force: true,
+      verifyBeforeStage: async () => {}
+    })
+  }
+  await verifyRegistrationRemovedFromGit(repoPath, worktreePath, options)
+}
+
 /** Unregisters one missing worktree by removing only its admin directory, never touching files at worktreePath. */
 export async function removeMissingWorktreeRegistration(
   repoPath: string,

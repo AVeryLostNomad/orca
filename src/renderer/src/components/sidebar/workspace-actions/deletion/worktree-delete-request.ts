@@ -29,9 +29,14 @@ export type WorktreeDeleteWithToastOptions = {
   confirmedDiscards?: ConfirmedUnsavedDiscards
   /** Throws when the confirmed workspace is gone; runs before every destructive send. */
   assertBeforeDispatch?: () => void
-  /** Explicit user intent (e.g. merge-then-close) lets running terminals not block removal; dirty files still do. */
-  allowUnverifiedPtyStop?: boolean
 }
+
+/** What a delete the user explicitly chose waives, so that nothing but a missing host can refuse it. */
+export const CHOSEN_FORCE_DELETE_WAIVERS = {
+  allowUnverifiedPtyStop: true,
+  allowFailedArchiveHook: true,
+  forceDeleteBranch: true
+} as const
 
 export function toWorktreeDeleteIdentities(
   worktrees: readonly Pick<Worktree, 'id' | 'instanceId' | 'hostId'>[]

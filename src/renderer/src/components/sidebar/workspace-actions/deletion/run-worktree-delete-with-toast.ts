@@ -8,7 +8,10 @@ import {
   resolveWorktreeOperationRouteForHost
 } from '@/lib/workspace/ownership/worktree-operation-route'
 import type { WorktreeRemovalTarget } from '../../../../../../shared/worktree/removal/removal'
-import type { WorktreeDeleteWithToastOptions } from './worktree-delete-request'
+import {
+  CHOSEN_FORCE_DELETE_WAIVERS,
+  type WorktreeDeleteWithToastOptions
+} from './worktree-delete-request'
 import { getDeleteStateForWorktreeHost } from './worktree-delete-state-host-match'
 import { blockRemovalForUnsavedFiles } from './removal-unsaved-files'
 import { getWorktreeOnHostFromState } from '@/store/workspaces/selection/worktree-on-host-selector'
@@ -41,11 +44,12 @@ export function runWorktreeDeleteWithToast(
   const removeWorktree = useAppStore.getState().removeWorktree
 
   const removeOptions = {
+    // Running programs never block a delete the user chose; without force, unsaved Git work still does.
+    ...(options.force === true ? CHOSEN_FORCE_DELETE_WAIVERS : { allowUnverifiedPtyStop: true }),
     ...(options.suppressPreservedBranchToast ? { suppressPreservedBranchToast: true } : {}),
     ...(options.snapshotPruneBatchId ? { snapshotPruneBatchId: options.snapshotPruneBatchId } : {}),
     ...(options.confirmedDiscards ? { confirmedDiscards: options.confirmedDiscards } : {}),
-    ...(options.assertBeforeDispatch ? { assertBeforeDispatch: options.assertBeforeDispatch } : {}),
-    ...(options.allowUnverifiedPtyStop ? { allowUnverifiedPtyStop: true } : {})
+    ...(options.assertBeforeDispatch ? { assertBeforeDispatch: options.assertBeforeDispatch } : {})
   }
   const openOfflineForget = (distro: string | undefined): void => {
     const current = useAppStore.getState()
@@ -97,11 +101,9 @@ export function runWorktreeDeleteWithToast(
           // Waive archive-hook failure only after explicit refusal review; force alone does not imply consent.
           onDeleteAnyway: () =>
             retryFromToast({ force: options.force === true, allowFailedArchiveHook: true }),
-          // The explicit Force Delete retry may waive an unverified PTY-stop proof.
           onForceDelete: () =>
             retryFromToast({
               force: true,
-              allowUnverifiedPtyStop: true,
               failedTitle: translate(
                 'auto.components.sidebar.delete.worktree.flow.4f3876c0f5',
                 'Force delete failed'
@@ -139,7 +141,6 @@ export function runWorktreeDeleteWithToast(
                 onClick: () =>
                   retryFromToast({
                     force: true,
-                    allowUnverifiedPtyStop: true,
                     failedTitle: translate(
                       'auto.components.sidebar.delete.worktree.flow.4f3876c0f5',
                       'Force delete failed'
@@ -170,7 +171,6 @@ export function runWorktreeDeleteWithToast(
   // Recapture focus and report completion for caller bookkeeping regardless of the waiver chosen.
   const retryFromToast = (retry: {
     force: boolean
-    allowUnverifiedPtyStop?: boolean
     allowFailedArchiveHook?: boolean
     failedTitle?: string
     withViewAction?: boolean
@@ -207,7 +207,7 @@ export function runWorktreeDeleteWithToast(
       return
     }
     const retryRemoval = useAppStore.getState().removeWorktree(target, retry.force, {
-      ...(retry.allowUnverifiedPtyStop ? { allowUnverifiedPtyStop: true } : {}),
+      ...(retry.force ? CHOSEN_FORCE_DELETE_WAIVERS : { allowUnverifiedPtyStop: true }),
       ...(retry.allowFailedArchiveHook ? { allowFailedArchiveHook: true } : {}),
       ...(options.assertBeforeDispatch
         ? { assertBeforeDispatch: options.assertBeforeDispatch }
@@ -229,11 +229,7 @@ export function runWorktreeDeleteWithToast(
       .catch((err: unknown) => failed(err instanceof Error ? err.message : String(err)))
   }
 
-  const removal =
-    Object.keys(removeOptions).length > 0
-      ? removeWorktree(target, options.force === true, removeOptions)
-      : removeWorktree(target, options.force === true)
-  return removal
+  return removeWorktree(target, options.force === true, removeOptions)
     .then((result) => {
       if (result.ok) {
         if (result.replacementCheckoutAtPath) {

@@ -29458,6 +29458,8 @@
     "detachedCommitsWorkspaceTitle": "Espace de travail supprimé, commits enregistrés",
     "detachedCommitsWorktreeTitle": "Worktree supprimé, commits enregistrés",
     "detachedCommitsDescription": "Ses commits non poussés se trouvent sur cette nouvelle branche.",
+    "leftoverFolderTitle": "Espace de travail supprimé, mais son dossier est toujours présent",
+    "leftoverFolderDescription": "Un programme qu’Orca n’a pas pu fermer utilise {{path}}. Fermez-le, puis supprimez le dossier.",
     "detachedCommitsNotSavedTitle": "Espace de travail supprimé, mais ses commits n’ont pas été enregistrés",
     "detachedCommitsNotSavedDescription": "Orca n’a pas pu conserver ses commits non poussés sur une branche. Récupérez-les avec : {{command}}",
     "copyCommitId": "Copier l’ID du commit"

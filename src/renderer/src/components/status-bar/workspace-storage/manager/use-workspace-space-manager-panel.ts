@@ -11,7 +11,10 @@ import { getWorktreeOnHostFromState } from '../../../../store/workspaces/selecti
 import { runWorktreeBatchDelete } from '../../../sidebar/workspace-actions/deletion/delete-worktree-flow'
 import { dismissDeleteWorktreeFailureToast } from '../../../sidebar/workspace-actions/deletion/delete-worktree-failure-toast'
 import { showWorkspaceListChangedToast } from '../../../sidebar/worktree-list/listing/stale-workspace-list-toast'
-import { toWorktreeDeleteIdentities } from '../../../sidebar/workspace-actions/deletion/worktree-delete-request'
+import {
+  CHOSEN_FORCE_DELETE_WAIVERS,
+  toWorktreeDeleteIdentities
+} from '../../../sidebar/workspace-actions/deletion/worktree-delete-request'
 import { translate } from '@/i18n/i18n'
 import type { WorkspaceSpaceSortKey } from './workspace-space-presentation'
 import { useWorkspaceSpaceManagerBindings } from './use-workspace-space-manager-bindings'
@@ -210,11 +213,10 @@ export function useWorkspaceSpaceManagerPanel() {
       ) {
         return
       }
-      // Why (#11960): explicit force recovery, so it may also waive PTY-stop proof.
       void removeWorktree(
         { id: worktree.worktreeId, executionHostId: worktree.executionHostId ?? null },
         true,
-        { allowUnverifiedPtyStop: true }
+        CHOSEN_FORCE_DELETE_WAIVERS
       )
         .then((result) => {
           if (!result.ok) {

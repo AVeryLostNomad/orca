@@ -288,4 +288,4 @@ export type RuntimeLocalWorktreeRemovalFinishArgs = Pick<
   | 'closeWatchers'
   | 'preserveBranchHead'
   | 'finishRemoval'
-> & { target: { id: string } }
+> & { target: { id: string }; allowUnverifiedPtyStop?: boolean }

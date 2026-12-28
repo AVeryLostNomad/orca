@@ -12,7 +12,11 @@ export type WindowsSecurityAddon = typeof WindowsSecurityModule
 /** Raw staged `.node` binaries omit `index.js`'s `hasNativeExport` wrapper, and stale builds may lack newer exports. */
 export type RawWindowsSecurityBinding = Omit<
   WindowsSecurityAddon,
-  'hasNativeExport' | 'compareAndWriteGenericCredential' | 'dpapiUnprotectData' | 'dpapiProtectData'
+  | 'hasNativeExport'
+  | 'compareAndWriteGenericCredential'
+  | 'dpapiUnprotectData'
+  | 'dpapiProtectData'
+  | 'findPathHoldersAsync'
 > &
   Partial<
     Pick<
@@ -21,6 +25,7 @@ export type RawWindowsSecurityBinding = Omit<
       | 'compareAndWriteGenericCredential'
       | 'dpapiUnprotectData'
       | 'dpapiProtectData'
+      | 'findPathHoldersAsync'
     >
   >
 
@@ -213,6 +218,17 @@ function prepare(raw: RawWindowsSecurityBinding): WindowsSecurity {
       isolatedSpawnBreaksAwayFromJob: () => raw.isolatedSpawnBreaksAwayFromJob(),
       tcpClientOwnerAsync: (clientHost, clientPort, serverHost, serverPort) =>
         raw.tcpClientOwnerAsync(clientHost, clientPort, serverHost, serverPort),
+      findPathHoldersAsync: async (path) => {
+        if (
+          typeof raw.findPathHoldersAsync !== 'function' ||
+          raw.hasNativeExport?.('findPathHoldersAsync') === false
+        ) {
+          throw new Error(
+            'findPathHoldersAsync is unavailable in windows-security; rebuild the addon'
+          )
+        }
+        return raw.findPathHoldersAsync(toNamespacedPath(path))
+      },
       // hasNativeExport catches a stale PACKAGE binary too: index.js always defines the forwarder,
       // so a plain typeof check would pass and the native call would throw a bare TypeError instead.
       dpapiUnprotectData: (blob) => {

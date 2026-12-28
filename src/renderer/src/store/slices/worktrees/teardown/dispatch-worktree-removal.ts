@@ -1,4 +1,3 @@
-import { showNestedWorktreePreservedBranchesToast } from '@/components/sidebar/workspace-actions/deletion/nested-worktree-preserved-branches-toast'
 import {
   parseExecutionHostId,
   type ExecutionHostId
@@ -9,6 +8,7 @@ import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtim
 import { toRuntimeWorktreeSelector } from '../../../../runtime/rpc/targets/runtime-worktree-selector'
 import type { RemoveWorktreeOptions } from './worktree-removal-options'
 import { warnIfDetachedCommitsNotSaved } from './unsaved-detached-commits-toast'
+import { warnIfFolderLeftBehind } from './leftover-folder-toast'
 import type { WorktreeSliceGet } from '../listing/worktree-slice-types'
 import {
   getUnfinishedWorktreeRemovalError,
@@ -65,8 +65,8 @@ export async function dispatchWorktreeRemoval(args: {
   }
   // The host answered: decode outside recovery, so no reply text can start it.
   const result = readWorktreeRemovalReply(reply)
-  showNestedWorktreePreservedBranchesToast(result?.nestedPreservedBranches)
   warnIfDetachedCommitsNotSaved(result)
+  warnIfFolderLeftBehind(result)
   return result
 }
 

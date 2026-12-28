@@ -69,6 +69,8 @@ export type VerifiedMergedBranchHead = {
 export type RemoveWorktreeOptions = GitWorktreeExecOptions & {
   deleteBranch?: boolean
   forceBranchDelete?: boolean
+  /** The user chose this delete: end programs using the checkout (Windows) instead of refusing. `force` implies it. */
+  endHolders?: boolean
   /** Opt-in from verified automatic cleanup for squash/rebase-merged reviews; compare-and-delete still verifies live OID. */
   verifiedMergedBranch?: VerifiedMergedBranchHead
   knownRemovedWorktree?: Pick<GitWorktreeInfo, 'branch' | 'head' | 'locked' | 'lockReason'> | null

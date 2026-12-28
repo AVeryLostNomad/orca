@@ -10,7 +10,7 @@ import { removeTree } from '../../../shared/file-write/windows-transient-lock-re
 import { listWorktreesStrict } from '../../git/worktrees/catalog/worktree-listing'
 import { areWorktreePathsEqual } from '../../git/worktrees/catalog/worktree-path-comparison'
 import { removeWorktree } from '../../git/worktrees/removal/worktree-removal'
-import { findRegisteredWorktreeReleasingDiedAddLock } from './died-worktree-add-lock'
+import { findRegisteredWorktreeReleasingLock } from './died-worktree-add-lock'
 import { CLIENT_REMOVAL_HOME } from './worktree-removal-home-guard'
 
 const execFileAsync = promisify(execFile)
@@ -24,13 +24,13 @@ async function git(args: string[], cwd: string): Promise<void> {
   await execFileAsync('git', args, { cwd })
 }
 
-async function findForRemoval() {
-  const row = await findRegisteredWorktreeReleasingDiedAddLock(
+async function findForRemoval(force = false) {
+  const row = await findRegisteredWorktreeReleasingLock(
     repoPath,
     worktreePath,
     await listWorktreesStrict(repoPath),
     CLIENT_REMOVAL_HOME,
-    {}
+    { force }
   )
   if (!row) {
     throw new Error('worktree is not registered')
@@ -64,6 +64,20 @@ it('releases a died add lock on a missing checkout so removal completes', async 
   const released = await findForRemoval()
   expect(released.locked).toBeUndefined()
   await removeWorktree(repoPath, worktreePath, false, { knownRemovedWorktree: released })
+
+  expect(
+    (await listWorktreesStrict(repoPath)).some((worktree) =>
+      areWorktreePathsEqual(worktree.path, worktreePath)
+    )
+  ).toBe(false)
+})
+
+it('releases any lock for a forced removal so it completes', async () => {
+  await git(['worktree', 'lock', '--reason', 'agent running', worktreePath], repoPath)
+
+  await removeWorktree(repoPath, worktreePath, true, {
+    knownRemovedWorktree: await findForRemoval(true)
+  })
 
   expect(
     (await listWorktreesStrict(repoPath)).some((worktree) =>

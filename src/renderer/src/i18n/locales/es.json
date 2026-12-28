@@ -29519,6 +29519,8 @@
     "detachedCommitsWorkspaceTitle": "Espacio de trabajo eliminado, commits guardados",
     "detachedCommitsWorktreeTitle": "Worktree eliminado, commits guardados",
     "detachedCommitsDescription": "Sus commits sin subir están en esta rama nueva.",
+    "leftoverFolderTitle": "Espacio de trabajo eliminado, pero su carpeta permanece",
+    "leftoverFolderDescription": "Un programa que Orca no pudo cerrar está usando {{path}}. Ciérralo y luego elimina la carpeta.",
     "detachedCommitsNotSavedTitle": "Espacio de trabajo eliminado, pero no se guardaron sus commits",
     "detachedCommitsNotSavedDescription": "Orca no pudo conservar sus commits sin subir en una rama. Recupéralos con: {{command}}",
     "copyCommitId": "Copiar ID de commit"

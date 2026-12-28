@@ -10,11 +10,13 @@ export type RemoveWorktreeOptions = {
   // forget-local retires renderer state without remote Git/FS work when the pinned SSH host is gone/disconnected.
   mode?: 'remove' | 'forget-local'
   suppressPreservedBranchToast?: boolean
-  // Why (#11960): only an explicit Force Delete waives the proof that every
-  // PTY stopped; `force` alone is set by the ordinary delete confirmation.
+  // Every delete the user chose: whatever uses the workspace is ended and never blocks it.
+  // Cleanup and other flows without that choice keep the proof that every PTY stopped (#11960).
   allowUnverifiedPtyStop?: boolean
-  // Only explicit Delete anyway after archive-hook refusal waives it; ordinary confirmation/force never does (#19334).
+  // A chosen forced delete or Delete Anyway: a failed archive hook warns instead of refusing (#19334).
   allowFailedArchiveHook?: boolean
+  /** Delete the branch even when unmerged or checked out elsewhere, without offering to keep it. */
+  forceDeleteBranch?: boolean
   snapshotPruneBatchId?: string
   /** Fresh cleanup-scan evidence for a same-id owner not represented in the catalog. */
   sameIdSurvivingHostId?: ExecutionHostId

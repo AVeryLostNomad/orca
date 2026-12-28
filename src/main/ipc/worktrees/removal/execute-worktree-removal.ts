@@ -25,7 +25,7 @@ import {
   readCheckoutRootState
 } from '../../../workspaces/removal/worktree-removal-gitdir-identity'
 import { clearFailedWorktreeRemovalRecord } from '../../../workspaces/removal/worktree-removal-table'
-import { findRegisteredWorktreeReleasingDiedAddLock } from '../../../workspaces/removal/died-worktree-add-lock'
+import { findRegisteredWorktreeReleasingLock } from '../../../workspaces/removal/died-worktree-add-lock'
 import { assertNestedWorktreeRemovalApproval } from '../../../workspaces/removal/nested-worktree-removal-plan'
 import { removeStaleLocalWorktreeRegistration } from '../../../workspaces/removal/local-worktree-removal-recovery'
 import {
@@ -87,12 +87,12 @@ export async function executeWorktreeRemoval(
   )
   const removedMeta = resolveWorktreeRemovalMetadata(store, repoId, args.worktreeId, removalHostId)
   const removedPushTarget = removedMeta?.pushTarget
-  const registeredWorktree = await findRegisteredWorktreeReleasingDiedAddLock(
+  const registeredWorktree = await findRegisteredWorktreeReleasingLock(
     repo.path,
     worktreePath,
     registeredWorktrees,
     resolveWorktreeRemovalHomeForHost(removalHostId),
-    localWorktreeGitOptions
+    { ...localWorktreeGitOptions, force: args.force }
   )
   if (args.expectedCheckout) {
     assertNestedWorktreeRemovalApproval(registeredWorktree ? [registeredWorktree] : [], [

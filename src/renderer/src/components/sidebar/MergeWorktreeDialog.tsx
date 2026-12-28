@@ -125,10 +125,8 @@ const MergeWorktreeDialog = React.memo(function MergeWorktreeDialog() {
       )
       closeModal()
       if (!keepWorktree) {
-        // The user asked for removal explicitly: skip the delete confirmation and don't let running terminals block it.
-        void runWorktreeDeleteWithToast(toWorktreeRemovalTarget(worktree), worktreeName, {
-          allowUnverifiedPtyStop: true
-        })
+        // The user asked for removal explicitly: skip the delete confirmation.
+        void runWorktreeDeleteWithToast(toWorktreeRemovalTarget(worktree), worktreeName)
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))

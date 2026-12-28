@@ -29587,6 +29587,8 @@
     "detachedCommitsWorkspaceTitle": "Рабочее пространство удалено, коммиты сохранены",
     "detachedCommitsWorktreeTitle": "Рабочее дерево удалено, коммиты сохранены",
     "detachedCommitsDescription": "Неотправленные коммиты сохранены в этой новой ветке.",
+    "leftoverFolderTitle": "Рабочее пространство удалено, но его папка осталась",
+    "leftoverFolderDescription": "Программа, которую Orca не удалось закрыть, использует {{path}}. Закройте её, затем удалите папку.",
     "detachedCommitsNotSavedTitle": "Рабочее пространство удалено, коммиты не сохранены",
     "detachedCommitsNotSavedDescription": "Orca не удалось сохранить неотправленные коммиты в отдельной ветке. Чтобы восстановить их, выполните: {{command}}",
     "copyCommitId": "Скопировать ID коммита",

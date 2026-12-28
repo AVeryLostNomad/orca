@@ -1,7 +1,9 @@
-// Real Git + real Windows locks: the rename-first removal must refuse up front, deleting nothing.
+// Real Git + real Windows locks: an unforced rename-first removal refuses up front, deleting nothing;
+// a forced one ends whatever holds the checkout and only that.
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
+import { once } from 'node:events'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, open, realpath, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
@@ -20,7 +22,17 @@ installRealWorkerThreadChildProcesses()
 let scratchDir = ''
 let repoPath = ''
 let worktreePath = ''
-let holder: ChildProcess | null = null
+const spawned: ChildProcess[] = []
+
+/** Resolves once the OS has created the process, so its cwd handle is held. */
+async function startProcess(program: string, args: string[], cwd: string): Promise<ChildProcess> {
+  const child = spawn(program, args, { cwd, stdio: 'ignore', windowsHide: true })
+  spawned.push(child)
+  await once(child, 'spawn')
+  return child
+}
+
+const IDLE = ['-e', 'setInterval(() => {}, 1000)']
 
 async function git(args: string[], cwd: string): Promise<string> {
   return (await execFileAsync('git', args, { cwd })).stdout
@@ -45,9 +57,10 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
-  holder?.kill()
-  holder = null
   await waitForPendingTrashDeletes()
+  for (const child of spawned.splice(0)) {
+    child.kill()
+  }
   await removeTree(scratchDir)
 })
 
@@ -67,16 +80,7 @@ describe.skipIf(process.platform !== 'win32')('rename-first worktree removal on 
   })
 
   it('refuses at once, deleting nothing, while a process has its cwd inside the checkout', async () => {
-    const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {
-      cwd: worktreePath,
-      stdio: 'ignore'
-    })
-    holder = child
-    // The cwd handle is held once the OS has created the process.
-    await new Promise((resolve, reject) => {
-      child.once('spawn', resolve)
-      child.once('error', reject)
-    })
+    await startProcess(process.execPath, IDLE, worktreePath)
 
     await expect(
       removeWorktree(repoPath, worktreePath, false, { deleteBranch: false })
@@ -85,4 +89,52 @@ describe.skipIf(process.platform !== 'win32')('rename-first worktree removal on 
     expect(existsSync(join(worktreePath, 'seed.txt'))).toBe(true)
     expect(await isRegistered(worktreePath)).toBe(true)
   })
+
+  it.each([{ force: true }, { force: false, endHolders: true }])(
+    'ends the programs using the checkout, and no others, for %o',
+    async ({ force, endHolders }) => {
+      const nested = join(worktreePath, 'a', 'b')
+      const sibling = `${worktreePath}-2`
+      await mkdir(nested, { recursive: true })
+      await mkdir(sibling)
+      // Running from inside the checkout blocks its deletion, not its move.
+      const program = join(worktreePath, 'a', 'node-copy.exe')
+      await copyFile(process.execPath, program)
+      await git(['config', 'core.excludesFile', join(scratchDir, 'ignored')], repoPath)
+      await writeFile(join(scratchDir, 'ignored'), 'node-copy.exe\n')
+      const shell = await startProcess(process.execPath, IDLE, nested)
+      const app = await startProcess(program, IDLE, scratchDir)
+      const bystander = await startProcess(process.execPath, IDLE, sibling)
+      const exits = Promise.all([once(shell, 'exit'), once(app, 'exit')])
+
+      await removeWorktree(repoPath, worktreePath, force, { deleteBranch: false, endHolders })
+      await exits
+      await waitForPendingTrashDeletes()
+
+      expect(existsSync(worktreePath)).toBe(false)
+      expect(existsSync(join(scratchDir, 'workspaces', '.orca-worktree-trash'))).toBe(false)
+      expect(await isRegistered(worktreePath)).toBe(false)
+      expect(bystander.exitCode).toBeNull()
+      expect(bystander.signalCode).toBeNull()
+    }
+  )
+
+  it('unregisters a forced delete and frees its branch when the holder cannot be ended', async () => {
+    // This process holds the file, and Orca never ends itself.
+    const held = await open(join(worktreePath, 'seed.txt'), 'r')
+    const cwd = process.cwd()
+    await mkdir(join(worktreePath, 'cwd'))
+    process.chdir(join(worktreePath, 'cwd'))
+    try {
+      const result = await removeWorktree(repoPath, worktreePath, true)
+
+      expect(result).toMatchObject({ branchDeleted: true, leftoverFolder: worktreePath })
+      expect(await isRegistered(worktreePath)).toBe(false)
+      expect(await git(['branch', '--list', 'feature'], repoPath)).toBe('')
+      expect(existsSync(join(worktreePath, '.git'))).toBe(false)
+    } finally {
+      process.chdir(cwd)
+      await held.close()
+    }
+  }, 30_000)
 })

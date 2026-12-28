@@ -264,6 +264,9 @@ export type RemoveWorktreeResult = {
   /** The detached HEAD whose unpushed commits Orca could not save on a branch; `warning` holds the
    *  recovery command. Additive, older hosts omit it. */
   unsavedDetachedHead?: string
+  /** The worktree is gone from Git, but a program Orca could not end keeps this folder on disk.
+   *  Additive, older hosts omit it. */
+  leftoverFolder?: string
   /** Legacy clients receive acceptance before deletion finishes; capable clients wait for completion. */
   removing?: true
   /** Git lists a registration at the vacated path (or one could not be ruled out), so host purge was skipped. */

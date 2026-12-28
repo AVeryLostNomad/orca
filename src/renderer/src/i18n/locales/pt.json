@@ -29118,6 +29118,8 @@
     "detachedCommitsWorkspaceTitle": "Espaço de trabalho excluído, commits salvos",
     "detachedCommitsWorktreeTitle": "Worktree excluída, commits salvos",
     "detachedCommitsDescription": "Os commits sem push estão nesta nova branch.",
+    "leftoverFolderTitle": "Espaço de trabalho excluído, mas sua pasta permanece",
+    "leftoverFolderDescription": "Um programa que o Orca não conseguiu fechar está usando {{path}}. Feche-o e depois exclua a pasta.",
     "detachedCommitsNotSavedTitle": "Espaço de trabalho excluído, mas seus commits não foram salvos",
     "detachedCommitsNotSavedDescription": "O Orca não conseguiu manter os commits sem push em uma branch. Recupere-os com: {{command}}",
     "copyCommitId": "Copiar ID do commit"

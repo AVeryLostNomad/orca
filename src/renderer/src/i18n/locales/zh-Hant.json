@@ -28512,6 +28512,8 @@
     "detachedCommitsWorkspaceTitle": "已刪除工作區，並已儲存提交",
     "detachedCommitsWorktreeTitle": "已刪除工作樹，並已儲存提交",
     "detachedCommitsDescription": "未推送的提交位於此新分支上。",
+    "leftoverFolderTitle": "已刪除工作區，但其資料夾仍在",
+    "leftoverFolderDescription": "Orca 無法關閉的程式正在使用 {{path}}。請先關閉該程式，再刪除資料夾。",
     "detachedCommitsNotSavedTitle": "已刪除工作區，但未能儲存其提交",
     "detachedCommitsNotSavedDescription": "Orca 無法將未推送的提交保留在分支上。請使用以下指令復原：{{command}}",
     "copyCommitId": "複製提交 ID"

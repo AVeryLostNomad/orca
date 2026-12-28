@@ -93,7 +93,7 @@ export async function removeWorktree(
     if ((await readCheckoutMarkerState(worktreePath, workerOptions)).kind !== 'absent') {
       throw differentCheckoutAtPathError(worktreePath)
     }
-  } else if (usesNativeWindowsRemoval(worktreePath, workerOptions)) {
+  } else if (!result.leftoverFolder && usesNativeWindowsRemoval(worktreePath, workerOptions)) {
     await assertWindowsCheckoutMissing(worktreePath)
   }
   return result
@@ -144,6 +144,7 @@ async function performRemoveWorktree(
     ? { ...options, signal: combinedSignal, force }
     : { ...options, force }
 
+  let folderLeftBehind = false
   await runUnderWorktreeDeleteLimit(async () => {
     // Inside the slot: a checkout swapped in while this request queued must still be refused.
     await options.beforeCheckoutDelete?.()
@@ -154,9 +155,10 @@ async function performRemoveWorktree(
     }
     detachedHead = await readDetachedHeadBeforeRemoval(targetPath, detachedHead, options)
     if (usesNativeWindowsRemoval(worktreePath, options)) {
-      await removeRegisteredWindowsCheckout(repoPath, worktreePath, force, {
+      folderLeftBehind = await removeRegisteredWindowsCheckout(repoPath, worktreePath, force, {
         removedWorktree,
         detachedHead,
+        endHolders: force || options.endHolders === true,
         options
       })
     } else {
@@ -190,20 +192,28 @@ async function performRemoveWorktree(
     }
   })
 
-  if (!branchName) {
-    return detachedHead
-      ? runKeyedSerializedOperation(branchCleanupQueueByRepo, repoPath, () =>
-          withSpan('worktree.remove.detached_head_preserve', () =>
-            preserveDetachedHeadAfterWorktreeRemoval(repoPath, worktreePath, detachedHead, options)
+  const settleBranch = async (): Promise<RemoveWorktreeResult> => {
+    if (!branchName) {
+      return detachedHead
+        ? runKeyedSerializedOperation(branchCleanupQueueByRepo, repoPath, () =>
+            withSpan('worktree.remove.detached_head_preserve', () =>
+              preserveDetachedHeadAfterWorktreeRemoval(
+                repoPath,
+                worktreePath,
+                detachedHead,
+                options
+              )
+            )
           )
-        )
-      : { branchDeleted: false, branchDeleteOutcome: 'detached' }
+        : { branchDeleted: false, branchDeleteOutcome: 'detached' }
+    }
+    if (options.deleteBranch === false) {
+      return { branchDeleted: false, branchDeleteOutcome: 'skipped' }
+    }
+    return deleteBranchOfRemovedWorktree(repoPath, branchName, branchHead, options)
   }
-  if (options.deleteBranch === false) {
-    return { branchDeleted: false, branchDeleteOutcome: 'skipped' }
-  }
-
-  return deleteBranchOfRemovedWorktree(repoPath, branchName, branchHead, options)
+  const result = await settleBranch()
+  return folderLeftBehind ? { ...result, leftoverFolder: worktreePath } : result
 }
 
 function deleteBranchOfRemovedWorktree(

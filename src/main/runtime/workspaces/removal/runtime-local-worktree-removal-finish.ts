@@ -78,6 +78,7 @@ async function runFinishRuntimeLocalWorktreeRemoval(
       removalResult = args.preserveBranchHead(
         await removeWorktree(repo.path, canonicalPath, args.force, {
           ...(!args.deleteBranch ? { deleteBranch: args.deleteBranch } : {}),
+          ...(args.allowUnverifiedPtyStop ? { endHolders: true } : {}),
           ...(args.verifiedMergedBranch ? { verifiedMergedBranch: args.verifiedMergedBranch } : {}),
           knownRemovedWorktree: refreshed,
           ...localOptions,

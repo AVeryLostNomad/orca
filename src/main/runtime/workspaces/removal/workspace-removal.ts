@@ -149,12 +149,12 @@ export abstract class OrcaRuntimeWithRemoveManagedWorktree extends RuntimeWorksp
           repoOwner.kind === 'resolved' ? repoOwner.ownerCount : undefined
         )
         const removedPushTarget = removedMeta?.pushTarget ?? removalTarget.pushTarget
-        const registeredWorktree = await mods.findRegisteredWorktreeReleasingDiedAddLock(
+        const registeredWorktree = await mods.findRegisteredWorktreeReleasingLock(
           repo!.path,
           removalTarget.path,
           registeredWorktrees,
           mods.resolveWorktreeRemovalHome(route),
-          localWorktreeGitOptions
+          { ...localWorktreeGitOptions, force }
         )
         if (!registeredWorktree && !mods.failedWorktreeRemovals.get(removalTarget.id)?.trashPath) {
           await mods.assertRuntimeWorktreeRemovalTargetUnchanged(store, removalTarget)

@@ -28834,6 +28834,8 @@
     "detachedCommitsWorkspaceTitle": "워크스페이스 삭제됨, 커밋 저장됨",
     "detachedCommitsWorktreeTitle": "워크트리 삭제됨, 커밋 저장됨",
     "detachedCommitsDescription": "푸시하지 않은 커밋이 이 새 브랜치에 있습니다.",
+    "leftoverFolderTitle": "워크스페이스가 삭제되었지만 폴더가 남아 있습니다",
+    "leftoverFolderDescription": "Orca가 닫을 수 없는 프로그램이 {{path}}을(를) 사용 중입니다. 프로그램을 닫은 다음 폴더를 삭제하세요.",
     "detachedCommitsNotSavedTitle": "워크스페이스가 삭제되었지만 커밋이 저장되지 않았습니다",
     "detachedCommitsNotSavedDescription": "Orca가 푸시하지 않은 커밋을 브랜치에 보관하지 못했습니다. 다음 명령으로 복구하세요: {{command}}",
     "copyCommitId": "커밋 ID 복사"

@@ -1,6 +1,7 @@
 import { differentCheckoutAtPathError } from '../../../../shared/worktree/removal/removal'
 import { readCheckoutMarkerState } from '../../../workspaces/removal/worktree-removal-gitdir-identity'
 import {
+  isCheckoutInUseError,
   renameWorktreeToTrash,
   restoreWorktreeFromTrash,
   scheduleTrashDelete
@@ -13,13 +14,15 @@ import { authorizeWindowsCheckout } from './windows-worktree-removal'
 
 /**
  * Moves a registered checkout aside, unregisters it, and deletes the files in a child process. A folder
- * another program holds refuses the move, so nothing is deleted. False leaves it to in-place deletion.
+ * another program holds refuses the move, so nothing is deleted. `endHolders` ends that program first.
+ * False leaves it to in-place deletion.
  */
 export async function removeWindowsCheckoutByRename(
   repoPath: string,
   worktreePath: string,
   force: boolean,
-  options: RemoveWorktreeOptions
+  options: RemoveWorktreeOptions,
+  endHolders = false
 ): Promise<boolean> {
   if (options.forbidAnyMarker) {
     return false
@@ -38,7 +41,15 @@ export async function removeWindowsCheckoutByRename(
   ) {
     return false
   }
-  const trashPath = await renameWorktreeToTrash(worktreePath)
+  let trashPath: string
+  try {
+    trashPath = await renameWorktreeToTrash(worktreePath, endHolders)
+  } catch (error) {
+    if (endHolders && isCheckoutInUseError(error)) {
+      return false
+    }
+    throw error
+  }
   try {
     const moved = await readCheckoutMarkerState(trashPath, options)
     if (moved.kind !== 'file' || moved.identity !== expectedMarker) {
@@ -50,6 +61,6 @@ export async function removeWindowsCheckoutByRename(
     await restoreWorktreeFromTrash(trashPath, worktreePath)
     throw error
   }
-  scheduleTrashDelete(trashPath)
+  scheduleTrashDelete(trashPath, endHolders)
   return true
 }

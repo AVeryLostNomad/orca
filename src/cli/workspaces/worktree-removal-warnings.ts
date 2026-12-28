@@ -12,6 +12,7 @@ type HookWarningResult = {
 }
 
 type PreservedBranchResult = {
+  leftoverFolder?: string
   branchDeleteOutcome?: WorktreeBranchDeleteOutcome
   preservedBranch?: {
     branchName: string
@@ -44,6 +45,15 @@ export function printPreservedBranchWarning(result: PreservedBranchResult, json:
   if (json) {
     return
   }
+  if (result.leftoverFolder) {
+    console.error(
+      `warning: ${result.leftoverFolder} was left on disk because a program Orca could not close is using it`
+    )
+  }
+  if (result.branchDeleteOutcome === 'checked-out') {
+    console.error('warning: local branch was kept because it is checked out in another worktree')
+    return
+  }
   if (result.preservedBranch) {
     const { branchName, reason } = result.preservedBranch
     console.error(
@@ -51,9 +61,5 @@ export function printPreservedBranchWarning(result: PreservedBranchResult, json:
         ? `warning: saved the workspace's unpushed commits on new local branch "${branchName}"`
         : `warning: local branch "${branchName}" was kept because Git could not safely delete it`
     )
-    return
-  }
-  if (result.branchDeleteOutcome === 'checked-out') {
-    console.error('warning: local branch was kept because it is checked out in another worktree')
   }
 }

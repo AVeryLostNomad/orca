@@ -14,7 +14,7 @@ export {
 } from '../../../workspaces/removal/worktree-removal-execution-host-route'
 export { listWorktreesOnRemovalRoute } from './worktree-removal-route-listing'
 export { authorizeUnregisteredWindowsRemoval } from '../../../git/worktrees/removal/windows-worktree-removal'
-export { findRegisteredWorktreeReleasingDiedAddLock } from '../../../workspaces/removal/died-worktree-add-lock'
+export { findRegisteredWorktreeReleasingLock } from '../../../workspaces/removal/died-worktree-add-lock'
 export { removeRuntimeUnregisteredWorktree } from './runtime-unregistered-worktree-removal'
 export { removeStaleLocalWorktreeRegistration } from '../../../workspaces/removal/local-worktree-removal-recovery'
 export {

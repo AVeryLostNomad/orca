@@ -28522,6 +28522,8 @@
     "detachedCommitsWorkspaceTitle": "Arbeitsbereich gelöscht, Commits gespeichert",
     "detachedCommitsWorktreeTitle": "Worktree gelöscht, Commits gespeichert",
     "detachedCommitsDescription": "Die nicht gepushten Commits liegen auf diesem neuen Branch.",
+    "leftoverFolderTitle": "Arbeitsbereich gelöscht, aber sein Ordner ist noch vorhanden",
+    "leftoverFolderDescription": "Ein Programm, das Orca nicht schließen konnte, verwendet {{path}}. Schließen Sie es und löschen Sie dann den Ordner.",
     "detachedCommitsNotSavedTitle": "Arbeitsbereich gelöscht, aber seine Commits wurden nicht gespeichert",
     "detachedCommitsNotSavedDescription": "Orca konnte die nicht gepushten Commits nicht auf einem Branch sichern. Stelle sie wieder her mit: {{command}}",
     "copyCommitId": "Commit-ID kopieren"

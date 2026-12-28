@@ -1,6 +1,6 @@
 // Real Git proves safe branch deletion checks base refs rather than `@{upstream}` containment (#19728).
 import { execFile } from 'node:child_process'
-import { mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
@@ -164,7 +164,7 @@ describe('worktree branch deletion merge proof against the real Git binary', () 
     })
     expect((await git(['rev-parse', 'refs/heads/feature'], repoPath)).trim()).toBe(head)
 
-    // Re-check out the branch in another worktree; unregistered branch cleanup must report checked-out without preservedBranch.
+    // Re-check out the branch in another worktree; cleanup keeps it, naming it so a force delete can follow.
     const otherWorktree = join(workspaceRoot, 'repo', 'feature-other')
     await git(['worktree', 'add', '-q', otherWorktree, 'feature'], repoPath)
     const checkedOut = await deleteBranchOfUnregisteredWorktree(
@@ -175,7 +175,8 @@ describe('worktree branch deletion merge proof against the real Git binary', () 
     )
     expect(checkedOut).toEqual({
       branchDeleted: false,
-      branchDeleteOutcome: 'checked-out'
+      branchDeleteOutcome: 'checked-out',
+      preservedBranch: { branchName: 'feature', head }
     })
     expect((await git(['rev-parse', 'refs/heads/feature'], repoPath)).trim()).toBe(head)
   })
@@ -200,6 +201,40 @@ describe('worktree branch deletion merge proof against the real Git binary', () 
       'Local branch "feature" is checked out in another worktree.'
     )
     expect((await git(['rev-parse', '--verify', 'refs/heads/feature'], repoPath)).trim()).toBe(head)
+  })
+
+  it('detaches another worktree from the branch, keeping its files, when releasing uses', async () => {
+    const head = (await git(['rev-parse', 'refs/heads/feature'], repoPath)).trim()
+    await writeFile(join(worktreePath, 'seed.txt'), 'edited\n')
+
+    await forceDeleteLocalBranch(repoPath, 'feature', head, undefined, { releaseUses: true })
+
+    expect(await git(['branch', '--list', 'feature'], repoPath)).toBe('')
+    expect((await git(['rev-parse', 'HEAD'], worktreePath)).trim()).toBe(head)
+    expect(await git(['status', '--porcelain'], worktreePath)).toBe(' M seed.txt\n')
+  })
+
+  it('never releases the default branch', async () => {
+    const branch = (await git(['rev-parse', '--abbrev-ref', 'HEAD'], repoPath)).trim()
+    const head = (await git(['rev-parse', 'HEAD'], repoPath)).trim()
+
+    await expect(
+      forceDeleteLocalBranch(repoPath, branch, head, undefined, { releaseUses: true })
+    ).rejects.toThrow('is checked out in another worktree')
+    expect((await git(['symbolic-ref', '--short', 'HEAD'], repoPath)).trim()).toBe(branch)
+  })
+
+  it('clears a ref lock a killed Git left behind when releasing uses', async () => {
+    const head = (await git(['rev-parse', 'HEAD'], repoPath)).trim()
+    await git(['branch', 'stuck'], repoPath)
+    const lockPath = join(repoPath, '.git', 'refs', 'heads', 'stuck.lock')
+    await writeFile(lockPath, '')
+    const longAgo = new Date(Date.now() - 60_000)
+    await utimes(lockPath, longAgo, longAgo)
+
+    await forceDeleteLocalBranch(repoPath, 'stuck', head, undefined, { releaseUses: true })
+
+    expect(await git(['branch', '--list', 'stuck'], repoPath)).toBe('')
   })
 
   it('refuses to force-delete a branch that moved past its preserved commit', async () => {

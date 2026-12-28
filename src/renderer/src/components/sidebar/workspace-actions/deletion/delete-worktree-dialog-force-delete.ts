@@ -7,6 +7,7 @@ import {
 } from '../../../../../../shared/worktree/removal/removal'
 import type { RemoveWorktreeOptions } from '@/store/slices/worktrees/teardown/worktree-removal-options'
 import type { RendererRemoveWorktreeResult } from '@/store/slices/worktrees/teardown/renderer-remove-worktree-result'
+import { CHOSEN_FORCE_DELETE_WAIVERS } from './worktree-delete-request'
 import { showWorkspaceListChangedToast } from '../../worktree-list/listing/stale-workspace-list-toast'
 import type { ConfirmedUnsavedDiscards } from '@/store/slices/worktrees/teardown/removed-workspace-unsaved-files'
 import { leaveActiveWorktreeBeingDeleted } from '@/lib/workspace/activation/active-worktree-removal-successor'
@@ -32,9 +33,8 @@ export function runDialogForceDelete(args: {
     closeModal()
     return
   }
-  // Explicit Force Delete may waive PTY-stop proof, unlike ordinary confirmed deletion.
   const deletePromise = removeWorktree(toWorktreeRemovalTarget(forceTarget), true, {
-    allowUnverifiedPtyStop: true,
+    ...CHOSEN_FORCE_DELETE_WAIVERS,
     confirmedDiscards: args.confirmedDiscards
   })
   leaveActiveWorktreeBeingDeleted([forceTarget])

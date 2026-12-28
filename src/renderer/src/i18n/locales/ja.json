@@ -28835,6 +28835,8 @@
     "detachedCommitsWorkspaceTitle": "ワークスペースを削除し、コミットを保存しました",
     "detachedCommitsWorktreeTitle": "ワークツリーを削除し、コミットを保存しました",
     "detachedCommitsDescription": "未プッシュのコミットはこの新しいブランチに保存されています。",
+    "leftoverFolderTitle": "ワークスペースは削除されましたが、フォルダーが残っています",
+    "leftoverFolderDescription": "Orca が終了できなかったプログラムが {{path}} を使用しています。終了してからフォルダーを削除してください。",
     "detachedCommitsNotSavedTitle": "ワークスペースは削除されましたが、コミットは保存されませんでした",
     "detachedCommitsNotSavedDescription": "未プッシュのコミットをブランチに保持できませんでした。次を実行して復元できます：{{command}}",
     "copyCommitId": "コミット ID をコピー"

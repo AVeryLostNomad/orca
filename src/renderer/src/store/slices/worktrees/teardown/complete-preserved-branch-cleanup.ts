@@ -10,6 +10,7 @@ export async function completePreservedBranchCleanup({
   removalResult,
   worktreeBeforeRemoval,
   branchCleanupOptions,
+  forceDeleteBranch = false,
   suppressToast
 }: {
   get: WorktreeSliceGet
@@ -17,19 +18,21 @@ export async function completePreservedBranchCleanup({
   removalResult: RemoveWorktreeResult | undefined
   worktreeBeforeRemoval: Pick<Worktree, 'displayName' | 'isMainWorktree'> | undefined
   branchCleanupOptions: NonNullable<Parameters<WorktreeSlice['forceDeletePreservedBranch']>[3]>
+  /** The user chose a forced delete, so the branch goes with the workspace. */
+  forceDeleteBranch?: boolean
   suppressToast: boolean
 }): Promise<boolean> {
   const preservedBranch = removalResult?.preservedBranch
   if (!preservedBranch) {
     return false
   }
-  // A detached checkout's commits live only on the branch Orca just made, so the always-delete
-  // preference never applies to it.
+  // A detached checkout's commits live only on the branch Orca just made, so neither the
+  // always-delete preference nor a forced delete applies to it.
   const honorsAlwaysDelete = preservedBranch.reason !== 'detached-commits'
   const autoDeleted =
     preservedBranch.head &&
     honorsAlwaysDelete &&
-    get().settings?.alwaysForceDeletePreservedBranches === true
+    (forceDeleteBranch || get().settings?.alwaysForceDeletePreservedBranches === true)
       ? (
           await get().forceDeletePreservedBranch(
             worktreeId,

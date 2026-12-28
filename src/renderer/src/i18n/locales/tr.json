@@ -28525,6 +28525,8 @@
     "detachedCommitsWorkspaceTitle": "Çalışma alanı silindi, commit'ler kaydedildi",
     "detachedCommitsWorktreeTitle": "Worktree silindi, commit'ler kaydedildi",
     "detachedCommitsDescription": "Push edilmemiş commit'leri bu yeni branch'te bulunuyor.",
+    "leftoverFolderTitle": "Çalışma alanı silindi ancak klasörü duruyor",
+    "leftoverFolderDescription": "Orca'nın kapatamadığı bir program {{path}} klasörünü kullanıyor. Programı kapatın, ardından klasörü silin.",
     "detachedCommitsNotSavedTitle": "Çalışma alanı silindi ancak commit'leri kaydedilmedi",
     "detachedCommitsNotSavedDescription": "Orca, push edilmemiş commit'leri bir branch'te tutamadı. Şu komutla kurtarın: {{command}}",
     "copyCommitId": "Commit kimliğini kopyala"

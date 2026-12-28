@@ -108,7 +108,7 @@ export function runWorktreeDelete(worktreeId: string, options: WorktreeDeleteOpt
     (state.settings?.skipDeleteWorktreeConfirm ?? false) &&
     collectRemovalUnsavedFiles(useAppStore.getState, [target]).length === 0
   if (skipConfirm && !hasLineageChildren) {
-    void runWorktreeDeletesInParallel([target])
+    void runWorktreeDeletesInParallel([target], { force: true })
     return
   }
   state.openModal('delete-worktree', {
@@ -180,6 +180,7 @@ export function runWorktreeBatchDelete(
     collectRemovalUnsavedFiles(useAppStore.getState, targets).length === 0
   if (skipConfirm) {
     void runWorktreeDeletesInParallel(targets, {
+      force: options.forceOnConfirm !== false,
       onForceDeleted: (deletedTarget) => options.onDeleted?.([deletedTarget])
     }).then((deletedTargets) => {
       if (deletedTargets.length > 0) {

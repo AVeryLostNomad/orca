@@ -168,18 +168,18 @@ export async function removeRegisteredLocalWorktree(
       let registration: CheckoutRegistrationAfterTrash = 'absent'
       try {
         try {
-          const removeOptions = {
-            ...(!deleteBranch ? { deleteBranch } : {}),
-            // Reuse the authoritative listing instead of rescanning siblings during deletion.
-            knownRemovedWorktree: refreshedRegisteredWorktree,
-            ...localWorktreeGitOptions,
-            ...guard.markerOptions,
-            checkoutDeleteSignal,
-            beforeCheckoutDelete: guard.verify
-          }
           removalResult = preserveBranchHeadFallback(
             await withWorktreeRemoveStageSpan('git_remove', 'local', async () =>
-              removeWorktree(repo.path, canonicalWorktreePath, args.force ?? false, removeOptions)
+              removeWorktree(repo.path, canonicalWorktreePath, args.force ?? false, {
+                deleteBranch,
+                endHolders: args.allowUnverifiedPtyStop === true,
+                // Reuse the authoritative listing instead of rescanning siblings during deletion.
+                knownRemovedWorktree: refreshedRegisteredWorktree,
+                ...localWorktreeGitOptions,
+                ...guard.markerOptions,
+                checkoutDeleteSignal,
+                beforeCheckoutDelete: guard.verify
+              })
             ),
             refreshedRegisteredWorktree.head
           )

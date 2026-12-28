@@ -10,6 +10,7 @@
 
 #include "connection-owner.h"
 #include "isolated-spawn.h"
+#include "path-holders.h"
 
 #include <functional>
 #include <cstring>
@@ -675,6 +676,7 @@ Napi::Object Init(Napi::Env env, Napi::Object exports) {
   exports.Set("clearStdHandleInheritance", Napi::Function::New(env, ClearStdHandleInheritance));
   exports.Set("spawnDetachedIsolated", Napi::Function::New(env, SpawnDetachedIsolated));
   exports.Set("tcpClientOwnerAsync", Napi::Function::New(env, TcpClientOwnerAsync));
+  exports.Set("findPathHoldersAsync", Napi::Function::New(env, FindPathHoldersAsync));
   exports.Set("isolatedSpawnBreaksAwayFromJob",
               Napi::Function::New(env, IsolatedSpawnBreaksAwayFromJob));
   exports.Set("dpapiUnprotectData", Napi::Function::New(env, DpapiUnprotectData));

@@ -36,6 +36,7 @@ import {
 } from './worktree-state-before-removal'
 import type { resolveWorktreeRemovalPreference } from './worktree-removal-preference'
 import { completePreservedBranchCleanup } from './complete-preserved-branch-cleanup'
+import { settleNestedPreservedBranches } from './settle-nested-preserved-branches'
 import { prepareWorktreeArchiveHookRemoval } from './archive-hook-warning-toast'
 import type { WorktreeSlice } from '../worktree-slice-contract'
 import type { WorktreeSliceGet, WorktreeSliceSet } from '../listing/worktree-slice-types'
@@ -149,6 +150,15 @@ export function createCompleteWorktreeRemoval(
       }
     }
 
+    await settleNestedPreservedBranches({
+      get,
+      branches: removalResult?.nestedPreservedBranches,
+      hostId,
+      removalRoute,
+      target,
+      forceDelete: options?.forceDeleteBranch === true
+    })
+
     if (removalResult?.replacementCheckoutAtPath) {
       return keepReplaced(set, deleteStateKey, removalResult)
     }
@@ -253,6 +263,7 @@ export function createCompleteWorktreeRemoval(
       removalResult,
       worktreeBeforeRemoval,
       branchCleanupOptions,
+      forceDeleteBranch: options?.forceDeleteBranch === true,
       suppressToast: options?.suppressPreservedBranchToast === true
     })
     pruneHostedReviewLinkMutationGenerations([worktreeId])

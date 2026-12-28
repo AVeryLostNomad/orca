@@ -15,6 +15,7 @@ import { getIndexedAllWorktrees } from '@/store/slices/worktrees/listing/worktre
 import { getWorktreeOnHostFromState } from '@/store/workspaces/selection/worktree-on-host-selector'
 import { isPathInsideOrEqual } from '../../../../../../shared/file-access/cross-platform-path'
 import { RemovalUnsavedFilesNotice } from './RemovalUnsavedFilesNotice'
+import { CHOSEN_FORCE_DELETE_WAIVERS } from './worktree-delete-request'
 import { confirmUnsavedDiscard } from '@/store/slices/worktrees/teardown/removed-workspace-unsaved-files'
 import { useAppStore } from '@/store'
 import { previewNestedWorktreeRemoval } from '@/store/slices/worktrees/teardown/preview-nested-worktree-removal'
@@ -106,6 +107,7 @@ export function DeleteNestedWorktreesDialog({
       async () => {
         try {
           const removal = state.removeWorktree(target, true, {
+            ...CHOSEN_FORCE_DELETE_WAIVERS,
             approvedNestedWorktrees: plan,
             confirmedDiscards
           })

@@ -123,6 +123,15 @@ export declare function tcpClientOwnerAsync(
   serverPort: number
 ): Promise<TcpClientOwner | null>
 
+export type PathHolder = { pid: number; name: string }
+
+/**
+ * Processes in this Windows session with a file or folder open at or below `path` (a cwd counts),
+ * or running from an executable inside it. May include this process. Elevated processes are only
+ * found by their executable.
+ */
+export declare function findPathHoldersAsync(path: string): Promise<PathHolder[]>
+
 /**
  * Decrypts a current-user DPAPI blob (no entropy, never prompts). Returns null when DPAPI refuses
  * it (wrong user or machine, corruption). Replaces a PowerShell Add-Type path that Constrained
