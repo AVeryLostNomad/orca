@@ -9369,7 +9369,6 @@
           "64e55f7f01": "Retirer du groupe",
           "4a08fb55f2": "Déplacer vers un groupe",
           "cbfd565f83": "Nouveau groupe à partir du projet",
-          "e82d3589a1": "Changer l'icône du projet",
           "2cdffbc728": "Paramètres du projet",
           "2ef41bf9a7": "Actions du projet",
           "609633a9e6": "Actions du projet pour {{value0}}",
@@ -10075,6 +10074,7 @@
           "showError": "Impossible d'afficher les worktrees détectés. Réessayez."
         },
         "repoHeaderProjectActions": {
+          "editProject": "Modifier le projet…",
           "hideNonOrcaWorktrees": "Masquer les worktrees hors Orca",
           "showHiddenWorktrees": "Afficher les worktrees masqués"
         },
@@ -18382,6 +18382,9 @@
           "forkOf": "Fork de {{repo}}"
         },
         "ProjectPeek": {
+          "gitIdentity": "Identité Git",
+          "commitsAs": "Commits en tant que {{author}}",
+          "commitsAsGitConfig": "Les commits utilisent votre configuration Git",
           "openRemote": "Ouvrir {{value0}} dans le navigateur",
           "folderProject": "Dossier · pas un dépôt git",
           "noRemote": "Dépôt git local · aucun remote",

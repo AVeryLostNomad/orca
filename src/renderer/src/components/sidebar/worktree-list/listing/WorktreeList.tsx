@@ -74,9 +74,9 @@ const ignoreViewportPending = (): void => {}
 
 const getAppStoreState = (): ReturnType<typeof useAppStore.getState> => useAppStore.getState()
 
-const handleOpenRepoSettings = (projectId: string, sectionId?: string): void => {
+const handleOpenRepoSettings = (projectId: string): void => {
   const state = getAppStoreState()
-  state.openSettingsTarget({ pane: 'repo', repoId: projectId, ...(sectionId ? { sectionId } : {}) })
+  state.openSettingsTarget({ pane: 'repo', repoId: projectId })
   state.openSettingsPage()
 }
 const handleOpenWorktreeVisibility = (repo: Repo): void => {

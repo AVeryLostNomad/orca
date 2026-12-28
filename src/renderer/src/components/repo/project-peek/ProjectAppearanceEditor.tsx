@@ -93,7 +93,10 @@ export function ProjectAppearanceEditor({
   }
 
   return (
-    <div className="space-y-3 px-3 pt-1 pb-3">
+    <div className="space-y-1.5 px-3 pt-1 pb-3">
+      <SectionLabel>
+        {t('auto.components.settings.RepositoryPane.e856e61455', 'Project icon')}
+      </SectionLabel>
       <Tabs
         value={style}
         onValueChange={(value) => {

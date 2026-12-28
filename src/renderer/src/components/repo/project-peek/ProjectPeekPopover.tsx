@@ -1,6 +1,6 @@
 import React, { Suspense } from 'react'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { Repo } from '../../../../../shared/repository/repo-types'
 
 const ProjectPeek = lazy(() =>
@@ -48,7 +48,7 @@ function cycleFocus(event: React.KeyboardEvent, root: HTMLElement | null): void 
   queueMicrotask(() => next?.focus())
 }
 
-/** Clicking a project's mark opens its card to change the icon and color. */
+/** Clicking a project's mark opens its card to change the name, git identity, icon and color. */
 export function ProjectPeekPopover({
   repo,
   children,
@@ -66,9 +66,53 @@ export function ProjectPeekPopover({
     },
     [onOpenChange]
   )
-
-  const contentRef = React.useRef<HTMLDivElement>(null)
   const triggerRef = React.useRef<HTMLButtonElement>(null)
+  return (
+    <ProjectPeekCard repo={repo} open={open} setOpen={setOpen} triggerRef={triggerRef}>
+      <PopoverTrigger
+        ref={triggerRef}
+        asChild
+        // Opening the card must not also select the workspace underneath.
+        onClick={stopPropagation}
+      >
+        {children}
+      </PopoverTrigger>
+    </ProjectPeekCard>
+  )
+}
+
+/** The same card beside its positioned parent, for a menu item to open. Mount it to open it. */
+export function AnchoredProjectPeek({
+  repo,
+  onClose
+}: {
+  repo: Repo
+  onClose: () => void
+}): React.JSX.Element {
+  const setOpen = React.useCallback((next: boolean) => (next ? undefined : onClose()), [onClose])
+  return (
+    <ProjectPeekCard repo={repo} open setOpen={setOpen}>
+      <PopoverAnchor asChild>
+        <span aria-hidden className="pointer-events-none absolute inset-0" />
+      </PopoverAnchor>
+    </ProjectPeekCard>
+  )
+}
+
+function ProjectPeekCard({
+  repo,
+  open,
+  setOpen,
+  triggerRef,
+  children
+}: {
+  repo: Repo
+  open: boolean
+  setOpen: (open: boolean) => void
+  triggerRef?: React.RefObject<HTMLButtonElement | null>
+  children: React.ReactNode
+}): React.JSX.Element {
+  const contentRef = React.useRef<HTMLDivElement>(null)
   // Why: some panes (terminals) stop pointerdown before Radix's outside-press listener sees it,
   // which would strand the popover; capture at the window so any outside press closes it.
   React.useEffect(() => {
@@ -79,8 +123,12 @@ export function ProjectPeekPopover({
       const target = event.target
       if (
         target instanceof Node &&
-        (contentRef.current?.contains(target) || triggerRef.current?.contains(target))
+        (contentRef.current?.contains(target) || triggerRef?.current?.contains(target))
       ) {
+        return
+      }
+      // The account list and its token dialog open over the card; while up, they own every press.
+      if (document.querySelector('[data-slot="select-content"], [data-slot="dialog-content"]')) {
         return
       }
       // The custom-color popover and tooltips portal out of the card but belong to it.
@@ -91,20 +139,13 @@ export function ProjectPeekPopover({
     }
     window.addEventListener('pointerdown', onPointerDown, true)
     return () => window.removeEventListener('pointerdown', onPointerDown, true)
-  }, [open, setOpen])
+  }, [open, setOpen, triggerRef])
 
   const requestClose = React.useCallback(() => setOpen(false), [setOpen])
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger
-        ref={triggerRef}
-        asChild
-        // Opening the card must not also select the workspace underneath.
-        onClick={stopPropagation}
-      >
-        {children}
-      </PopoverTrigger>
+      {children}
       <PopoverContent
         ref={contentRef}
         side="right"
@@ -123,6 +164,12 @@ export function ProjectPeekPopover({
             tab.focus({ preventScroll: true })
           }
         }}
+        // Radix acts on Escape before the name field sees it, and closing would save the edit.
+        onEscapeKeyDown={(event) => {
+          if (event.target instanceof HTMLElement && event.target.dataset.edited !== undefined) {
+            event.preventDefault()
+          }
+        }}
         onPointerDown={stopPropagation}
         onPointerUp={stopPropagation}
         onMouseDown={stopPropagation}
@@ -132,7 +179,10 @@ export function ProjectPeekPopover({
         onContextMenu={stopPropagation}
         onKeyDown={(event) => {
           event.stopPropagation()
-          if (event.key === 'Tab') {
+          // React also bubbles keys from the token dialog, which keeps its own focus loop.
+          const inCard =
+            event.target instanceof Node && contentRef.current?.contains(event.target) === true
+          if (event.key === 'Tab' && inCard) {
             cycleFocus(event, contentRef.current)
           }
         }}

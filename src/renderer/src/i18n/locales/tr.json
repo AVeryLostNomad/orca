@@ -9600,7 +9600,6 @@
           "64e55f7f01": "Gruptan kaldır",
           "4a08fb55f2": "Gruba taşı",
           "cbfd565f83": "Projeden yeni grup",
-          "e82d3589a1": "Proje Simgesini Değiştir",
           "2cdffbc728": "Proje Ayarları",
           "2ef41bf9a7": "Proje işlemleri",
           "609633a9e6": "{{value0}} için proje işlemleri",
@@ -10290,6 +10289,7 @@
           "showError": "Bulunan worktree'ler gösterilemedi. Tekrar deneyin."
         },
         "repoHeaderProjectActions": {
+          "editProject": "Projeyi Düzenle…",
           "hideNonOrcaWorktrees": "Orca dışında oluşturulan worktree'leri gizle",
           "showHiddenWorktrees": "Gizli worktree'leri göster"
         },
@@ -18501,6 +18501,9 @@
           "forkOf": "{{repo}} fork'u"
         },
         "ProjectPeek": {
+          "gitIdentity": "Git kimliği",
+          "commitsAs": "Commit yazarı: {{author}}",
+          "commitsAsGitConfig": "Commit'ler Git yapılandırmanızı kullanır",
           "openRemote": "{{value0}} adresini tarayıcıda aç",
           "folderProject": "Klasör · Git repository’si değil",
           "noRemote": "Yerel Git repository’si · remote yok",

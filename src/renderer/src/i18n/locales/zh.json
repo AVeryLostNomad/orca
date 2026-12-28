@@ -8475,7 +8475,6 @@
           "64e55f7f01": "从组中删除",
           "4a08fb55f2": "移至群组",
           "cbfd565f83": "来自项目的新组",
-          "e82d3589a1": "更改项目图标",
           "2cdffbc728": "项目设置",
           "2ef41bf9a7": "项目操作",
           "609633a9e6": "{{value0}} 的项目操作",
@@ -9209,6 +9208,7 @@
           "showError": "无法显示检测到的工作树。请重试"
         },
         "repoHeaderProjectActions": {
+          "editProject": "编辑项目…",
           "hideNonOrcaWorktrees": "隐藏非 Orca 工作树",
           "showHiddenWorktrees": "显示隐藏的工作树"
         },
@@ -17465,6 +17465,9 @@
           "forkOf": "{{repo}} 的 Fork"
         },
         "ProjectPeek": {
+          "gitIdentity": "Git 身份",
+          "commitsAs": "提交者：{{author}}",
+          "commitsAsGitConfig": "提交时使用你的 Git 配置",
           "faviconPlaceholder": "用来获取网站图标的网址",
           "folderProject": "文件夹 · 不是 Git 仓库",
           "forkOf": "{{value0}} 的 Fork",

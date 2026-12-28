@@ -5,9 +5,8 @@ import {
   EyeOff,
   FolderInput,
   FolderTree,
+  Pencil,
   Rocket,
-  // `Shapes` is lucide-react's own export name; exempted in config/oxlint-anti-slop.json.
-  Shapes,
   SlidersHorizontal,
   Trash2
 } from 'lucide-react'
@@ -21,7 +20,6 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
-import { getRepositoryIconSectionId } from '@/components/settings/repository/repository-settings-targets'
 import { WslMoveProjectMenuItem } from '@/components/wsl-move/WslMoveProjectMenuItem'
 import type { ProjectGroup } from '../../../../../../shared/project/groups/project-group-types'
 import type {
@@ -75,6 +73,7 @@ export function RepoHeaderProjectActionsMenuContent({
   projectGroups,
   actions,
   resolvedWindowEntries,
+  onEditProject,
   align = 'end',
   sideOffset = 6
 }: {
@@ -84,10 +83,13 @@ export function RepoHeaderProjectActionsMenuContent({
   projectGroups: readonly ProjectGroup[]
   actions: RepoHeaderProjectActions
   resolvedWindowEntries: readonly ResolvedProjectWindowEntry[] | null
+  /** Opens the project's card; runs once this menu has let go of focus. */
+  onEditProject: () => void
   align?: 'start' | 'end'
   sideOffset?: number
 }): React.JSX.Element {
   const t = useTranslate()
+  const editRequestedRef = React.useRef(false)
   const repoHostId = getRepoExecutionHostId(repo)
   const projectGroupsForRepo = projectGroups.filter(
     (group) => getProjectGroupExecutionHostId(group) === repoHostId
@@ -104,16 +106,26 @@ export function RepoHeaderProjectActionsMenuContent({
       onMouseUp={stopRepoHeaderMenuEvent}
       onClick={stopRepoHeaderMenuEvent}
       onKeyDown={stopRepoHeaderMenuEvent}
+      // Why here: focus returning to the menu's trigger would count as leaving the card and close it.
+      onCloseAutoFocus={(event) => {
+        if (editRequestedRef.current) {
+          editRequestedRef.current = false
+          event.preventDefault()
+          onEditProject()
+        }
+      }}
     >
+      <DropdownMenuItem
+        onSelect={() => {
+          editRequestedRef.current = true
+        }}
+      >
+        <Pencil className="size-3.5" />
+        {t('auto.components.sidebar.repoHeaderProjectActions.editProject', 'Edit Project…')}
+      </DropdownMenuItem>
       <DropdownMenuItem onSelect={() => actions.onOpenRepoSettings(repo.id)}>
         <SlidersHorizontal className="size-3.5" />
         {t('auto.components.sidebar.WorktreeList.2cdffbc728', 'Project Settings')}
-      </DropdownMenuItem>
-      <DropdownMenuItem
-        onSelect={() => actions.onOpenRepoSettings(repo.id, getRepositoryIconSectionId(repo.id))}
-      >
-        <Shapes className="size-3.5" />
-        {t('auto.components.sidebar.WorktreeList.e82d3589a1', 'Change Project Icon')}
       </DropdownMenuItem>
       {isGitRepoKind(repo) ? (
         <DropdownMenuItem onSelect={() => actions.onOpenWorktreeVisibility(repo)}>

@@ -8478,7 +8478,6 @@
           "64e55f7f01": "그룹에서 제거",
           "4a08fb55f2": "그룹으로 이동",
           "cbfd565f83": "이 프로젝트로 새 그룹",
-          "e82d3589a1": "프로젝트 아이콘 변경",
           "2cdffbc728": "프로젝트 설정",
           "2ef41bf9a7": "프로젝트 작업",
           "609633a9e6": "{{value0}}에 대한 프로젝트 작업",
@@ -9212,6 +9211,7 @@
           "showError": "발견된 워크트리를 표시할 수 없습니다. 다시 시도하세요."
         },
         "repoHeaderProjectActions": {
+          "editProject": "프로젝트 편집…",
           "hideNonOrcaWorktrees": "Orca 외부 워크트리 숨기기",
           "showHiddenWorktrees": "숨긴 워크트리 표시"
         },
@@ -17462,6 +17462,9 @@
           "forkOf": "{{repo}}의 포크"
         },
         "ProjectPeek": {
+          "gitIdentity": "Git ID",
+          "commitsAs": "커밋 작성자: {{author}}",
+          "commitsAsGitConfig": "커밋에 Git 설정을 사용합니다",
           "openRemote": "브라우저에서 {{value0}} 열기",
           "folderProject": "폴더 · git 저장소 아님",
           "noRemote": "로컬 git 저장소 · 원격 없음",

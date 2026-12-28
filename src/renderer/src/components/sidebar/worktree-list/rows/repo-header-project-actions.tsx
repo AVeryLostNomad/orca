@@ -3,6 +3,7 @@ import { useRepoSshGate } from '@/lib/workspace/catalog/use-repo-ssh-gate'
 import { Ellipsis, Plus } from 'lucide-react'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { useLatchedOpen } from '@/app-shell/root-surfaces/use-latched-open'
+import { AnchoredProjectPeek } from '@/components/repo/project-peek/ProjectPeekPopover'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -33,7 +34,7 @@ const LazyRepoHeaderProjectActionsMenuContent = lazyWithRetry(
 
 export type RepoHeaderProjectActions = {
   getWorktreeVisibilityDefaults: (repo: Repo) => WorktreeVisibilityDefaults | undefined
-  onOpenRepoSettings: (projectId: string, sectionId?: string) => void
+  onOpenRepoSettings: (projectId: string) => void
   onOpenWorktreeVisibility: (repo: Repo) => void
   onCreateGroupFromRepo: (repo: Repo) => void
   onMoveProjectToGroup: (repo: Repo, groupId: string) => void
@@ -47,6 +48,7 @@ export type RepoHeaderProjectActions = {
 type RepoHeaderMenuContextValue = {
   readonly buttonMenuOpen: boolean
   readonly onButtonOpenChange: (open: boolean) => void
+  readonly onEditProject: () => void
   readonly resolvedWindowEntries: readonly ResolvedProjectWindowEntry[] | null
 }
 
@@ -68,6 +70,9 @@ export function RepoHeaderMenuScope({
   children: React.ReactNode
 }): React.JSX.Element {
   const [open, setOpen] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const onEditProject = useCallback(() => setEditing(true), [])
+  const onEditClose = useCallback(() => setEditing(false), [])
   const [anchorPoint, setAnchorPoint] = useState<{ x: number; y: number } | null>(null)
   const [resolvedWindowEntries, setResolvedWindowEntries] = useState<
     readonly ResolvedProjectWindowEntry[] | null
@@ -104,9 +109,10 @@ export function RepoHeaderMenuScope({
     () => ({
       buttonMenuOpen,
       onButtonOpenChange: handleOpenChange,
+      onEditProject,
       resolvedWindowEntries
     }),
-    [buttonMenuOpen, handleOpenChange, resolvedWindowEntries]
+    [buttonMenuOpen, handleOpenChange, onEditProject, resolvedWindowEntries]
   )
 
   if (!repo) {
@@ -129,6 +135,7 @@ export function RepoHeaderMenuScope({
     <RepoHeaderMenuContext.Provider value={contextValue}>
       <div className="relative" onContextMenu={handleContextMenu}>
         {children}
+        {editing ? <AnchoredProjectPeek repo={repo} onClose={onEditClose} /> : null}
         {anchorPoint !== null ? (
           <DropdownMenu modal={false} open={open} onOpenChange={handleOpenChange}>
             <DropdownMenuTrigger asChild>
@@ -148,6 +155,7 @@ export function RepoHeaderMenuScope({
                   projectGroups={projectGroups}
                   actions={actions}
                   resolvedWindowEntries={resolvedWindowEntries}
+                  onEditProject={onEditProject}
                   align="start"
                   sideOffset={0}
                 />
@@ -177,28 +185,14 @@ export const RepoHeaderProjectActionsMenu = React.memo(function RepoHeaderProjec
 }): React.JSX.Element {
   const t = useTranslate()
   const scope = useContext(RepoHeaderMenuContext)
-  const [localOpen, setLocalOpen] = useState(false)
-  const [localResolved, setLocalResolved] = useState<readonly ResolvedProjectWindowEntry[] | null>(
-    null
-  )
-
-  const handleLocalOpenChange = (nextOpen: boolean): void => {
-    if (!nextOpen) {
-      setLocalOpen(false)
-      setLocalResolved(null)
-      return
-    }
-    setLocalResolved(getProjectHeaderWindowEntries(repo, hostRepos))
-    setLocalOpen(true)
+  if (!scope) {
+    throw new Error('RepoHeaderProjectActionsMenu must render inside RepoHeaderMenuScope')
   }
-
-  const open = scope ? scope.buttonMenuOpen : localOpen
-  const onOpenChange = scope ? scope.onButtonOpenChange : handleLocalOpenChange
-  const resolvedWindowEntries = scope ? scope.resolvedWindowEntries : localResolved
+  const { buttonMenuOpen: open, onButtonOpenChange, onEditProject, resolvedWindowEntries } = scope
   const hasOpened = useLatchedOpen(open)
 
   return (
-    <DropdownMenu modal={false} open={open} onOpenChange={onOpenChange}>
+    <DropdownMenu modal={false} open={open} onOpenChange={onButtonOpenChange}>
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
@@ -235,6 +229,7 @@ export const RepoHeaderProjectActionsMenu = React.memo(function RepoHeaderProjec
             projectGroups={projectGroups}
             actions={actions}
             resolvedWindowEntries={resolvedWindowEntries}
+            onEditProject={onEditProject}
           />
         </React.Suspense>
       ) : null}

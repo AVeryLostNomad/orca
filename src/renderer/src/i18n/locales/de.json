@@ -9602,7 +9602,6 @@
           "64e55f7f01": "Aus Gruppe entfernen",
           "4a08fb55f2": "In Gruppe verschieben",
           "cbfd565f83": "Neue Gruppe aus Projekt erstellen",
-          "e82d3589a1": "Projektsymbol ändern",
           "2cdffbc728": "Projekteinstellungen",
           "2ef41bf9a7": "Projektaktionen",
           "609633a9e6": "Projektaktionen für {{value0}}",
@@ -10292,6 +10291,7 @@
           "showError": "Entdeckte Worktrees konnten nicht angezeigt werden. Erneut versuchen."
         },
         "repoHeaderProjectActions": {
+          "editProject": "Projekt bearbeiten…",
           "hideNonOrcaWorktrees": "Nicht von Orca erstellte Worktrees ausblenden",
           "showHiddenWorktrees": "Ausgeblendete Worktrees anzeigen"
         },
@@ -18498,6 +18498,9 @@
           "forkOf": "Fork von {{repo}}"
         },
         "ProjectPeek": {
+          "gitIdentity": "Git-Identität",
+          "commitsAs": "Commits als {{author}}",
+          "commitsAsGitConfig": "Commits verwenden deine Git-Konfiguration",
           "openRemote": "{{value0}} im Browser öffnen",
           "folderProject": "Ordner · kein Git-Repo",
           "noRemote": "Lokales Git-Repo · kein Remote",

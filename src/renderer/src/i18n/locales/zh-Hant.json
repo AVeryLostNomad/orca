@@ -9594,7 +9594,6 @@
           "64e55f7f01": "從群組中移除",
           "4a08fb55f2": "移至群組",
           "cbfd565f83": "從專案建立新群組",
-          "e82d3589a1": "變更專案圖示",
           "2cdffbc728": "專案設定",
           "2ef41bf9a7": "專案操作",
           "609633a9e6": "{{value0}} 的專案操作",
@@ -10284,6 +10283,7 @@
           "showError": "無法顯示偵測到的工作樹。請再試一次。"
         },
         "repoHeaderProjectActions": {
+          "editProject": "編輯專案…",
           "hideNonOrcaWorktrees": "隱藏非 Orca 工作樹",
           "showHiddenWorktrees": "顯示隱藏的工作樹"
         },
@@ -18490,6 +18490,9 @@
           "forkOf": "{{repo}} 的 Fork"
         },
         "ProjectPeek": {
+          "gitIdentity": "Git 身分",
+          "commitsAs": "提交者：{{author}}",
+          "commitsAsGitConfig": "提交時使用你的 Git 設定",
           "openRemote": "在瀏覽器中開啟 {{value0}}",
           "folderProject": "資料夾 · 不是 Git 存放庫",
           "noRemote": "本機 Git 存放庫 · 沒有遠端",

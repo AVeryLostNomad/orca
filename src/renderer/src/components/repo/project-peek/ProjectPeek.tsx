@@ -13,12 +13,15 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useTranslate } from '@/i18n/use-translate'
 import type { Repo } from '../../../../../shared/repository/repo-types'
 import { getRepoExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import { isFolderRepo } from '../../../../../shared/repository/repo-kind'
 import { buildGitHubRepoUrl } from '../../../../../shared/github/repositories/links'
 import type { RepoIcon } from '../../../../../shared/repository/appearance/repo-icon'
 import { DEFAULT_REPO_BADGE_COLOR } from '../../../../../shared/repository/appearance/repo-badge-color'
 import type { RepoAppearanceUpdate } from '../../settings/repository/identity/use-repository-icon-actions'
 import { RepoMarkTile, useRepoAutoMarkColor, useRepoMarkAppearance } from '../RepoMark'
 import { ProjectAppearanceEditor } from './ProjectAppearanceEditor'
+import { ProjectGitIdentity } from './ProjectGitIdentity'
+import { ProjectNameInput } from './ProjectNameInput'
 import { getProjectRemoteDisplay, type ProjectRemoteDisplay } from './project-remote-display'
 import { appStoreActions } from '@/store/actions'
 
@@ -130,11 +133,13 @@ function RemoteLines({
 function ProjectPeekHeader({
   repo,
   remote,
+  onRename,
   onOpenSettings,
   onReset
 }: {
   repo: Repo
   remote: ProjectRemoteDisplay | null
+  onRename: (displayName: string) => Promise<boolean>
   onOpenSettings: () => void
   onReset: () => void
 }): React.JSX.Element {
@@ -145,10 +150,12 @@ function ProjectPeekHeader({
   return (
     <div className="flex items-center gap-3 px-3 pt-3 pb-2">
       <RepoMarkTile appearance={appearance} />
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="min-w-0 truncate text-sm font-semibold leading-5 text-foreground">
-          {repo.displayName}
-        </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <ProjectNameInput
+          key={`${getRepoExecutionHostId(repo)}:${repo.id}`}
+          name={repo.displayName}
+          onRename={onRename}
+        />
         <RemoteLines repo={repo} remote={remote} />
       </div>
       <DropdownMenu>
@@ -248,9 +255,16 @@ export function ProjectPeek({
       <ProjectPeekHeader
         repo={repo}
         remote={remote}
+        onRename={(displayName) => storeUpdateRepo(repo.id, { displayName }, { hostId })}
         onOpenSettings={openRepoSettings}
         onReset={reset}
       />
+      {isFolderRepo(repo) ? null : (
+        <ProjectGitIdentity
+          repo={repo}
+          updateRepo={(repoId, updates) => void storeUpdateRepo(repoId, updates, { hostId })}
+        />
+      )}
       <ProjectAppearanceEditor
         repo={repo}
         remote={remote}

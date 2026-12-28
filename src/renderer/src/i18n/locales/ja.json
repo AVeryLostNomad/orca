@@ -8478,7 +8478,6 @@
           "64e55f7f01": "グループから削除",
           "4a08fb55f2": "グループに移動",
           "cbfd565f83": "プロジェクトからの新規グループ",
-          "e82d3589a1": "プロジェクトアイコンの変更",
           "2cdffbc728": "プロジェクト設定",
           "2ef41bf9a7": "プロジェクトの操作",
           "609633a9e6": "{{value0}} のプロジェクト操作",
@@ -9212,6 +9211,7 @@
           "showError": "検出されたワークツリーを表示できませんでした。もう一度お試しください。"
         },
         "repoHeaderProjectActions": {
+          "editProject": "プロジェクトを編集…",
           "hideNonOrcaWorktrees": "Orca 以外のワークツリーを非表示にする",
           "showHiddenWorktrees": "非表示のワークツリーを表示する"
         },
@@ -17463,6 +17463,9 @@
           "forkOf": "{{repo}} のフォーク"
         },
         "ProjectPeek": {
+          "gitIdentity": "Git の ID",
+          "commitsAs": "コミットの作成者: {{author}}",
+          "commitsAsGitConfig": "コミットには Git の設定が使われます",
           "openRemote": "{{value0}} をブラウザで開く",
           "folderProject": "フォルダー · Git リポジトリではありません",
           "noRemote": "ローカルの Git リポジトリ · リモートなし",
